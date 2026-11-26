@@ -61,7 +61,7 @@ test('invoice keeps wrapped rows together after switching templates and paginati
   }
   expect(countedRows).toBe(30);
   expect(pages.at(-1)).toContain('Gesamtbetrag');
-  if (process.env.APP_URL?.startsWith('https://')) {
-    await testInfo.attach('invoice.pdf', { path: pdfPath, contentType: 'application/pdf' });
+  if (process.env.PDF_SAVE_SAMPLES === '1') {
+    await file.saveAs(testInfo.outputPath('sample-invoice.pdf'));
   }
 });
