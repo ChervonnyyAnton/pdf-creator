@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PDF Creator Configuration Schema",
+  "description": "Validates the config.json for the PDF Creator application",
+  "type": "object",
+  "required": ["app", "disclaimer", "templates", "patterns"],
+  "properties": {
+    "app": {
+      "type": "object",
+      "required": ["name", "version", "lang"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$"},
+        "lang": {"type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$"}
+      }
+    },
+    "disclaimer": {
+      "type": "object",
+      "required": ["enabled", "text", "pdf"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "text": {
+          "type": "object",
+          "additionalProperties": {"type": "string", "minLength": 1}
+        },
+        "pdf": {
+          "type": "object",
+          "properties": {
+            "position": {"type": "string", "enum": ["top", "bottom"]},
+            "fontSize": {"type": "string", "pattern": "^\\d+pt$"},
+            "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+            "bgColor": {"type": "string"},
+            "opacity": {"type": "number", "minimum": 0, "maximum": 1},
+            "padding": {"type": "string"}
+          }
+        }
+      }
+    },
+    "templates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "label", "page", "margin", "sections"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "label": {"type": "string", "minLength": 1},
+          "description": {"type": "string"},
+          "page": {
+            "type": "object",
+            "required": ["size", "orientation"],
+            "properties": {
+              "size": {"type": "string"},
+              "orientation": {"type": "string", "enum": ["portrait", "landscape"]}
+            }
+          },
+          "margin": {
+            "type": "object",
+            "properties": {
+              "top": {"type": "number"},
+              "right": {"type": "number"},
+              "bottom": {"type": "number"},
+              "left": {"type": "number"}
+            }
+          },
+          "header": {"type": "object"},
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "label", "order", "fields"],
+              "properties": {
+                "id": {"type": "string", "minLength": 1},
+                "label": {"type": "string", "minLength": 1},
+                "icon": {"type": "string"},
+                "order": {"type": "number"},
+                "mandatory": {"type": "boolean"},
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "type", "label"],
+                    "properties": {
+                      "id": {"type": "string", "minLength": 1},
+                      "type": {"type": "string", "enum": ["text", "textarea", "number", "date", "select", "email", "phone"]},
+                      "required": {"type": "boolean"},
+                      "label": {"type": "string", "minLength": 1},
+                      "placeholder": {"type": "string"},
+                      "default": {},
+                      "options": {
+                        "type": "array",
+                        "items": {"type": "object"}
+                      },
+                      "validation": {"type": "string"},
+                      "optional": {"type": "boolean"}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "lineItems": {"type": "object"},
+          "footer": {"type": "object"}
+        }
+      }
+    },
+    "patterns": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["templateId", "label"],
+        "properties": {
+          "templateId": {"type": "string", "minLength": 1},
+          "label": {"type": "string", "minLength": 1},
+          "description": {"type": "string"},
+          "sections": {"type": "array", "items": {"type": "string"}},
+          "showLineItems": {"type": "boolean"}
+        }
+      }
+    },
+    "customFields": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "sectionIds": {"type": "array", "items": {"type": "string"}},
+        "maxFields": {"type": "number", "minimum": 1, "maximum": 50},
+        "fieldLabel": {"type": "string"},
+        "nameLabel": {"type": "string"},
+        "valueLabel": {"type": "string"}
+      }
+    },
+    "defaults": {"type": "object"},
+    "validations": {"type": "object"}
+  }
+}

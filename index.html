@@ -1,0 +1,2019 @@
+<!DOCTYPE html>
+<html lang="de-AT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Creator — King of the AI Jungle</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* ═══════════════════════════════════════════════════════════
+           CSS Variables & Reset
+           ═══════════════════════════════════════════════════════════ */
+        :root {
+            --primary: #2e8555;
+            --primary-dark: #246743;
+            --primary-light: #3aad6e;
+            --accent: #e9c46a;
+            --accent-dark: #d4a94a;
+            --bg: #f4f7f5;
+            --bg-card: #ffffff;
+            --text: #1a2e1a;
+            --text-muted: #6b8a6b;
+            --border: #c8d8c8;
+            --danger: #d32f2f;
+            --danger-light: #ffebee;
+            --success: #2e8555;
+            --radius: 8px;
+            --shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+        }
+
+        /* ── Header ─────────────────────────────────────── */
+        .app-header {
+            background: linear-gradient(135deg, #1a2e1a 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 1rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+        .app-header h1 {
+            margin: 0;
+            font-size: clamp(1.1rem, 3vw, 1.5rem);
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .app-header .subtitle {
+            font-size: 0.8rem;
+            color: #a5d6a7;
+            margin: 0;
+        }
+        .debug-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 0.4rem 0.8rem;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background 0.2s;
+        }
+        .debug-toggle:hover { background: rgba(255,255,255,0.2); }
+        .debug-toggle.active { background: var(--accent); color: var(--text); border-color: var(--accent); }
+
+        /* ── Layout ─────────────────────────────────────── */
+        .app-layout {
+            display: flex;
+            min-height: calc(100vh - 60px);
+        }
+
+        /* ── Sidebar (Form) ─────────────────────────────── */
+        .sidebar {
+            width: 340px;
+            min-width: 300px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            padding: 0.75rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-height: calc(100vh - 60px);
+        }
+
+        /* ── Main (Preview) ─────────────────────────────── */
+        .main-preview {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            background: #e9ecef;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        /* ── Card ────────────────────────────────────────── */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 0.75rem;
+            box-shadow: var(--shadow);
+        }
+        .card-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            margin: 0 0 0.5rem 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        /* ── Form elements ──────────────────────────────── */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+            margin-bottom: 0.4rem;
+        }
+        .form-group:last-child { margin-bottom: 0; }
+        label {
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #495057;
+        }
+        input, select, textarea {
+            padding: 0.5rem 0.65rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            background: white;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(46,133,85,0.15);
+        }
+        textarea { resize: vertical; min-height: 45px; }
+
+        .form-row {
+            display: flex;
+            gap: 0.4rem;
+        }
+        .form-row > .form-group { flex: 1; }
+
+        /* ── Line items ─────────────────────────────────── */
+        .line-items-header {
+            display: grid;
+            grid-template-columns: 2fr 50px 80px 50px 40px;
+            gap: 0.25rem;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            padding: 0.25rem 0;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 0.25rem;
+        }
+        .line-item {
+            display: grid;
+            grid-template-columns: 2fr 50px 80px 50px 40px;
+            gap: 0.25rem;
+            align-items: center;
+            margin-bottom: 0.25rem;
+        }
+        .line-item input {
+            padding: 0.35rem 0.4rem;
+            font-size: 0.82rem;
+        }
+        .remove-item {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 1.1rem;
+            padding: 0.3rem;
+            border-radius: 4px;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .remove-item:hover { background: var(--danger-light); }
+
+        /* ── Buttons ────────────────────────────────────── */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.3rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.82rem;
+            cursor: pointer;
+            border: 2px solid transparent;
+            transition: all 0.2s;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-accent { background: var(--accent); color: var(--text); }
+        .btn-accent:hover { background: var(--accent-dark); }
+        .btn-outline {
+            background: transparent;
+            color: var(--primary);
+            border-color: var(--primary);
+        }
+        .btn-outline:hover { background: rgba(46,133,85,0.08); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-danger:hover { background: #b71c1c; }
+        .btn-sm { padding: 0.35rem 0.6rem; font-size: 0.8rem; }
+        .btn-full { width: 100%; }
+        .btn-row {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+        .btn-row .btn { flex: 1 1 auto; min-width: 0; }
+
+        /* ── Preview iframe ─────────────────────────────── */
+        .preview-iframe-wrapper {
+            width: 210mm;
+            max-width: 100%;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            background: white;
+        }
+        .preview-iframe-wrapper iframe {
+            display: block;
+            width: 100%;
+            border: none;
+            background: white;
+        }
+        .preview-iframe-wrapper.empty iframe {
+            min-height: 200px;
+        }
+
+        /* ── Debug panel ────────────────────────────────── */
+        .debug-panel {
+            display: none;
+            background: #1a1a2e;
+            color: #a8e6cf;
+            border-radius: var(--radius);
+            padding: 0.75rem;
+            font-family: "SF Mono", "Fira Code", monospace;
+            font-size: 0.75rem;
+            max-height: 250px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .debug-panel.visible { display: block; }
+        .debug-panel .entry { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .debug-panel .ts { color: #888; }
+        .debug-panel .type { color: var(--accent); font-weight: 700; }
+
+        /* ── Toast ──────────────────────────────────────── */
+        #toast-container {
+            position: fixed;
+            bottom: 16px;
+            right: 16px;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .toast {
+            background: #333;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            opacity: 0;
+            transform: translateY(15px);
+            transition: all 0.3s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+        .toast.success { background: var(--success); }
+        .toast.warning { background: var(--accent-dark); color: var(--text); }
+        .toast.error { background: var(--danger); }
+
+        /* ── Config editor ──────────────────────────────── */
+        .config-editor {
+            display: none;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .config-editor.visible { display: flex; }
+        .config-editor textarea {
+            width: 100%;
+            min-height: 300px;
+            font-family: "SF Mono", "Fira Code", monospace;
+            font-size: 0.75rem;
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            resize: vertical;
+            tab-size: 2;
+        }
+
+        /* ── Optional fields ────────────────────────────── */
+        .optional-fields {
+            display: none;
+            margin-top: 0.35rem;
+            padding-top: 0.35rem;
+            border-top: 1px dashed var(--border);
+        }
+        .optional-fields.visible { display: block; }
+        .toggle-optional {
+            background: none;
+            border: none;
+            color: var(--primary);
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 0.25rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+            width: 100%;
+            text-align: left;
+        }
+        .toggle-optional:hover { color: var(--primary-dark); }
+        .toggle-optional .arrow {
+            display: inline-block;
+            transition: transform 0.2s;
+            font-size: 0.7rem;
+            flex-shrink: 0;
+        }
+        .toggle-optional.open .arrow { transform: rotate(90deg); }
+
+        /* ── Custom fields ──────────────────────────────── */
+        .custom-field-row {
+            display: flex;
+            gap: 0.25rem;
+            margin-bottom: 0.35rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .custom-field-row input:first-child {
+            flex: 1 1 45%;
+            min-width: 60px;
+            font-size: 0.8rem;
+            padding: 0.35rem 0.5rem;
+        }
+        .custom-field-row input:last-child {
+            flex: 1.5 1 60%;
+            min-width: 80px;
+            font-size: 0.8rem;
+            padding: 0.35rem 0.5rem;
+        }
+        .custom-field-row .remove-custom {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0.15rem 0.35rem;
+            border-radius: 4px;
+            line-height: 1;
+            flex-shrink: 0;
+        }
+        .custom-field-row .remove-custom:hover { background: var(--danger-light); }
+        .add-custom-btn {
+            background: none;
+            border: 1px dashed var(--primary);
+            color: var(--primary);
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.35rem 0.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 0.4rem;
+            transition: background 0.2s;
+        }
+        .add-custom-btn:hover { background: rgba(46,133,85,0.06); }
+
+        /* ── Accessibility ──────────────────────────────── */
+        .skip-link {
+            position: absolute;
+            top: -100%;
+            left: 0;
+            background: var(--primary);
+            color: white;
+            padding: 0.5rem 1rem;
+            z-index: 10000;
+            text-decoration: none;
+            border-radius: 0 0 6px 0;
+        }
+        .skip-link:focus { top: 0; }
+        :focus-visible {
+            outline: 3px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        /* ── Responsive ─────────────────────────────────── */
+        @media (max-width: 900px) {
+            .app-layout { flex-direction: column; }
+            .sidebar {
+                width: 100%;
+                min-width: 0;
+                max-height: none;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                overflow-y: auto;
+            }
+            .main-preview { padding: 0.75rem; min-height: auto; }
+            .preview-iframe-wrapper { width: 100%; }
+        }
+        @media (max-width: 500px) {
+            .app-header { padding: 0.75rem 1rem; }
+            .app-header h1 { font-size: 1rem; }
+            .sidebar { padding: 0.75rem; }
+            .card { padding: 0.75rem; }
+            .line-items-header { display: none; }
+            .line-item {
+                grid-template-columns: 1fr;
+                gap: 0.25rem;
+                padding: 0.5rem;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                margin-bottom: 0.5rem;
+            }
+            .btn-row { flex-direction: column; }
+            .btn-row .btn { width: 100%; }
+        }
+
+        /* ── Print ──────────────────────────────────────── */
+        @media print {
+            .sidebar, .app-header, .btn-row, .debug-panel, #toast-container, .config-editor {
+                display: none !important;
+            }
+            .main-preview {
+                padding: 0;
+                background: white;
+            }
+            .preview-iframe-wrapper {
+                box-shadow: none;
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-preview" class="skip-link">Zum Inhalt springen</a>
+
+    <header class="app-header">
+        <div>
+            <h1>🌴 PDF Creator</h1>
+            <p class="subtitle">King of the AI Jungle — Konfigurationsgetrieben</p>
+        </div>
+        <button class="debug-toggle" id="debugToggle" onclick="safe(toggleDebug, 'toggleDebug')()" aria-label="Debug-Modus umschalten">
+            🐛 Debug
+        </button>
+    </header>
+
+    <div class="app-layout">
+        <!-- ═══ Sidebar ═══ -->
+        <aside class="sidebar" id="sidebar" role="form" aria-label="Eingabeformular">
+
+            <!-- Pattern selector -->
+            <div class="card">
+                <h2 class="card-title">📋 PDF-Muster</h2>
+                <div class="form-group">
+                    <label for="patternSelect">Vorlage auswählen</label>
+                    <select id="patternSelect" onchange="safe(onPatternChange, 'onPatternChange')()" aria-label="PDF-Vorlage auswählen">
+                    </select>
+                </div>
+            </div>
+
+            <!-- Disclaimer checkbox -->
+            <div class="card">
+                <div class="form-group">
+                    <label for="disclaimerCheckbox">
+                        <input type="checkbox" id="disclaimerCheckbox" checked onchange="updatePreview()">
+                        <span id="disclaimerLabel">Ich bestätige, dass dies ein Testdokument ist</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Dynamic form container (filled by generateForm) -->
+            <div id="formContainer"></div>
+
+            <!-- Line items (generated from config) -->
+            <div class="card" id="cardLineItems" style="display:none;">
+                <h2 class="card-title" id="lineItemsTitle">🧾 Positionen</h2>
+                <div class="line-items-header" id="lineItemsHeader">
+                </div>
+                <div id="lineItemsContainer"></div>
+                <button class="btn btn-outline btn-sm btn-full" onclick="safe(addLineItem, 'addLineItem')()" style="margin-top:0.5rem;">
+                    + Position hinzufügen
+                </button>
+            </div>
+
+            <!-- Actions -->
+            <div class="card">
+                <div class="btn-row">
+                    <button class="btn btn-primary" onclick="safe(generatePDF, 'generatePDF')()" aria-label="PDF herunterladen">
+                        ⬇ PDF herunterladen
+                    </button>
+                    <button class="btn btn-accent" onclick="safe(updatePreview, 'updatePreview')()" aria-label="Vorschau aktualisieren">
+                        👁 Vorschau
+                    </button>
+                </div>
+                <div class="btn-row" style="margin-top:0.5rem;">
+                    <button class="btn btn-outline btn-sm" onclick="safe(resetForm, 'resetForm')()" aria-label="Zurücksetzen">
+                        🔄 Zurücksetzen
+                    </button>
+                    <button class="btn btn-outline btn-sm" onclick="safe(toggleConfigEditor, 'toggleConfigEditor')()" aria-label="Konfiguration bearbeiten">
+                        ⚙ Config
+                    </button>
+                </div>
+            </div>
+
+            <!-- Config editor -->
+            <div class="card config-editor" id="configEditor">
+                <h2 class="card-title">⚙ Konfiguration bearbeiten</h2>
+                <textarea id="configTextarea" aria-label="JSON-Konfiguration" spellcheck="false"></textarea>
+                <div class="btn-row">
+                    <button class="btn btn-primary btn-sm" onclick="safe(saveConfig, 'saveConfig')()" aria-label="Konfiguration speichern">
+                        💾 Speichern
+                    </button>
+                    <button class="btn btn-outline btn-sm" onclick="safe(renderConfigEditor, 'renderConfigEditor')()" aria-label="Config neu laden">
+                        🔄 Reload
+                    </button>
+                </div>
+            </div>
+
+            <!-- Debug output -->
+            <div class="debug-panel" id="debugPanel"></div>
+        </aside>
+
+        <!-- ═══ Preview ═══ -->
+        <main class="main-preview" id="main-preview">
+            <div class="preview-iframe-wrapper" id="previewWrapper">
+                <iframe id="previewFrame" title="PDF-Vorschau" sandbox="allow-same-origin" aria-label="PDF-Vorschau"></iframe>
+            </div>
+        </main>
+    </div>
+
+    <!-- Toast container -->
+    <div id="toast-container" aria-live="polite" aria-atomic="true" role="status"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   Embedded Configuration (from config.json)
+   ═══════════════════════════════════════════════════════════ */
+const EMBEDDED_CONFIG = {
+    "_description": "PDF Creator Configuration Schema — Editable on-page. All fields are user-modifiable.",
+    "_version": "1.0.0",
+    "app": {
+        "name": "PDF Creator",
+        "version": "1.0.0",
+        "lang": "de-AT"
+    },
+    "disclaimer": {
+        "enabled": true,
+        "text": {
+            "invoice": "🚫 TEST — NICHTS EINZAHLEN!",
+            "report": "⚠️ TEST — Kein echter Bericht!",
+            "blank": "⚠️ TEST — Keine echten Zahlungsdaten!"
+        },
+        "pdf": {
+            "position": "top",
+            "fontSize": "7pt",
+            "color": "#d32f2f",
+            "bgColor": "white",
+            "opacity": 0.9,
+            "padding": "2mm"
+        }
+    },
+    "templates": {
+        "invoice": {
+            "id": "invoice",
+            "label": "Rechnung — Österreichisches Format",
+            "description": "Austrian invoice template with VAT, UID, bank details",
+            "page": { "size": "a4", "orientation": "portrait" },
+            "margin": { "top": 15, "right": 15, "bottom": 15, "left": 15 },
+            "header": {
+                "showFrom": true, "showTo": true, "showTitle": true,
+                "titleText": "RECHNUNG", "titleFontSize": 18, "titleFont": "helvetica"
+            },
+            "sections": [
+                {
+                    "id": "from", "label": "Absender", "icon": "📤", "order": 1, "mandatory": true,
+                    "fields": [
+                        { "id": "fromName", "type": "text", "required": true, "label": "Firma / Name *", "placeholder": "Max Mustermann GmbH", "default": "Musterfirma GmbH", "validation": "^.+$" },
+                        { "id": "fromAddress", "type": "text", "required": false, "label": "Adresse", "placeholder": "Musterstraße 1, 1010 Wien", "default": "Musterstraße 1, 1010 Wien", "optional": true },
+                        { "id": "fromTax", "type": "text", "required": false, "label": "UID-Nr. / Steuernummer", "placeholder": "ATU12345678", "default": "ATU12345678", "optional": true },
+                        { "id": "fromVat", "type": "select", "required": false, "label": "USt-Satz", "default": "20", "optional": true, "options": [
+                            { "value": "20", "label": "20%" }, { "value": "19", "label": "19%" },
+                            { "value": "10", "label": "10%" }, { "value": "0", "label": "0% (steuerfrei)" }
+                        ]},
+                        { "id": "fromBank", "type": "textarea", "required": false, "label": "Bankverbindung", "placeholder": "IBAN: AT611904300234573201, BIC BKAUATWW", "default": "IBAN: AT611904300234573201, BIC BKAUATWW", "optional": true }
+                    ]
+                },
+                {
+                    "id": "to", "label": "Empfänger", "icon": "📥", "order": 2, "mandatory": true,
+                    "fields": [
+                        { "id": "toName", "type": "text", "required": true, "label": "Kunde / Firma *", "placeholder": "Kundenfirma AG", "default": "Kundenfirma AG", "validation": "^.+$" },
+                        { "id": "toAddress", "type": "text", "required": false, "label": "Adresse", "placeholder": "Kundengasse 5, 4020 Linz", "default": "Kundengasse 5, 4020 Linz", "optional": true },
+                        { "id": "toTax", "type": "text", "required": false, "label": "Kunden-UID / Steuernummer", "placeholder": "Optional", "optional": true },
+                        { "id": "toRef", "type": "text", "required": false, "label": "Kundenreferenz", "placeholder": "Optional: Kundennummer, etc.", "optional": true }
+                    ]
+                },
+                {
+                    "id": "invoice", "label": "Rechnungsdetails", "icon": "📄", "order": 3, "mandatory": true,
+                    "fields": [
+                        { "id": "invNumber", "type": "text", "required": true, "label": "Rechnungsnummer *", "placeholder": "RE-2025-0042", "default": "RE-2025-0042", "validation": "^.+$" },
+                        { "id": "invDate", "type": "date", "required": true, "label": "Rechnungsdatum *", "default": "", "validation": "^\\d{4}-\\d{2}-\\d{2}$" },
+                        { "id": "dueDays", "type": "number", "required": false, "label": "Zahlungsziel (Tage)", "default": "14", "min": 0, "max": 365, "optional": true },
+                        { "id": "paymentMethod", "type": "select", "required": false, "label": "Zahlungsart", "default": "bank", "optional": true, "options": [
+                            { "value": "bank", "label": "Banküberweisung" }, { "value": "cash", "label": "Barzahlung" },
+                            { "value": "card", "label": "Kartenzahlung" }, { "value": "transfer", "label": "Scheck" }
+                        ]},
+                        { "id": "note", "type": "textarea", "required": false, "label": "Notiz / Bemerkung", "placeholder": "Optional: Zahlungsbedingungen, etc.", "optional": true }
+                    ]
+                }
+            ],
+            "lineItems": {
+                "enabled": true, "label": "Positionen",
+                "columns": [
+                    { "id": "desc", "type": "text", "label": "Beschreibung", "width": "flex", "required": true },
+                    { "id": "qty", "type": "number", "label": "Menge", "width": "60px", "required": true, "default": "1" },
+                    { "id": "unit", "type": "select", "label": "Einheit", "width": "80px", "required": true, "default": "Stk", "options": [
+                        { "value": "Stk", "label": "Stück" }, { "value": "h", "label": "Std." },
+                        { "value": "m", "label": "m" }, { "value": "kg", "label": "kg" }, { "value": "L", "label": "L" }
+                    ]},
+                    { "id": "price", "type": "number", "label": "Netto-€", "width": "80px", "required": true, "default": "0.00" },
+                    { "id": "vat", "type": "select", "label": "USt %", "width": "60px", "required": false, "default": "20", "options": [
+                        { "value": "20", "label": "20%" }, { "value": "19", "label": "19%" },
+                        { "value": "10", "label": "10%" }, { "value": "0", "label": "0%" }
+                    ]}
+                ],
+                "defaultItems": [
+                    { "desc": "QA-Audit: Manuelle Tests & Dokumentation", "qty": 1, "unit": "Stk", "price": 850.00, "vat": "20" },
+                    { "desc": "Testautomation: Playwright-Skripte", "qty": 10, "unit": "h", "price": 95.00, "vat": "20" },
+                    { "desc": "Workshop-Moderation: Agentic AI", "qty": 4, "unit": "h", "price": 120.00, "vat": "20" }
+                ]
+            },
+            "footer": { "showBank": true, "showNote": true, "showTotals": true, "showCustomFields": true }
+        },
+        "report": {
+            "id": "report", "label": "Bericht — Textbasiert",
+            "description": "Report document with sections and content",
+            "page": { "size": "a4", "orientation": "portrait" },
+            "margin": { "top": 20, "right": 20, "bottom": 20, "left": 20 },
+            "header": {
+                "showFrom": true, "showTo": false, "showTitle": true,
+                "titleText": "BERICHT", "titleFontSize": 16, "titleFont": "helvetica"
+            },
+            "sections": [
+                {
+                    "id": "reportInfo", "label": "Berichtsinformationen", "icon": "📝", "order": 1, "mandatory": true,
+                    "fields": [
+                        { "id": "reportTitle", "type": "text", "required": true, "label": "Titel *", "placeholder": "Titel des Berichts", "default": "Testbericht", "validation": "^.+$" },
+                        { "id": "author", "type": "text", "required": true, "label": "Autor *", "placeholder": "Name des Autors", "default": "Max Mustermann", "validation": "^.+$" },
+                        { "id": "reportDate", "type": "date", "required": true, "label": "Datum *", "default": "", "validation": "^\\d{4}-\\d{2}-\\d{2}$" },
+                        { "id": "version", "type": "text", "required": false, "label": "Version", "placeholder": "v1.0", "optional": true }
+                    ]
+                },
+                {
+                    "id": "content", "label": "Inhalt", "icon": "📖", "order": 2, "mandatory": true,
+                    "fields": [
+                        { "id": "executiveSummary", "type": "textarea", "required": false, "label": "Zusammenfassung", "placeholder": "Kurzzusammenfassung des Berichts...", "optional": true },
+                        { "id": "body", "type": "textarea", "required": false, "label": "Hauptinhalt", "placeholder": "Berichtstext hier eingeben...", "optional": true }
+                    ]
+                }
+            ],
+            "lineItems": { "enabled": false },
+            "footer": { "showCustomFields": true }
+        },
+        "blank": {
+            "id": "blank", "label": "Leer — Leere Vorlage",
+            "description": "Blank page — no pre-filled content",
+            "page": { "size": "a4", "orientation": "portrait" },
+            "margin": { "top": 20, "right": 20, "bottom": 20, "left": 20 },
+            "header": {
+                "showFrom": false, "showTo": false, "showTitle": true,
+                "titleText": "", "titleFontSize": 14, "titleFont": "helvetica"
+            },
+            "sections": [
+                {
+                    "id": "blankInfo", "label": "Dokumentinformationen", "icon": "📋", "order": 1, "mandatory": false,
+                    "fields": [
+                        { "id": "docTitle", "type": "text", "required": false, "label": "Titel", "placeholder": "Dokumenttitel (optional)", "optional": true },
+                        { "id": "docContent", "type": "textarea", "required": false, "label": "Inhalt", "placeholder": "Inhalt (optional)...", "optional": true }
+                    ]
+                }
+            ],
+            "lineItems": { "enabled": false },
+            "footer": { "showCustomFields": false }
+        }
+    },
+    "patterns": {
+        "invoice": {
+            "templateId": "invoice", "label": "Rechnung",
+            "description": "Full invoice with line items and totals",
+            "sections": ["from", "to", "invoice"], "showLineItems": true
+        },
+        "report": {
+            "templateId": "report", "label": "Bericht",
+            "description": "Text-based report document",
+            "sections": ["reportInfo", "content"], "showLineItems": false
+        },
+        "blank": {
+            "templateId": "blank", "label": "Leer",
+            "description": "Empty blank page",
+            "sections": ["blankInfo"], "showLineItems": false
+        }
+    },
+    "customFields": {
+        "enabled": true, "sectionIds": ["from", "to", "invoice", "reportInfo", "content", "blankInfo"],
+        "maxFields": 10, "fieldLabel": "Custom Field",
+        "nameLabel": "Feldname", "valueLabel": "Feldwert"
+    },
+    "defaults": {
+        "today": "", "invNumber": "RE-YYYY-NNNN",
+        "fromName": "Musterfirma GmbH", "toName": "Kundenfirma AG"
+    }
+};
+
+/* ═══════════════════════════════════════════════════════════
+   State Variables
+   ═══════════════════════════════════════════════════════════ */
+let appConfig = null;          // Active config object
+let currentTemplate = 'invoice';
+let currentPattern = 'invoice';
+let debugMode = false;
+let debugLog = [];
+let customFieldCounter = 0;
+
+/* ═══════════════════════════════════════════════════════════
+   Utility Functions
+   ═══════════════════════════════════════════════════════════ */
+const esc = function(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+};
+
+/* PDF text sanitization — jsPDF handles UTF-8 natively, no HTML entity conversion needed */
+const sanitizeForPDF = function(s) {
+    if (s === null || s === undefined) return '';
+    return String(s).replace(/\0/g, ''); // strip null bytes only
+};
+
+const fmtMoney = function(n) {
+    var num = parseFloat(n);
+    if (isNaN(num)) num = 0;
+    return num.toLocaleString('de-AT', { style: 'currency', currency: 'EUR' });
+};
+
+const fmtPDFMoney = function(n) {
+    var num = parseFloat(n);
+    if (isNaN(num)) num = 0;
+    return num.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+};
+
+const fmtDate = function(dateStr) {
+    if (!dateStr) return '';
+    var d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
+const addDays = function(dateStr, days) {
+    var d = new Date(dateStr);
+    d.setDate(d.getDate() + parseInt(days) || 0);
+    return d;
+};
+
+const hexToRGB = function(hex) {
+    hex = hex.replace('#', '');
+    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+};
+
+const getTodayISO = function() {
+    return new Date().toISOString().split('T')[0];
+};
+
+/* ═══════════════════════════════════════════════════════════
+   Debug Logging
+   ═══════════════════════════════════════════════════════════ */
+function logDebug(type, msg) {
+    if (!debugMode) return;
+    var ts = new Date().toLocaleTimeString('de-AT');
+    var entry = '[' + ts + '] [' + type + '] ' + msg;
+    debugLog.push(entry);
+    var panel = document.getElementById('debugPanel');
+    if (panel) {
+        panel.textContent = debugLog.join('\n');
+        panel.scrollTop = panel.scrollHeight;
+    }
+    if (console.log) console.log('[' + ts + '] [' + type + '] ' + msg);
+}
+
+function logError(err, context) {
+    var ts = new Date().toLocaleTimeString('de-AT');
+    var msg = context ? 'ERROR [' + context + ']: ' + (err.message || err) : 'ERROR: ' + (err.message || err);
+    debugLog.push('[' + ts + '] ' + msg);
+    var panel = document.getElementById('debugPanel');
+    if (panel) {
+        panel.textContent = debugLog.join('\n');
+        panel.scrollTop = panel.scrollHeight;
+    }
+    if (console.error) {
+        console.error('[' + ts + '] ' + msg);
+        console.error(err);
+    }
+    showToast('Fehler: ' + (err.message || err), 'error');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Toast Notifications
+   ═══════════════════════════════════════════════════════════ */
+function showToast(msg, type) {
+    var container = document.getElementById('toast-container');
+    var el = document.createElement('div');
+    el.className = 'toast ' + (type || '');
+    el.textContent = msg;
+    container.appendChild(el);
+    requestAnimationFrame(function() { el.classList.add('show'); });
+    setTimeout(function() {
+        el.classList.remove('show');
+        setTimeout(function() { el.remove(); }, 300);
+    }, 3000);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Safe Wrapper
+   ═══════════════════════════════════════════════════════════ */
+function safe(fn, name) {
+    return function() {
+        try { return fn.apply(this, arguments); }
+        catch(err) { logError(err, name); }
+    };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Global Error Listeners
+   ═══════════════════════════════════════════════════════════ */
+window.addEventListener('error', function(e) {
+    logError(e.error || new Error(e.message), 'uncaught');
+    e.preventDefault();
+});
+
+window.addEventListener('unhandledrejection', function(e) {
+    logError(e.reason || new Error('Unhandled promise rejection'), 'promise');
+    e.preventDefault();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   Config Management
+   ═══════════════════════════════════════════════════════════ */
+function loadConfig() {
+    try {
+        var stored = localStorage.getItem('pdfCreatorConfig');
+        if (stored) {
+            var parsed = JSON.parse(stored);
+            // Validate minimal structure
+            if (parsed.app && parsed.templates && parsed.patterns && parsed.disclaimer) {
+                appConfig = parsed;
+                logDebug('CONFIG', 'Konfiguration aus localStorage geladen');
+                return;
+            }
+        }
+    } catch(e) {
+        logDebug('CONFIG', 'localStorage ungültig, nutze eingebettete Konfiguration');
+    }
+    // Use embedded config
+    appConfig = EMBEDDED_CONFIG;
+    logDebug('CONFIG', 'Eingebettete Standardkonfiguration geladen');
+}
+
+function saveConfig() {
+    try {
+        var textarea = document.getElementById('configTextarea');
+        var raw = textarea.value.trim();
+        var parsed = JSON.parse(raw);
+        // Validate required top-level keys
+        if (!parsed.app || !parsed.templates || !parsed.patterns || !parsed.disclaimer) {
+            showToast('Konfiguration fehlt erforderliche Schlüssel: app, templates, patterns, disclaimer', 'error');
+            return;
+        }
+        // Validate that selected template has proper structure
+        var selected = parsed.templates[currentTemplate];
+        if (selected) {
+            if (!selected.sections || !Array.isArray(selected.sections) || selected.sections.length === 0) {
+                showToast('Vorlage "' + currentTemplate + '" hat keine gültigen Abschnitte', 'error');
+                return;
+            }
+            for (var si = 0; si < selected.sections.length; si++) {
+                var sec = selected.sections[si];
+                if (!sec.id || !sec.label || !sec.fields || !Array.isArray(sec.fields) || sec.fields.length === 0) {
+                    showToast('Abschnitt "' + (sec.id || sec.label) + '" in Vorlage "' + currentTemplate + '" ist ungültig', 'error');
+                    return;
+                }
+            }
+        }
+        appConfig = parsed;
+        try {
+            localStorage.setItem('pdfCreatorConfig', raw);
+        } catch(quotaErr) {
+            if (quotaErr.name === 'QuotaExceededError' || quotaErr.code === 22) {
+                showToast('LocalStorage voll — Konfiguration konnte nicht gespeichert werden', 'error');
+                logError(quotaErr, 'localStorageQuota');
+                return;
+            } else {
+                throw quotaErr;
+            }
+        }
+        logDebug('CONFIG', 'Konfiguration gespeichert');
+        showToast('Konfiguration gespeichert', 'success');
+        // Re-render form
+        generateForm();
+    } catch(e) {
+        showToast('Ungültige JSON: ' + e.message, 'error');
+        logError(e, 'saveConfig');
+    }
+}
+
+function renderConfigEditor() {
+    var editor = document.getElementById('configEditor');
+    var textarea = document.getElementById('configTextarea');
+    editor.classList.toggle('visible', editor.style.display !== 'block');
+    if (editor.classList.contains('visible')) {
+        textarea.value = JSON.stringify(appConfig, null, 2);
+    }
+}
+
+function toggleConfigEditor() {
+    renderConfigEditor();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Dynamic Form Generation (CONFIG-DRIVEN)
+   ═══════════════════════════════════════════════════════════ */
+function generateForm() {
+    var container = document.getElementById('formContainer');
+    container.innerHTML = '';
+    var template = appConfig.templates[currentTemplate];
+    if (!template) return;
+
+    var sections = template.sections || [];
+    // Sort by order
+    sections.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
+
+    sections.forEach(function(section) {
+        var card = createCard(section);
+        container.appendChild(card);
+
+        // Required fields
+        (section.fields || []).filter(function(f) { return f.required; }).forEach(function(field) {
+            card.appendChild(createField(field));
+        });
+
+        // Optional fields toggle
+        var optionalFields = (section.fields || []).filter(function(f) { return f.optional; });
+        if (optionalFields.length > 0) {
+            card.appendChild(createOptionalToggle(section.id));
+            var optContainer = card.querySelector('.optional-fields-' + section.id);
+            if (optContainer) {
+                optionalFields.forEach(function(field) {
+                    optContainer.appendChild(createField(field));
+                });
+            }
+        }
+
+        // Custom fields area
+        if (appConfig.customFields && appConfig.customFields.enabled) {
+            var customContainer = document.createElement('div');
+            customContainer.id = 'custom-' + section.id;
+            card.appendChild(customContainer);
+            var addBtn = document.createElement('button');
+            addBtn.className = 'add-custom-btn';
+            addBtn.textContent = '+ Feld hinzufügen';
+            addBtn.setAttribute('onclick', 'safe(addCustomField, "addCustomField")(\'custom-' + section.id + '\')');
+            addBtn.setAttribute('aria-label', 'Custom Feld hinzufügen');
+            card.appendChild(addBtn);
+        }
+    });
+
+    // Line items section
+    var lineItemsConfig = template.lineItems;
+    var lineItemsCard = document.getElementById('cardLineItems');
+    if (lineItemsConfig && lineItemsConfig.enabled) {
+        lineItemsCard.style.display = 'block';
+        document.getElementById('lineItemsTitle').textContent = '🧾 ' + (lineItemsConfig.label || 'Positionen');
+        // Build line items header
+        var header = document.getElementById('lineItemsHeader');
+        header.innerHTML = '';
+        var columns = lineItemsConfig.columns || [];
+        columns.forEach(function(col) {
+            var span = document.createElement('span');
+            span.textContent = col.label || col.id;
+            span.style.overflow = 'hidden';
+            span.style.textOverflow = 'ellipsis';
+            header.appendChild(span);
+        });
+        var delCol = document.createElement('span');
+        delCol.textContent = '';
+        header.appendChild(delCol);
+
+        // Load default items
+        var itemsContainer = document.getElementById('lineItemsContainer');
+        itemsContainer.innerHTML = '';
+        (lineItemsConfig.defaultItems || []).forEach(function(item) {
+            addLineItem(item.desc, item.qty, item.unit, item.price, item.vat);
+        });
+    } else {
+        lineItemsCard.style.display = 'none';
+    }
+
+    // Set disclaimer label
+    var disclaimerText = (appConfig.disclaimer.text && appConfig.disclaimer.text[currentTemplate])
+        || appConfig.disclaimer.text && appConfig.disclaimer.text[Object.keys(appConfig.disclaimer.text || {})[0]]
+        || 'Dies ist ein Testdokument';
+    document.getElementById('disclaimerLabel').textContent = 'Ich bestätige, dass dies ein Testdokument ist: ' + disclaimerText;
+    document.getElementById('disclaimerLabel').setAttribute('for', 'disclaimerCheckbox');
+
+    logDebug('FORM', 'Formular für Vorlage "' + currentTemplate + '" generiert');
+}
+
+function createCard(section) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'card-' + section.id;
+
+    var title = document.createElement('h2');
+    title.className = 'card-title';
+    title.textContent = (section.icon || '') + ' ' + section.label;
+    card.appendChild(title);
+
+    return card;
+}
+
+function createField(fieldConfig) {
+    var wrapper = document.createElement('div');
+    wrapper.className = 'form-group';
+
+    var label = document.createElement('label');
+    label.setAttribute('for', fieldConfig.id);
+    label.textContent = fieldConfig.label;
+    wrapper.appendChild(label);
+
+    var input;
+    switch (fieldConfig.type) {
+        case 'textarea':
+            input = document.createElement('textarea');
+            break;
+        case 'select':
+            input = document.createElement('select');
+            (fieldConfig.options || []).forEach(function(opt) {
+                var option = document.createElement('option');
+                option.value = opt.value;
+                option.textContent = opt.label;
+                input.appendChild(option);
+            });
+            break;
+        case 'number':
+            input = document.createElement('input');
+            input.type = 'number';
+            if (fieldConfig.min !== undefined) input.min = fieldConfig.min;
+            if (fieldConfig.max !== undefined) input.max = fieldConfig.max;
+            if (fieldConfig.step) input.step = fieldConfig.step;
+            break;
+        case 'date':
+            input = document.createElement('input');
+            input.type = 'date';
+            break;
+        default: // text and others
+            input = document.createElement('input');
+            input.type = fieldConfig.type || 'text';
+    }
+
+    input.id = fieldConfig.id;
+    input.value = fieldConfig.default !== undefined ? String(fieldConfig.default) : '';
+    if (fieldConfig.placeholder) input.placeholder = fieldConfig.placeholder;
+    input.setAttribute('oninput', 'updatePreview()');
+    input.setAttribute('aria-label', fieldConfig.label);
+    wrapper.appendChild(input);
+
+    return wrapper;
+}
+
+function createOptionalToggle(sectionId) {
+    var btn = document.createElement('button');
+    btn.className = 'toggle-optional';
+    btn.setAttribute('onclick', 'safe(toggleOptional, "toggleOptional")(this)');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-label', 'Optionale Felder für Abschnitt umschalten');
+    btn.innerHTML = '<span class="arrow">▶</span> <span class="toggle-text">Optionale Felder anzeigen</span>';
+
+    var optDiv = document.createElement('div');
+    optDiv.className = 'optional-fields optional-fields-' + sectionId;
+    optDiv.setAttribute('id', 'opt-' + sectionId);
+
+    var frag = document.createDocumentFragment();
+    frag.appendChild(btn);
+    frag.appendChild(optDiv);
+    // Store references on the fragment for later access
+    frag._toggleButton = btn;
+    frag._optionalContainer = optDiv;
+    return frag;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Toggle Optional Fields
+   ═══════════════════════════════════════════════════════════ */
+function toggleOptional(btn) {
+    var panel = btn.nextElementSibling;
+    if (!panel) return;
+    var isOpen = panel.classList.contains('visible');
+    panel.classList.toggle('visible', !isOpen);
+    btn.classList.toggle('open', !isOpen);
+    btn.setAttribute('aria-expanded', String(!isOpen));
+    var arrow = btn.querySelector('.arrow');
+    if (arrow) arrow.textContent = isOpen ? '▶' : '▼';
+    var text = btn.querySelector('.toggle-text');
+    if (text) text.textContent = isOpen ? 'Optionale Felder anzeigen' : 'Optionale Felder ausblenden';
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Line Items
+   ═══════════════════════════════════════════════════════════ */
+function addLineItem(desc, qty, unit, price, vat) {
+    var container = document.getElementById('lineItemsContainer');
+    var idx = container.children.length;
+
+    var div = document.createElement('div');
+    div.className = 'line-item';
+    div.dataset.idx = idx;
+
+    var columns = (appConfig.templates[currentTemplate] || {}).lineItems || {};
+    var colDefs = columns.columns || [];
+
+    // Create all children in order using a DocumentFragment
+    var rowFrag = document.createDocumentFragment();
+
+    // Description column
+    var dDiv = document.createElement('div');
+    var dIn = document.createElement('input');
+    dIn.type = 'text';
+    dIn.placeholder = colDefs[0].label;
+    dIn.value = esc(desc || '');
+    dIn.setAttribute('oninput', 'updatePreview()');
+    dIn.setAttribute('aria-label', 'Position Beschreibung');
+    dDiv.appendChild(dIn);
+    rowFrag.appendChild(dDiv);
+
+    // Other columns (qty, unit, price, vat)
+    for (var j = 1; j < colDefs.length; j++) {
+        var cDef = colDefs[j];
+        var cDiv = document.createElement('div');
+        var cInput;
+        if (cDef.type === 'select') {
+            cInput = document.createElement('select');
+            (cDef.options || []).forEach(function(opt) {
+                var optEl = document.createElement('option');
+                optEl.value = opt.value;
+                optEl.textContent = opt.label;
+                cInput.appendChild(optEl);
+            });
+            // Determine default value from parameters or config
+            if (j === 4 && vat !== undefined) cInput.value = String(vat);
+            else if (j === 2 && qty !== undefined) cInput.value = String(qty);
+            else cInput.value = cDef.default || cInput.options[0]?.value || '';
+        } else {
+            cInput = document.createElement('input');
+            cInput.type = cDef.type || 'text';
+            cInput.value = j === 1 ? esc(qty || '') : (j === 2 ? esc(price || '') : cDef.default || '');
+            if (cInput.type === 'number') { cInput.min = 0; cInput.step = '0.01'; }
+            cInput.setAttribute('oninput', 'updatePreview()');
+        }
+        cInput.setAttribute('aria-label', cDef.label);
+        cDiv.appendChild(cInput);
+        rowFrag.appendChild(cDiv);
+    }
+
+    // Remove button
+    var rDiv = document.createElement('div');
+    var rBtn = document.createElement('button');
+    rBtn.className = 'remove-item';
+    rBtn.setAttribute('onclick', 'safe(removeItem, "removeItem")(this)');
+    rBtn.setAttribute('aria-label', 'Position entfernen');
+    rBtn.textContent = '✕';
+    rDiv.appendChild(rBtn);
+    rowFrag.appendChild(rDiv);
+
+    div.appendChild(rowFrag);
+    container.appendChild(div);
+    updatePreview();
+}
+
+function removeItem(btn) {
+    btn.closest('.line-item').remove();
+    updatePreview();
+    logDebug('ITEMS', 'Position entfernt');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Custom Fields
+   ═══════════════════════════════════════════════════════════ */
+function addCustomField(containerId) {
+    if (!appConfig.customFields || !appConfig.customFields.enabled) return;
+    var container = document.getElementById(containerId);
+    if (!container) return;
+    var maxFields = (appConfig.customFields.maxFields || 10);
+    var count = container.querySelectorAll('.custom-field-row').length;
+    if (count >= maxFields) {
+        showToast('Maximale Anzahl an Custom Fields erreicht (' + maxFields + ')', 'warning');
+        return;
+    }
+
+    var id = 'cf-' + (++customFieldCounter);
+    var div = document.createElement('div');
+    div.className = 'custom-field-row';
+    div.dataset.fieldId = id;
+
+    var nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.placeholder = (appConfig.customFields.nameLabel || 'Feldname');
+    nameInput.setAttribute('oninput', 'updatePreview()');
+    nameInput.setAttribute('aria-label', 'Feldname');
+
+    var valueInput = document.createElement('input');
+    valueInput.type = 'text';
+    valueInput.placeholder = (appConfig.customFields.valueLabel || 'Feldwert');
+    valueInput.setAttribute('oninput', 'updatePreview()');
+    valueInput.setAttribute('aria-label', 'Feldwert');
+
+    var removeBtn = document.createElement('button');
+    removeBtn.className = 'remove-custom';
+    removeBtn.setAttribute('onclick', 'safe(removeCustomField, "removeCustomField")(this)');
+    removeBtn.setAttribute('aria-label', 'Feld entfernen');
+    removeBtn.textContent = '✕';
+
+    div.appendChild(nameInput);
+    div.appendChild(valueInput);
+    div.appendChild(removeBtn);
+    container.appendChild(div);
+    updatePreview();
+    logDebug('CUSTOM', 'Custom-Feld hinzugefügt zu: ' + containerId);
+}
+
+function removeCustomField(btn) {
+    btn.closest('.custom-field-row').remove();
+    updatePreview();
+    logDebug('CUSTOM', 'Custom-Feld entfernt');
+}
+
+function getCustomFields(containerId) {
+    var fields = [];
+    var rows = document.querySelectorAll('#' + containerId + ' .custom-field-row');
+    rows.forEach(function(row) {
+        var inputs = row.querySelectorAll('input');
+        var name = inputs[0] ? inputs[0].value.trim() : '';
+        var value = inputs[1] ? inputs[1].value.trim() : '';
+        if (name || value) {
+            fields.push({ name: name || '—', value: value || '—' });
+        }
+    });
+    return fields;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Collect Form Data
+   ═══════════════════════════════════════════════════════════ */
+function collectFormData() {
+    var data = {};
+    var template = appConfig.templates[currentTemplate];
+    if (!template) return data;
+
+    // Collect all field values
+    (template.sections || []).forEach(function(section) {
+        (section.fields || []).forEach(function(field) {
+            var el = document.getElementById(field.id);
+            if (el) {
+                data[field.id] = el.value.trim();
+            }
+        });
+    });
+
+    // Custom fields per section
+    var customFieldIds = (appConfig.customFields && appConfig.customFields.sectionIds) || [];
+    customFieldIds.forEach(function(sectionId) {
+        data['custom_' + sectionId] = getCustomFields('custom-' + sectionId);
+    });
+
+    // Line items
+    if (template.lineItems && template.lineItems.enabled) {
+        data._items = [];
+        document.querySelectorAll('#lineItemsContainer .line-item').forEach(function(row) {
+            var inputs = row.querySelectorAll('input, select');
+            var cols = (template.lineItems.columns || []);
+            var item = {};
+            cols.forEach(function(col, idx) {
+                var val = inputs[idx] ? inputs[idx].value : '';
+                if (col.type === 'number' || col.id === 'qty' || col.id === 'price') {
+                    item[col.id] = parseFloat(val) || 0;
+                } else {
+                    item[col.id] = val;
+                }
+            });
+            data._items.push(item);
+        });
+    }
+
+    // Current template
+    data._template = currentTemplate;
+    data._pattern = currentPattern;
+    data._disclaimer = document.getElementById('disclaimerCheckbox') ? document.getElementById('disclaimerCheckbox').checked : true;
+
+    return data;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Pattern Change Handler
+   ═══════════════════════════════════════════════════════════ */
+function onPatternChange() {
+    var select = document.getElementById('patternSelect');
+    currentPattern = select.value;
+    currentTemplate = appConfig.patterns[currentPattern].templateId;
+    logDebug('PATTERN', 'Vorlage gewechselt zu: ' + currentPattern + ' (' + currentTemplate + ')');
+    generateForm();
+    updatePreview();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Pattern Selector Population
+   ═══════════════════════════════════════════════════════════ */
+function populatePatternSelector() {
+    var select = document.getElementById('patternSelect');
+    select.innerHTML = '';
+    var patterns = appConfig.patterns || {};
+    Object.keys(patterns).forEach(function(key) {
+        var pat = patterns[key];
+        var option = document.createElement('option');
+        option.value = key;
+        option.textContent = pat.label;
+        select.appendChild(option);
+    });
+    select.value = currentPattern;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Preview Rendering (per template — via iframe srcdoc)
+   ═══════════════════════════════════════════════════════════ */
+function updatePreview() {
+    var data = collectFormData();
+    var preview = document.getElementById('previewFrame');
+    var wrapper = document.getElementById('previewWrapper');
+
+    var html = '';
+    switch (currentTemplate) {
+        case 'invoice': html = renderInvoicePreview(data); break;
+        case 'report': html = renderReportPreview(data); break;
+        case 'blank': html = renderBlankPreview(data); break;
+        default: html = '<p>Unbekannte Vorlage: ' + currentTemplate + '</p>';
+    }
+
+    // Add disclaimer if enabled and checkbox checked
+    if (appConfig.disclaimer.enabled && data._disclaimer) {
+        var disclaimerText = (appConfig.disclaimer.text && appConfig.disclaimer.text[currentTemplate])
+            || 'TEST — Testdokument!';
+        html = '<div style="background:#d32f2f;color:white;text-align:center;padding:4mm 3mm;font-size:8pt;font-weight:700;margin:-20mm -20mm 8mm -20mm;letter-spacing:0.3px;">'
+            + esc(disclaimerText) + '</div>' + html;
+    }
+
+    // Wrap in full HTML doc for iframe
+    var fullHtml = '<!DOCTYPE html><html lang="de-AT"><head>'
+        + '<meta charset="UTF-8"><style>'
+        + 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;margin:0;padding:20mm;color:#222;font-size:10pt;line-height:1.4;}'
+        + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
+        + 'th{background:#2e8555;color:white;padding:3mm 2mm;text-align:left;}'
+        + 'th:last-child{text-align:right;}'
+        + 'td{padding:3mm 2px;border-bottom:1px solid #ddd;}'
+        + 'td:last-child{text-align:right;font-weight:600;}'
+        + 'td.num{text-align:right;}'
+        + 'td.center{text-align:center;}'
+        + '.totals{display:flex;justify-content:flex-end;}'
+        + '.totals-box{width:80mm;border:1px solid #ddd;border-radius:4px;padding:4mm;}'
+        + '.totals-row{display:flex;justify-content:space-between;font-size:8pt;padding:1mm 0;}'
+        + '.totals-row:last-child{font-size:10pt;font-weight:700;padding-top:2mm;border-top:2px solid #2e8555;color:#2e8555;}'
+        + '.footer{margin-top:20mm;font-size:7pt;color:#777;border-top:1px solid #eee;padding-top:3mm;}'
+        + '.section-title{font-size:9pt;font-weight:700;color:#2e8555;margin:5mm 0 2mm 0;padding-bottom:2mm;border-bottom:1px solid #ddd;}'
+        + '</style></head><body>' + html + '</body></html>';
+
+    preview.srcdoc = fullHtml;
+    logDebug('PREVIEW', 'Vorschau aktualisiert');
+}
+
+function renderInvoicePreview(f) {
+    var items = f._items || [];
+    var totals = calcTotals(items);
+    var dueDate = f.invDate ? addDays(f.invDate, f.dueDays || 14) : null;
+
+    // Build optional fields for from section
+    var fromExtra = [];
+    if (f.fromAddress) fromExtra.push({ label: 'Adresse', value: esc(f.fromAddress) });
+    if (f.fromTax) fromExtra.push({ label: 'UID-Nr.', value: esc(f.fromTax) });
+    if (f.fromBank) fromExtra.push({ label: 'Bank', value: esc(f.fromBank) });
+
+    return '<div style="text-align:right;margin-bottom:20mm;">'
+        + '<div style="font-size:14pt;font-weight:700;color:#2e8555;margin-bottom:4mm;">' + esc(f.fromName) + '</div>'
+        + fromExtra.map(function(e) { return '<div style="font-size:8pt;color:#555;">' + e.label + ': ' + e.value + '</div>'; }).join('')
+        + '</div>'
+        + '<div style="display:flex;justify-content:space-between;margin-bottom:20mm;">'
+        + '<div>'
+        + '<div style="font-weight:700;font-size:10pt;margin-bottom:2mm;">Empfänger:</div>'
+        + '<div style="font-weight:600;">' + esc(f.toName) + '</div>'
+        + (f.toAddress ? '<div style="font-size:8pt;color:#555;">' + esc(f.toAddress) + '</div>' : '')
+        + (f.toTax ? '<div style="font-size:8pt;color:#555;">UID: ' + esc(f.toTax) + '</div>' : '')
+        + (f.toRef ? '<div style="font-size:8pt;color:#555;">Ref: ' + esc(f.toRef) + '</div>' : '')
+        + '</div>'
+        + '<div style="text-align:right;">'
+        + '<div style="font-size:16pt;font-weight:700;color:#2e8555;margin-bottom:4mm;">RECHNUNG</div>'
+        + '<div style="font-size:8pt;">Rechnungs-Nr.: ' + esc(f.invNumber) + '</div>'
+        + '<div style="font-size:8pt;">Datum: ' + (f.invDate ? fmtDate(f.invDate) : '—') + '</div>'
+        + '<div style="font-size:8pt;">Fällig: ' + (dueDate ? fmtDate(dueDate.toISOString().split('T')[0]) : '—') + '</div>'
+        + '</div></div>'
+        + '<table><thead><tr>'
+        + '<th>Pos.</th><th>Beschreibung</th><th class="center">ME</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="center">USt</th><th class="num">Gesamt</th>'
+        + '</tr></thead><tbody>'
+        + items.map(function(item, i) {
+            var sub = item.qty * item.price;
+            var vatAmt = sub * ((parseFloat(item.vat) || 20) / 100);
+            var total = sub + vatAmt;
+            return '<tr><td>' + (i + 1) + '</td><td>' + esc(item.desc) + '</td><td class="center">' + esc(item.unit) + '</td><td class="num">' + item.qty + '</td><td class="num">' + fmtMoney(item.price) + '</td><td class="center">' + (item.vat || 20) + '%</td><td class="num">' + fmtMoney(total) + '</td></tr>';
+        }).join('')
+        + '</tbody></table>'
+        + '<div class="totals"><div class="totals-box">'
+        + '<div class="totals-row"><span>Zwischensumme:</span><span>' + fmtMoney(totals.subtotal) + '</span></div>'
+        + '<div class="totals-row"><span>USt (' + (totals.vatRate || 20) + '%):</span><span>' + fmtMoney(totals.vat) + '</span></div>'
+        + '<div class="totals-row"><span>Gesamtbetrag:</span><span>' + fmtMoney(totals.total) + '</span></div>'
+        + '</div></div>'
+        + '<div class="footer">'
+        + (f.note ? '<p style="margin:0 0 2mm 0;">' + esc(f.note) + '</p>' : '')
+        + (f.fromBank ? '<p style="margin:0;">Bank: ' + esc(f.fromBank) + '</p>' : '')
+        + (f.fromName ? '<p style="margin:0;">' + esc(f.fromName) + ' · ' + esc(f.fromAddress || '') + ' · ' + esc(f.fromTax || '') + '</p>' : '')
+        + renderCustomFieldsHTML(f)
+        + '</div>';
+}
+
+function renderReportPreview(f) {
+    return '<div style="text-align:center;margin-bottom:15mm;padding-bottom:5mm;border-bottom:2px solid #2e8555;">'
+        + '<div style="font-size:14pt;font-weight:700;color:#2e8555;">' + esc(f.reportTitle) + '</div>'
+        + '<div style="font-size:9pt;color:#555;">Autor: ' + esc(f.author) + '</div>'
+        + '<div style="font-size:9pt;color:#555;">Datum: ' + (f.reportDate ? fmtDate(f.reportDate) : '—') + '</div>'
+        + (f.version ? '<div style="font-size:9pt;color:#555;">Version: ' + esc(f.version) + '</div>' : '')
+        + '</div>'
+        + (f.executiveSummary ? '<div class="section-title">Zusammenfassung</div><div style="font-size:9pt;line-height:1.6;margin-bottom:10mm;">' + esc(f.executiveSummary) + '</div>' : '')
+        + (f.body ? '<div class="section-title">Hauptinhalt</div><div style="font-size:9pt;line-height:1.6;margin-bottom:10mm;">' + esc(f.body) + '</div>' : '')
+        + renderCustomFieldsHTML(f)
+        + '<div class="footer" style="text-align:center;">PDF Creator — King of the AI Jungle Demo</div>';
+}
+
+function renderBlankPreview(f) {
+    return (f.docTitle ? '<div style="font-size:14pt;font-weight:700;color:#2e8555;text-align:center;margin-bottom:10mm;">' + esc(f.docTitle) + '</div>' : '')
+        + (f.docContent ? '<div style="font-size:9pt;line-height:1.6;">' + esc(f.docContent) + '</div>' : '')
+        + '<div style="margin-top:50mm;text-align:center;font-size:7pt;color:#aaa;">PDF Creator — King of the AI Jungle</div>';
+}
+
+function renderCustomFieldsHTML(f) {
+    var fields = [];
+    if (f.custom_from && f.custom_from.length > 0) {
+        f.custom_from.forEach(function(cf) { fields.push(cf); });
+    }
+    if (f.custom_to && f.custom_to.length > 0) {
+        f.custom_to.forEach(function(cf) { fields.push(cf); });
+    }
+    if (f.custom_invoice && f.custom_invoice.length > 0) {
+        f.custom_invoice.forEach(function(cf) { fields.push(cf); });
+    }
+    if (f.custom_reportInfo && f.custom_reportInfo.length > 0) {
+        f.custom_reportInfo.forEach(function(cf) { fields.push(cf); });
+    }
+    if (f.custom_content && f.custom_content.length > 0) {
+        f.custom_content.forEach(function(cf) { fields.push(cf); });
+    }
+    if (f.custom_blankInfo && f.custom_blankInfo.length > 0) {
+        f.custom_blankInfo.forEach(function(cf) { fields.push(cf); });
+    }
+    if (fields.length === 0) return '';
+    return '<div style="margin-top:6mm;padding-top:3mm;border-top:1px dashed #ccc;">'
+        + fields.map(function(cf) { return '<div style="font-size:7pt;display:flex;justify-content:space-between;"><span style="color:#888;">' + esc(cf.name) + ':</span><span>' + esc(cf.value) + '</span></div>'; }).join('')
+        + '</div>';
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Calculations
+   ═══════════════════════════════════════════════════════════ */
+function calcTotals(items) {
+    var subtotal = 0, vatTotal = 0, vatRate = 20;
+    items.forEach(function(item) {
+        var lineSub = item.qty * item.price;
+        subtotal += lineSub;
+        var vat = parseFloat(item.vat) || 20;
+        vatTotal += lineSub * (vat / 100);
+        vatRate = vat;
+    });
+    return {
+        subtotal: Math.round(subtotal * 100) / 100,
+        vat: Math.round(vatTotal * 100) / 100,
+        total: Math.round((subtotal + vatTotal) * 100) / 100,
+        vatRate: vatRate
+    };
+}
+
+/* ═══════════════════════════════════════════════════════════
+   PDF Generation (using jsPDF)
+   ═══════════════════════════════════════════════════════════ */
+function generatePDF() {
+    logDebug('PDF', 'PDF-Generierung gestartet');
+
+    // Check jsPDF availability
+    if (typeof window.jspdf === 'undefined' || typeof window.jspdf.jsPDF === 'undefined') {
+        showToast('jsPDF konnte nicht geladen werden — bitte Internetverbindung prüfen', 'error');
+        return;
+    }
+
+    // Validate required fields
+    var data = collectFormData();
+    var template = appConfig.templates[currentTemplate];
+    var errors = [];
+
+    // Check required fields in sections
+    (template.sections || []).forEach(function(section) {
+        (section.fields || []).forEach(function(field) {
+            if (field.required && (!data[field.id] || data[field.id].trim() === '')) {
+                errors.push('Pflichtfeld "' + field.label + '" ist nicht ausgefüllt.');
+            }
+        });
+    });
+
+    // Check line items
+    if (template.lineItems && template.lineItems.enabled) {
+        var items = data._items || [];
+        if (items.length === 0) {
+            errors.push('Mindestens eine Position ist erforderlich.');
+        } else {
+            items.forEach(function(item, i) {
+                if (!item.desc || item.desc.trim() === '') {
+                    errors.push('Position ' + (i + 1) + ': Beschreibung fehlt.');
+                }
+                if (!item.qty || item.qty <= 0) {
+                    errors.push('Position ' + (i + 1) + ': Gültige Menge erforderlich.');
+                }
+                if (!item.price || item.price <= 0) {
+                    errors.push('Position ' + (i + 1) + ': Gültiger Preis erforderlich.');
+                }
+            });
+        }
+    }
+
+    if (errors.length > 0) {
+        showToast('Validierungsfehler: ' + errors[0], 'error');
+        logError(new Error(errors.join(' | ')), 'validation');
+        return;
+    }
+
+    // Check for blank template
+    if (currentTemplate === 'blank') {
+        var hasContent = data.docTitle || data.docContent;
+        if (!hasContent) {
+            showToast('Leere Vorlage — bitte Titel oder Inhalt angeben', 'warning');
+            return;
+        }
+    }
+
+    var jsPDF = window.jspdf.jsPDF;
+    var doc = new jsPDF('p', 'mm', 'a4');
+    var W = 210, H = 297;
+    var y = 15;
+
+    doc.setFont('helvetica');
+
+    switch (currentTemplate) {
+        case 'invoice': drawInvoicePDF(doc, data, y, W); break;
+        case 'report': drawReportPDF(doc, data, y, W); break;
+        case 'blank': drawBlankPDF(doc, data, y, W); break;
+    }
+
+    // Save
+    var fileName = currentTemplate + '_' + (data.invNumber || data.reportTitle || data.docTitle || 'doc') + '.pdf';
+    doc.save(fileName);
+    logDebug('PDF', 'PDF heruntergeladen: ' + fileName);
+    showToast('PDF heruntergeladen: ' + fileName, 'success');
+}
+
+function drawInvoicePDF(doc, f, y, W) {
+    var col = '#2e8555';
+    var items = f._items || [];
+    var disclaimer = (appConfig.disclaimer.text && appConfig.disclaimer.text.invoice) || '🚫 TEST — NICHTS EINZAHLEN!';
+
+    // Top disclaimer banner
+    doc.setFillColor(211, 47, 47);
+    doc.rect(0, y, W, 9, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
+    doc.setTextColor(0);
+    y += 12;
+
+    // From section (right-aligned)
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...hexToRGB(col));
+    doc.text(f.fromName || '', W - 14, y, { align: 'right' });
+    doc.setTextColor(100);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    if (f.fromAddress) { y += 5; doc.text(f.fromAddress, W - 14, y, { align: 'right' }); }
+    if (f.fromTax) { y += 4; doc.text('UID: ' + f.fromTax, W - 14, y, { align: 'right' }); }
+    if (f.fromBank) { y += 4; doc.text('Bank: ' + f.fromBank, W - 14, { align: 'right' }); }
+    doc.setTextColor(0);
+    y += 5;
+
+    // To section (left)
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Empfänger:', 14, y); y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.text(f.toName || '', 14, y); y += 5;
+    doc.setFontSize(8);
+    if (f.toAddress) { doc.text(f.toAddress, 14, y); y += 4; }
+    if (f.toTax) { doc.text('UID: ' + f.toTax, 14, y); y += 4; }
+    if (f.toRef) { doc.text('Ref: ' + f.toRef, 14, y); y += 4; }
+    y += 3;
+
+    // Invoice details (right)
+    doc.setFontSize(9);
+    doc.setFont('helvetica', 'bold');
+    doc.text('RECHNUNG', W - 14, y - 8, { align: 'right' });
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.text('Nr.: ' + (f.invNumber || '—'), W - 14, y - 2, { align: 'right' });
+    doc.text('Datum: ' + (f.invDate ? fmtDate(f.invDate) : '—'), W - 14, y + 3, { align: 'right' });
+    var dueDate = f.invDate ? addDays(f.invDate, f.dueDays || 14) : null;
+    doc.text('Fällig: ' + (dueDate ? fmtDate(dueDate.toISOString().split('T')[0]) : '—'), W - 14, y + 8, { align: 'right' });
+    var paymentLabel = '';
+    if (f.paymentMethod) {
+        var pm = (appConfig.templates.invoice && appConfig.templates.invoice.sections[2] && appConfig.templates.invoice.sections[2].fields.find(function(f){return f.id==='paymentMethod';})) || {};
+        var opts = (pm.options || []).find(function(o){return o.value===f.paymentMethod;});
+        paymentLabel = opts ? opts.label : f.paymentMethod;
+    }
+    if (paymentLabel) doc.text('Zahlungsart: ' + paymentLabel, W - 14, y + 13, { align: 'right' });
+    y += 14;
+
+    // Draw line
+    doc.setDrawColor(...hexToRGB(col));
+    doc.setLineWidth(0.3);
+    doc.line(14, y, W - 14, y);
+    y += 3;
+
+    // Table header
+    var colW = [8, 65, 15, 15, 22, 12, 23];
+    var headers = ['Pos.', 'Beschreibung', 'ME', 'Menge', 'Einzelpreis', 'USt', 'Gesamt'];
+    doc.setFillColor(...hexToRGB(col));
+    doc.rect(14, y, W - 28, 7, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7);
+    var cx = 14;
+    for (var hi = 0; hi < colW.length; hi++) {
+        var align = (hi === 2 || hi === 3 || hi === 5) ? 'center' : (hi >= 4 ? 'right' : 'left');
+        doc.text(headers[hi], cx + (hi >= 4 ? colW[hi] / 2 : 0.5), y + 4.5, { align: align });
+        cx += colW[hi];
+    }
+    y += 8;
+
+    // Table rows
+    doc.setTextColor(0);
+    doc.setFontSize(8);
+    var subtotal = 0, vatTotal = 0;
+    items.forEach(function(item, i) {
+        if (y > 260) { doc.addPage(); y = 15; }
+        if (i % 2 === 0) { doc.setFillColor(245, 248, 245); doc.rect(14, y - 4, W - 28, 7, 'F'); }
+        var lineSub = item.qty * item.price;
+        var vatPct = parseFloat(item.vat) || 20;
+        var lineTotal = lineSub + lineSub * (vatPct / 100);
+        subtotal += lineSub;
+        vatTotal += lineSub * (vatPct / 100);
+
+        cx = 14;
+        doc.text(String(i + 1), cx + 4, y, { align: 'center' }); cx += colW[0];
+        doc.text(sanitizeForPDF(item.desc), cx + 2, y); cx += colW[1];
+        doc.text(String(item.unit), cx + 7, y, { align: 'center' }); cx += colW[2];
+        doc.text(String(item.qty), cx + 7, y, { align: 'center' }); cx += colW[3];
+        doc.text(fmtPDFMoney(item.price), cx + 11, y, { align: 'right' }); cx += colW[4];
+        doc.text(vatPct + '%', cx + 6, y, { align: 'center' }); cx += colW[5];
+        doc.setFont('helvetica', 'bold');
+        doc.text(fmtPDFMoney(lineTotal), cx + 11, y, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        y += 7;
+    });
+
+    // Totals
+    var vat = Math.round(vatTotal * 100) / 100;
+    var total = Math.round((subtotal + vatTotal) * 100) / 100;
+    y += 3;
+    doc.setDrawColor(...hexToRGB(col));
+    doc.setLineWidth(0.5);
+    doc.line(W - 50, y, W - 14, y);
+    y += 6;
+    doc.setFontSize(8);
+    doc.text('Zwischensumme:', W - 52, y, { align: 'right' });
+    doc.text(fmtPDFMoney(subtotal), W - 14, y, { align: 'right' });
+    y += 5;
+    doc.text('USt (' + items[0]?.vat + '%):', W - 52, y, { align: 'right' });
+    doc.text(fmtPDFMoney(vat), W - 14, y, { align: 'right' });
+    y += 7;
+    doc.setLineWidth(1);
+    doc.line(W - 50, y, W - 14, y);
+    y += 6;
+    doc.setFontSize(11);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...hexToRGB(col));
+    doc.text('Gesamtbetrag:', W - 52, y, { align: 'right' });
+    doc.text(fmtPDFMoney(total), W - 14, y, { align: 'right' });
+    doc.setTextColor(0);
+    doc.setFontSize(8);
+    y += 12;
+
+    // Note
+    if (f.note) {
+        doc.setFontSize(7);
+        doc.setTextColor(100);
+        doc.text(sanitizeForPDF(f.note), 14, y);
+        y += 5;
+        doc.setTextColor(0);
+    }
+
+    // Custom fields
+    var allCustom = [];
+    if (f.custom_from && f.custom_from.length > 0) allCustom = allCustom.concat(f.custom_from);
+    if (f.custom_to && f.custom_to.length > 0) allCustom = allCustom.concat(f.custom_to);
+    if (f.custom_invoice && f.custom_invoice.length > 0) allCustom = allCustom.concat(f.custom_invoice);
+    allCustom.forEach(function(cf) {
+        if (y > 280) { doc.addPage(); y = 15; }
+        doc.setFontSize(7);
+        doc.setTextColor(100);
+        doc.text(sanitizeForPDF(cf.name) + ': ' + sanitizeForPDF(cf.value), 14, y);
+        y += 4;
+    });
+    doc.setTextColor(0);
+
+    // Bottom disclaimer banner
+    if (y > 280) { doc.addPage(); y = 15; }
+    y = H - 9;
+    doc.setFillColor(211, 47, 47);
+    doc.rect(0, y, W, 9, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
+    doc.setTextColor(0);
+}
+
+function drawReportPDF(doc, f, y, W) {
+    var disclaimer = (appConfig.disclaimer.text && appConfig.disclaimer.text.report) || '⚠️ TEST — Kein echter Bericht!';
+
+    // Top disclaimer
+    doc.setFillColor(211, 47, 47);
+    doc.rect(0, y, W, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
+    doc.setTextColor(0);
+    y += 12;
+
+    // Header section
+    doc.setFillColor(...hexToRGB('#2e8555'));
+    doc.rect(0, y - 3, W, 22, 'F');
+    doc.setTextColor(233, 196, 106);
+    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold');
+    doc.text('BERICHT', W / 2, 4, { align: 'center' });
+    doc.setFontSize(10);
+    doc.text(f.reportTitle || '', W / 2, 10, { align: 'center' });
+    doc.setFontSize(8);
+    doc.text('Autor: ' + sanitizeForPDF(f.author) + '  ·  ' + (f.reportDate ? fmtDate(f.reportDate) : ''), W / 2, 16, { align: 'center' });
+    if (f.version) doc.text('Version: ' + sanitizeForPDF(f.version), W / 2, 21, { align: 'center' });
+    doc.setTextColor(0);
+    y = 24;
+
+    // Executive summary
+    if (f.executiveSummary) {
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Zusammenfassung', 14, y); y += 1;
+        doc.setDrawColor(...hexToRGB('#2e8555'));
+        doc.setLineWidth(0.3);
+        doc.line(14, y, W - 14, y); y += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        // Word-wrap summary
+        var summaryLines = wrapText(doc, sanitizeForPDF(f.executiveSummary), W - 28);
+        summaryLines.forEach(function(line) {
+            if (y > 280) { doc.addPage(); y = 15; }
+            doc.text(line, 14, y); y += 5;
+        });
+        y += 5;
+    }
+
+    // Body content
+    if (f.body) {
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'bold');
+        doc.text('Hauptinhalt', 14, y); y += 1;
+        doc.setDrawColor(...hexToRGB('#2e8555'));
+        doc.setLineWidth(0.3);
+        doc.line(14, y, W - 14, y); y += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9);
+        var bodyLines = wrapText(doc, sanitizeForPDF(f.body), W - 28);
+        bodyLines.forEach(function(line) {
+            if (y > 280) { doc.addPage(); y = 15; }
+            doc.text(line, 14, y); y += 5;
+        });
+        y += 5;
+    }
+
+    // Custom fields
+    var allCustom = [];
+    if (f.custom_reportInfo && f.custom_reportInfo.length > 0) allCustom = allCustom.concat(f.custom_reportInfo);
+    if (f.custom_content && f.custom_content.length > 0) allCustom = allCustom.concat(f.custom_content);
+    if (allCustom.length > 0) {
+        doc.setDrawColor(...hexToRGB('#2e8555'));
+        doc.line(14, y, W - 14, y); y += 4;
+        allCustom.forEach(function(cf) {
+            if (y > 280) { doc.addPage(); y = 15; }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.text(sanitizeForPDF(cf.name) + ':', 14, y);
+            doc.setFont('helvetica', 'normal');
+            doc.text(sanitizeForPDF(cf.value), 60, y);
+            y += 5;
+        });
+    }
+
+    // Bottom disclaimer
+    if (y > 280) { doc.addPage(); y = 15; }
+    y = W ? 0 : 0;
+    doc.setFillColor(211, 47, 47);
+    doc.rect(0, H - 8, W, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.text(disclaimer, W / 2, H - 3, { align: 'center' });
+}
+
+function drawBlankPDF(doc, f, y, W) {
+    var disclaimer = (appConfig.disclaimer.text && appConfig.disclaimer.text.blank) || '⚠️ TEST — Keine echten Zahlungsdaten!';
+
+    // Top disclaimer
+    doc.setFillColor(211, 47, 47);
+    doc.rect(0, y, W, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
+    doc.setTextColor(0);
+    y += 12;
+
+    // Title
+    if (f.docTitle) {
+        doc.setFontSize(14);
+        doc.setFont('helvetica', 'bold');
+        doc.text(sanitizeForPDF(f.docTitle), W / 2, y, { align: 'center' });
+        y += 10;
+    }
+
+    // Content
+    if (f.docContent) {
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'normal');
+        var contentLines = wrapText(doc, sanitizeForPDF(f.docContent), W - 28);
+        contentLines.forEach(function(line) {
+            if (y > 280) { doc.addPage(); y = 15; }
+            doc.text(line, 14, y); y += 5;
+        });
+        y += 10;
+    }
+
+    // Bottom disclaimer
+    if (y > 280) { doc.addPage(); y = 15; }
+    doc.setFillColor(211, 47, 47);
+    doc.rect(0, H - 8, W, 8, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(7);
+    doc.setFont('helvetica', 'bold');
+    doc.text(disclaimer, W / 2, H - 3, { align: 'center' });
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Text Wrapping Helper for jsPDF
+   ═══════════════════════════════════════════════════════════ */
+function wrapText(doc, text, maxWidth) {
+    if (!text) return [];
+    var lines = [];
+    var paragraphs = text.split('\n');
+    paragraphs.forEach(function(para) {
+        if (para === '') { lines.push(''); return; }
+        var words = para.split(' ');
+        var line = '';
+        words.forEach(function(word) {
+            var testLine = line ? line + ' ' + word : word;
+            var metrics = doc.getTextDimensions(testLine);
+            if (metrics && metrics.w > maxWidth && line) {
+                lines.push(line);
+                line = word;
+            } else {
+                line = testLine;
+            }
+        });
+        if (line) lines.push(line);
+    });
+    return lines;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Reset Form
+   ═══════════════════════════════════════════════════════════ */
+function resetForm() {
+    logDebug('RESET', 'Formular zurückgesetzt');
+    document.getElementById('patternSelect').value = 'invoice';
+    currentPattern = 'invoice';
+    currentTemplate = 'invoice';
+    customFieldCounter = 0;
+    generateForm();
+
+    // Reset date to today
+    var invDateEl = document.getElementById('invDate');
+    if (invDateEl) invDateEl.value = getTodayISO();
+
+    updatePreview();
+    showToast('Formular zurückgesetzt', 'success');
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Debug Toggle
+   ═══════════════════════════════════════════════════════════ */
+function toggleDebug() {
+    debugMode = !debugMode;
+    var btn = document.getElementById('debugToggle');
+    var panel = document.getElementById('debugPanel');
+    btn.classList.toggle('active', debugMode);
+    panel.classList.toggle('visible', debugMode);
+    if (debugMode) {
+        logDebug('UI', 'Debug-Modus über Button aktiviert');
+    } else {
+        logDebug('UI', 'Debug-Modus deaktiviert');
+    }
+}
+
+/* ═══════════════════════════════════════════════════════════
+   Init
+   ═══════════════════════════════════════════════════════════ */
+(function init() {
+    // Load config
+    loadConfig();
+
+    // Check URL debug param
+    var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('debug') === 'true') {
+        debugMode = true;
+        document.getElementById('debugToggle').classList.add('active');
+        document.getElementById('debugPanel').classList.add('visible');
+        logDebug('INIT', 'Debug-Modus aktiviert über URL ?debug=true');
+    }
+
+    // Populate pattern selector
+    populatePatternSelector();
+
+    // Generate form for default pattern
+    generateForm();
+
+    // Set today's date for invoice
+    var invDateEl = document.getElementById('invDate');
+    if (invDateEl) invDateEl.value = getTodayISO();
+
+    // Set today's date for report
+    var reportDateEl = document.getElementById('reportDate');
+    if (reportDateEl) reportDateEl.value = getTodayISO();
+
+    // Initial preview
+    updatePreview();
+    logDebug('INIT', 'PDF Creator initialisiert — Vorlage: ' + currentTemplate);
+})();
+</script>
+</body>
+</html>

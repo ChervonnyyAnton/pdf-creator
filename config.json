@@ -1,0 +1,426 @@
+{
+  "_description": "PDF Creator Configuration Schema — Editable on-page. All fields are user-modifiable. Validated against config-schema.json when saved.",
+  "_version": "1.0.0",
+  "app": {
+    "name": "PDF Creator",
+    "version": "1.0.0",
+    "lang": "de-AT"
+  },
+  "disclaimer": {
+    "enabled": true,
+    "text": {
+      "invoice": "🚫 TEST — NICHTS EINZAHLEN!",
+      "report": "⚠️ TEST — Kein echter Bericht!",
+      "blank": "⚠️ TEST — Keine echten Zahlungsdaten!"
+    },
+    "pdf": {
+      "position": "top",
+      "fontSize": "7pt",
+      "color": "#d32f2f",
+      "bgColor": "white",
+      "opacity": 0.9,
+      "padding": "2mm"
+    }
+  },
+  "templates": {
+    "invoice": {
+      "id": "invoice",
+      "label": "Rechnung — Österreichisches Format",
+      "description": "Austrian invoice template with VAT, UID, bank details",
+      "page": {
+        "size": "a4",
+        "orientation": "portrait"
+      },
+      "margin": {
+        "top": 15,
+        "right": 15,
+        "bottom": 15,
+        "left": 15
+      },
+      "header": {
+        "showFrom": true,
+        "showTo": true,
+        "showTitle": true,
+        "titleText": "RECHNUNG",
+        "titleFontSize": 18,
+        "titleFont": "helvetica"
+      },
+      "sections": [
+        {
+          "id": "from",
+          "label": "Absender",
+          "icon": "📤",
+          "order": 1,
+          "mandatory": true,
+          "fields": [
+            {
+              "id": "fromName",
+              "type": "text",
+              "required": true,
+              "label": "Firma / Name *",
+              "placeholder": "Max Mustermann GmbH",
+              "default": "Musterfirma GmbH",
+              "validation": "^.+$"
+            },
+            {
+              "id": "fromAddress",
+              "type": "text",
+              "required": false,
+              "label": "Adresse",
+              "placeholder": "Musterstraße 1, 1010 Wien",
+              "default": "Musterstraße 1, 1010 Wien",
+              "optional": true
+            },
+            {
+              "id": "fromTax",
+              "type": "text",
+              "required": false,
+              "label": "UID-Nr. / Steuernummer",
+              "placeholder": "ATU12345678",
+              "default": "ATU12345678",
+              "optional": true
+            },
+            {
+              "id": "fromVat",
+              "type": "select",
+              "required": false,
+              "label": "USt-Satz",
+              "options": [
+                {"value": "20", "label": "20%"},
+                {"value": "19", "label": "19%"},
+                {"value": "10", "label": "10%"},
+                {"value": "0", "label": "0% (steuerfrei)"}
+              ],
+              "default": "20",
+              "optional": true
+            },
+            {
+              "id": "fromBank",
+              "type": "textarea",
+              "required": false,
+              "label": "Bankverbindung",
+              "placeholder": "IBAN: AT611904300234573201, BIC BKAUATWW",
+              "default": "IBAN: AT611904300234573201, BIC BKAUATWW",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "id": "to",
+          "label": "Empfänger",
+          "icon": "📥",
+          "order": 2,
+          "mandatory": true,
+          "fields": [
+            {
+              "id": "toName",
+              "type": "text",
+              "required": true,
+              "label": "Kunde / Firma *",
+              "placeholder": "Kundenfirma AG",
+              "default": "Kundenfirma AG",
+              "validation": "^.+$"
+            },
+            {
+              "id": "toAddress",
+              "type": "text",
+              "required": false,
+              "label": "Adresse",
+              "placeholder": "Kundengasse 5, 4020 Linz",
+              "default": "Kundengasse 5, 4020 Linz",
+              "optional": true
+            },
+            {
+              "id": "toTax",
+              "type": "text",
+              "required": false,
+              "label": "Kunden-UID / Steuernummer",
+              "placeholder": "Optional",
+              "optional": true
+            },
+            {
+              "id": "toRef",
+              "type": "text",
+              "required": false,
+              "label": "Kundenreferenz",
+              "placeholder": "Optional: Kundennummer, etc.",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "id": "invoice",
+          "label": "Rechnungsdetails",
+          "icon": "📄",
+          "order": 3,
+          "mandatory": true,
+          "fields": [
+            {
+              "id": "invNumber",
+              "type": "text",
+              "required": true,
+              "label": "Rechnungsnummer *",
+              "placeholder": "RE-2025-0042",
+              "default": "RE-2025-0042",
+              "validation": "^.+$"
+            },
+            {
+              "id": "invDate",
+              "type": "date",
+              "required": true,
+              "label": "Rechnungsdatum *",
+              "default": "",
+              "validation": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            {
+              "id": "dueDays",
+              "type": "number",
+              "required": false,
+              "label": "Zahlungsziel (Tage)",
+              "default": "14",
+              "min": 0,
+              "max": 365,
+              "optional": true
+            },
+            {
+              "id": "paymentMethod",
+              "type": "select",
+              "required": false,
+              "label": "Zahlungsart",
+              "options": [
+                {"value": "bank", "label": "Banküberweisung"},
+                {"value": "cash", "label": "Barzahlung"},
+                {"value": "card", "label": "Kartenzahlung"},
+                {"value": "transfer", "label": "Scheck"}
+              ],
+              "default": "bank",
+              "optional": true
+            },
+            {
+              "id": "note",
+              "type": "textarea",
+              "required": false,
+              "label": "Notiz / Bemerkung",
+              "placeholder": "Optional: Zahlungsbedingungen, etc.",
+              "optional": true
+            }
+          ]
+        }
+      ],
+      "lineItems": {
+        "enabled": true,
+        "label": "Positionen",
+        "columns": [
+          {"id": "desc", "type": "text", "label": "Beschreibung", "width": "flex", "required": true},
+          {"id": "qty", "type": "number", "label": "Menge", "width": "60px", "required": true, "default": "1"},
+          {"id": "unit", "type": "select", "label": "Einheit", "width": "80px", "required": true, "options": [{"value": "Stk", "label": "Stück"}, {"value": "h", "label": "Std."}, {"value": "m", "label": "m"}, {"value": "kg", "label": "kg"}, {"value": "L", "label": "L"}], "default": "Stk"},
+          {"id": "price", "type": "number", "label": "Netto-€", "width": "80px", "required": true, "default": "0.00"},
+          {"id": "vat", "type": "select", "label": "USt %", "width": "60px", "required": false, "options": [{"value": "20", "label": "20%"}, {"value": "19", "label": "19%"}, {"value": "10", "label": "10%"}, {"value": "0", "label": "0%"}], "default": "20"}
+        ],
+        "defaultItems": [
+          {"desc": "QA-Audit: Manuelle Tests & Dokumentation", "qty": 1, "unit": "Stk", "price": 850.00, "vat": "20"},
+          {"desc": "Testautomation: Playwright-Skripte", "qty": 10, "unit": "h", "price": 95.00, "vat": "20"},
+          {"desc": "Workshop-Moderation: Agentic AI", "qty": 4, "unit": "h", "price": 120.00, "vat": "20"}
+        ]
+      },
+      "footer": {
+        "showBank": true,
+        "showNote": true,
+        "showTotals": true,
+        "showCustomFields": true
+      }
+    },
+    "report": {
+      "id": "report",
+      "label": "Bericht — Textbasiert",
+      "description": "Report document with sections and content",
+      "page": {
+        "size": "a4",
+        "orientation": "portrait"
+      },
+      "margin": {
+        "top": 20,
+        "right": 20,
+        "bottom": 20,
+        "left": 20
+      },
+      "header": {
+        "showFrom": true,
+        "showTo": false,
+        "showTitle": true,
+        "titleText": "BERICHT",
+        "titleFontSize": 16,
+        "titleFont": "helvetica"
+      },
+      "sections": [
+        {
+          "id": "reportInfo",
+          "label": "Berichtsinformationen",
+          "icon": "📝",
+          "order": 1,
+          "mandatory": true,
+          "fields": [
+            {
+              "id": "reportTitle",
+              "type": "text",
+              "required": true,
+              "label": "Titel *",
+              "placeholder": "Titel des Berichts",
+              "default": "Testbericht",
+              "validation": "^.+$"
+            },
+            {
+              "id": "author",
+              "type": "text",
+              "required": true,
+              "label": "Autor *",
+              "placeholder": "Name des Autors",
+              "default": "Max Mustermann",
+              "validation": "^.+$"
+            },
+            {
+              "id": "reportDate",
+              "type": "date",
+              "required": true,
+              "label": "Datum *",
+              "default": "",
+              "validation": "^\\d{4}-\\d{2}-\\d{2}$"
+            },
+            {
+              "id": "version",
+              "type": "text",
+              "required": false,
+              "label": "Version",
+              "placeholder": "v1.0",
+              "optional": true
+            }
+          ]
+        },
+        {
+          "id": "content",
+          "label": "Inhalt",
+          "icon": "📖",
+          "order": 2,
+          "mandatory": true,
+          "fields": [
+            {
+              "id": "executiveSummary",
+              "type": "textarea",
+              "required": false,
+              "label": "Zusammenfassung",
+              "placeholder": "Kurzzusammenfassung des Berichts...",
+              "optional": true
+            },
+            {
+              "id": "body",
+              "type": "textarea",
+              "required": false,
+              "label": "Hauptinhalt",
+              "placeholder": "Berichtstext hier eingeben...",
+              "optional": true
+            }
+          ]
+        }
+      ],
+      "lineItems": {
+        "enabled": false
+      },
+      "footer": {
+        "showCustomFields": true
+      }
+    },
+    "blank": {
+      "id": "blank",
+      "label": "Leer — Leere Vorlage",
+      "description": "Blank page — no pre-filled content",
+      "page": {
+        "size": "a4",
+        "orientation": "portrait"
+      },
+      "margin": {
+        "top": 20,
+        "right": 20,
+        "bottom": 20,
+        "left": 20
+      },
+      "header": {
+        "showFrom": false,
+        "showTo": false,
+        "showTitle": true,
+        "titleText": "",
+        "titleFontSize": 14,
+        "titleFont": "helvetica"
+      },
+      "sections": [
+        {
+          "id": "blankInfo",
+          "label": "Dokumentinformationen",
+          "icon": "📋",
+          "order": 1,
+          "mandatory": false,
+          "fields": [
+            {
+              "id": "docTitle",
+              "type": "text",
+              "required": false,
+              "label": "Titel",
+              "placeholder": "Dokumenttitel (optional)",
+              "optional": true
+            },
+            {
+              "id": "docContent",
+              "type": "textarea",
+              "required": false,
+              "label": "Inhalt",
+              "placeholder": "Inhalt (optional)...",
+              "optional": true
+            }
+          ]
+        }
+      ],
+      "lineItems": {
+        "enabled": false
+      },
+      "footer": {
+        "showCustomFields": false
+      }
+    }
+  },
+  "patterns": {
+    "invoice": {
+      "templateId": "invoice",
+      "label": "Rechnung",
+      "description": "Full invoice with line items and totals",
+      "sections": ["from", "to", "invoice"],
+      "showLineItems": true
+    },
+    "report": {
+      "templateId": "report",
+      "label": "Bericht",
+      "description": "Text-based report document",
+      "sections": ["reportInfo", "content"],
+      "showLineItems": false
+    },
+    "blank": {
+      "templateId": "blank",
+      "label": "Leer",
+      "description": "Empty blank page",
+      "sections": ["blankInfo"],
+      "showLineItems": false
+    }
+  },
+  "customFields": {
+    "enabled": true,
+    "sectionIds": ["from", "to", "invoice", "reportInfo", "content", "blankInfo"],
+    "maxFields": 10,
+    "fieldLabel": "Custom Field",
+    "nameLabel": "Feldname",
+    "valueLabel": "Feldwert"
+  },
+  "defaults": {
+    "today": "",
+    "invNumber": "RE-YYYY-NNNN",
+    "fromName": "Musterfirma GmbH",
+    "toName": "Kundenfirma AG"
+  }
+}
