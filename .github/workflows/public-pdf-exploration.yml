@@ -22,29 +22,27 @@ jobs:
           repository: ChervonnyyAnton/pdf-creator
           ref: 59f3f991180bceeed144989ffba6dd3960d74fbb
           path: fixtures/pdf-creator
-      - uses: actions/checkout@v6
-        with:
-          repository: ChervonnyyAnton/pdf-editor
-          ref: af46215a572a3ca402fd82a0834d35bd643e163e
-          path: fixtures/pdf-editor
       - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm ci --prefix fixtures/pdf-creator --omit=optional
-      - run: npm ci --prefix fixtures/pdf-editor --omit=optional
+      - name: Install the public parser used to inspect Editor exports
+        run: |
+          mkdir -p fixtures/pdf-editor
+          printf '%s\n' '{"private":true}' > fixtures/pdf-editor/package.json
+          npm install --prefix fixtures/pdf-editor --omit=optional --no-audit --no-fund --save-exact pdf-lib@1.17.1
       - run: npx playwright install --with-deps chromium firefox webkit
         working-directory: fixtures/pdf-creator
         timeout-minutes: 8
       - run: sudo apt-get install -y poppler-utils
       - name: Compute the expected public manifest from locked revisions
         run: |
-          for app in pdf-creator pdf-editor; do
-            (
-              cd "fixtures/$app"
-              npm run build
-              node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {releaseManifest} from './tests/release-settings.mjs'; writeFileSync(process.env.RUNNER_TEMP + '/$app.json', JSON.stringify(releaseManifest()))"
-            )
-          done
+          (
+            cd fixtures/pdf-creator
+            npm run build
+            node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {releaseManifest} from './tests/release-settings.mjs'; writeFileSync(process.env.RUNNER_TEMP + '/pdf-creator.json', JSON.stringify(releaseManifest()))"
+          )
+          cp exploratory-qa/expected-editor.json "$RUNNER_TEMP/pdf-editor.json"
       - name: Wait for both exact revisions to be visible on Pages
         run: |
           expected_creator=$(jq -r '.["index.html"]' "$RUNNER_TEMP/pdf-creator.json")
