@@ -1,5 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { execFileSync } from 'node:child_process';
 
 async function selectPattern(page: Page, pattern: string) {
   await page.locator('#patternSelect').selectOption(pattern);
@@ -11,16 +12,18 @@ async function toggleConfigEditor(page: Page) {
 
 // Helper to toggle optional fields visibility (clicks ALL optional toggles)
 async function toggleOptionalFields(page: Page) {
-  await page.evaluate(() => {
-    document.querySelectorAll('.toggle-optional').forEach((btn: HTMLElement) => {
-      btn.click();
-    });
-  });
-  await page.waitForTimeout(300);
+  for (const toggle of await page.locator('.toggle-optional').all()) {
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+  }
 }
 
 function pdfBtn(page: Page) {
   return page.locator('button.btn-primary:has-text("PDF herunterladen")');
+}
+
+async function downloadText(page: Page) {
+  const [download] = await Promise.all([page.waitForEvent('download'), pdfBtn(page).click()]);
+  return execFileSync('pdftotext', ['-layout', (await download.path())!, '-'], { encoding: 'utf8' });
 }
 
 // Clear stale toasts from previous tests
@@ -103,15 +106,12 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
     await expect(page.locator('#debugPanel')).not.toHaveClass(/visible/);
   });
 
-  test('2.3 — debug panel shows entries after PDF generation', async ({ page }) => {
-    await page.click('#debugToggle');
-    await expect(page.locator('#debugPanel')).toBeVisible();
+  test('2.3 — debug panel records a successful PDF download', async ({ page }) => {
+    await page.getByRole('button', { name: 'Debug-Modus umschalten' }).click();
     await page.locator('#fromName').fill('Debug Test GmbH');
-    await page.locator('#toName').fill('Debug Kunde AG');
     await page.locator('#invNumber').fill('RE-DEBUG-001');
-    await pdfBtn(page).click();
-    await page.waitForTimeout(1500);
-    await expect(page.locator('#debugPanel')).toContainText(/[0-9]{2}:[0-9]{2}:[0-9]{2}/);
+    expect(await downloadText(page)).toContain('Debug Test GmbH');
+    await expect(page.locator('#debugPanel')).toContainText('PDF heruntergeladen: invoice_RE-DEBUG-001.pdf');
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -376,80 +376,47 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   // 10. PDF GENERATION & VALIDATION TESTS
   // ═══════════════════════════════════════════════════════════
 
-  test('10.1 — PDF download triggers toast notification', async ({ page }) => {
-    await clearToasts(page);
-    await pdfBtn(page).click();
-    // Wait for rAF callback that makes the toast visible
-    await page.waitForTimeout(200);
-    const toast = page.locator('#toast-container .toast').first();
-    await expect(toast).toBeVisible({ timeout: 10000 });
+  test('10.1 — invoice downloads and shows a success message', async ({ page }) => {
+    expect(await downloadText(page)).toMatch(/Gesamtbetrag:\s*€\s*2\.736,00/);
+    await expect(page.locator('.toast.success')).toContainText('PDF heruntergeladen');
   });
 
-  test('10.2 — validation error for missing required fields (invoice)', async ({ page }) => {
-    await clearToasts(page);
-    await page.locator('#fromName').fill('');
-    await page.waitForTimeout(300);
-    await pdfBtn(page).click();
-    await page.waitForTimeout(500);
-    const errorToast = page.locator('#toast-container .toast.error').first();
-    await expect(errorToast).toBeVisible({ timeout: 5000 });
-  });
-
-  test('10.3 — validation error for missing line items', async ({ page }) => {
-    await clearToasts(page);
-    // Use clear() instead of fill('') to avoid any oninput handler issues
+  test('10.2 — validation identifies the empty required invoice field', async ({ page }) => {
     await page.locator('#fromName').clear();
-    await page.locator('#toName').clear();
-    await page.waitForTimeout(300);
-    // Remove all line items
-    const removeCount = await page.locator('.remove-item').count();
-    for (let i = 0; i < removeCount; i++) {
-      await page.locator('.remove-item').first().click();
-      await page.waitForTimeout(200);
-    }
-    await expect(page.locator('.line-item')).toHaveCount(0);
     await pdfBtn(page).click();
-    await page.waitForTimeout(500);
-    const errorToast = page.locator('#toast-container .toast.error').first();
-    await expect(errorToast).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.toast.error')).toContainText('Firma / Name');
+  });
+
+  test('10.3 — validation identifies the missing invoice lines', async ({ page }) => {
+    const rows = page.locator('.line-item');
+    for (let remaining = await rows.count(); remaining > 0; remaining--) {
+      await page.getByRole('button', { name: 'Position entfernen' }).first().click();
+    }
+    await expect(rows).toHaveCount(0);
+    await pdfBtn(page).click();
+    await expect(page.locator('.toast.error')).toContainText('Mindestens eine Position');
   });
 
   test('10.4 — blank template shows warning with empty content', async ({ page }) => {
-    await clearToasts(page);
     await selectPattern(page, 'blank');
-    // Blank template fields are optional, need to toggle first
-    await toggleOptionalFields(page);
-    await page.locator('#docTitle').fill('');
-    await page.locator('#docContent').fill('');
-    await page.waitForTimeout(300);
     await pdfBtn(page).click();
-    await page.waitForTimeout(500);
-    const warningToast = page.locator('#toast-container .toast.warning').first();
-    await expect(warningToast).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('.toast.warning')).toContainText('Leere Vorlage');
   });
 
   // ═══════════════════════════════════════════════════════════
   // 11. RESET TESTS
   // ═══════════════════════════════════════════════════════════
 
-  test('11.1 — reset form restores defaults', async ({ page }) => {
-    await clearToasts(page);
+  test('11.1 — reset restores defaults in the current page', async ({ page }) => {
     await page.locator('#fromName').fill('Changed Name');
     await page.locator('#toName').fill('Changed To');
     await page.locator('#invNumber').fill('RE-CHANGED');
-    await page.waitForTimeout(300);
-    // Inline onclick doesn't fire on file:// protocol — call directly
-    await page.evaluate(() => {
-      if ((window as any).resetForm) (window as any).resetForm();
-    });
-    await page.waitForTimeout(500);
-    const toast = page.locator('#toast-container .toast');
-    await expect(toast).toBeVisible({ timeout: 5000 });
-    await page.reload();
-    await page.waitForTimeout(2000);
+    await selectPattern(page, 'report');
+    await page.getByRole('button', { name: 'Zurücksetzen' }).click();
     await expect(page.locator('#patternSelect')).toHaveValue('invoice');
     await expect(page.locator('#fromName')).toHaveValue('Musterfirma GmbH');
     await expect(page.locator('#toName')).toHaveValue('Kundenfirma AG');
+    await expect(page.locator('#invNumber')).toHaveValue('RE-2025-0042');
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -467,33 +434,22 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
     expect(content).toContain('PDF Creator');
   });
 
-  test('12.2 — invalid JSON shows error toast', async ({ page }) => {
-    await clearToasts(page);
+  test('12.2 — rejects invalid JSON and keeps the working configuration', async ({ page }) => {
     await toggleConfigEditor(page);
-    const textarea = page.locator('#configTextarea');
-    await textarea.clear();
-    await textarea.fill('not valid json {{{');
-    await page.waitForTimeout(300);
-    // Inline onclick doesn't fire on file:// protocol — call saveConfig directly
-    await page.evaluate(() => {
-      if ((window as any).saveConfig) (window as any).saveConfig();
-    });
-    await page.waitForTimeout(500);
-    const errorToast = page.locator('#toast-container .toast.error').first();
-    await expect(errorToast).toBeVisible({ timeout: 5000 });
+    await page.locator('#configTextarea').fill('not valid json {{{');
+    await page.getByRole('button', { name: 'Konfiguration speichern' }).click();
+    await expect(page.locator('.toast.error')).toContainText('Konfiguration');
+    await expect(page.locator('#fromName')).toHaveValue('Musterfirma GmbH');
   });
 
-  test('12.3 — config editor reload button', async ({ page }) => {
+  test('12.3 — reloading configuration restores the saved JSON', async ({ page }) => {
     await toggleConfigEditor(page);
-    const editor = page.locator('#configEditor');
-    const display = await editor.evaluate(el => window.getComputedStyle(el).display);
-    expect(display).toBe('flex');
-    await page.locator('#configEditor button:has-text("Reload")').click();
-    await page.waitForTimeout(300);
-    // Editor should remain visible (Reload re-renders without hiding)
-    const newDisplay = await editor.evaluate(el => window.getComputedStyle(el).display);
-    expect(newDisplay).toBe('flex');
-    await expect(page.locator('#configTextarea')).toBeVisible();
+    const textarea = page.locator('#configTextarea');
+    const saved = await textarea.inputValue();
+    await textarea.fill('temporary draft');
+    await page.getByRole('button', { name: 'Config neu laden' }).click();
+    await expect(textarea).toBeVisible();
+    await expect(textarea).toHaveValue(saved);
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -501,15 +457,8 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   // ═══════════════════════════════════════════════════════════
 
   test('13.1 — success toast appears on reset', async ({ page }) => {
-    await clearToasts(page);
-    // Inline onclick doesn't fire on file:// protocol — call directly
-    await page.evaluate(() => {
-      if ((window as any).resetForm) (window as any).resetForm();
-    });
-    await page.waitForTimeout(500);
-    const toast = page.locator('#toast-container .toast.success').first();
-    await expect(toast).toBeVisible({ timeout: 5000 });
-    await expect(toast).toContainText('Formular zurückgesetzt');
+    await page.getByRole('button', { name: 'Zurücksetzen' }).click();
+    await expect(page.locator('.toast.success')).toContainText('Formular zurückgesetzt');
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -536,19 +485,18 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
     await expect(page.locator('#cardLineItems')).not.toBeVisible();
   });
 
-  test('14.3 — report template: filling and exporting', async ({ page }) => {
-    await clearToasts(page);
+  test('14.3 — a filled report exports its title, author and content', async ({ page }) => {
     await selectPattern(page, 'report');
     await toggleOptionalFields(page);
     await page.locator('#reportTitle').fill('Comprehensive Test Report');
     await page.locator('#author').fill('Test Author');
     await page.locator('#executiveSummary').fill('This is a test summary.');
     await page.locator('#body').fill('This is the main body content for testing.');
-    await page.waitForTimeout(300);
-    await pdfBtn(page).click();
-    await page.waitForTimeout(500);
-    const toast = page.locator('#toast-container .toast').first();
-    await expect(toast).toBeVisible({ timeout: 10000 });
+    const text = await downloadText(page);
+    expect(text).toContain('Comprehensive Test Report');
+    expect(text).toContain('Test Author');
+    expect(text).toContain('This is a test summary.');
+    expect(text).toContain('This is the main body content for testing.');
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -564,43 +512,21 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
     await expect(page.locator('#docContent')).toBeVisible();
   });
 
-  test('15.2 — blank template: export with title only', async ({ page }) => {
-    await clearToasts(page);
+  test('15.2 — blank template exports with only a title', async ({ page }) => {
     await selectPattern(page, 'blank');
-    // Blank template fields are optional — toggle to reveal them
     await toggleOptionalFields(page);
     await page.locator('#docTitle').fill('My Document');
-    await page.waitForTimeout(300);
-    await pdfBtn(page).click();
-    await page.waitForTimeout(100);
-    const toast = page.locator('#toast-container .toast').first();
-    await expect(toast).toBeVisible({ timeout: 10000 });
+    expect(await downloadText(page)).toContain('My Document');
   });
 
   // ═══════════════════════════════════════════════════════════
   // 16. ACCESSIBILITY TESTS
   // ═══════════════════════════════════════════════════════════
 
-  test('16.1 — passes WCAG 2.2 AA accessibility checks', async ({ page }) => {
-    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
-    const violations = results.violations;
-    if (violations.length > 0) {
-      console.log('Accessibility violations found:');
-      violations.forEach(v => {
-        console.log(`- [${v.impact}] ${v.id}: ${v.description}`);
-        console.log(`  Elements: ${v.nodes ? v.nodes.length : 0}`);
-        console.log(`  Help: ${v.helpUrl}`);
-      });
-    }
-    // Allow non-critical violations (color contrast is common in CSS-only designs)
-    const criticalViolations = violations.filter(v => v.impact === 'critical');
-    expect(criticalViolations.length).toBe(0);
-    expect(violations.length).toBeLessThanOrEqual(3);
-
-    await page.screenshot({
-      path: 'test-results/pdf-creator/16-a11y-report.png',
-      fullPage: false,
-    });
+  test('16.1 — invoice meets the tested WCAG A and AA rules', async ({ page }) => {
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(violations.map(v => [v.id, v.nodes.map(node => node.target)])).toEqual([]);
   });
 
   test('16.2 — keyboard navigation works (Tab order)', async ({ page }) => {
@@ -769,58 +695,34 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   // 21. ERROR BOUNDARY & RESILIENCE TESTS (WEB-TST-1)
   // ═══════════════════════════════════════════════════════════
 
-  test('21.1 — missing jsPDF shows error toast', async ({ page }) => {
-    await clearToasts(page);
-    // Simulate CDN failure by removing jsPDF namespace
-    await page.evaluate(() => {
-      (window as any).jspdf = undefined;
-    });
+  test('21.1 — unavailable jsPDF is reported when exporting', async ({ page }) => {
+    await page.route('**/jspdf.umd.min.js', route => route.abort());
+    await page.reload();
     await pdfBtn(page).click();
-    await page.waitForTimeout(300);
-    const toast = page.locator('.toast');
-    await expect(toast).toBeVisible();
-    await expect(toast).toContainText('jsPDF konnte nicht geladen werden');
+    await expect(page.locator('.toast.error')).toContainText('jsPDF konnte nicht geladen werden');
   });
 
-  test('21.2 — 50 line items does not crash the app', async ({ page }) => {
-    await clearToasts(page);
-    // Fill required invoice fields
-    await page.locator('#fromName').fill('Test Company');
-    await page.locator('#toName').fill('Test Client');
-    await page.locator('#invNumber').fill('RE-2026-0001');
-    await page.locator('#invDate').fill('2026-11-26');
-
-    // Add 50 line items programmatically
-    await page.evaluate(() => {
-      for (let i = 0; i < 47; i++) {
-        if ((window as any).addLineItem) {
-          (window as any).addLineItem('Item ' + (i + 4), (i + 1).toString(), 'Stk', '9.99', '20');
-        }
-      }
-    });
-    await page.waitForTimeout(1000);
-
-    // Verify 50 items exist
-    const items = page.locator('.line-item');
-    await expect(items).toHaveCount(50);
-
-    // Verify app is still responsive (not crashed)
-    await expect(page.locator('#patternSelect')).toBeVisible();
-    await expect(pdfBtn(page)).toBeEnabled();
+  test('21.2 — a configured 50-line invoice exports every line in order', async ({ page }) => {
+    await toggleConfigEditor(page);
+    const textarea = page.locator('#configTextarea');
+    const config = JSON.parse(await textarea.inputValue());
+    const lines = Array.from({ length: 50 }, (_, index) => 'LINE' + String(index + 1).padStart(3, '0'));
+    config.templates.invoice.lineItems.defaultItems = lines.map(desc => ({
+      desc, qty: 1, unit: 'Stk', price: '9.99', vat: '20',
+    }));
+    await textarea.fill(JSON.stringify(config));
+    await page.getByRole('button', { name: 'Konfiguration speichern' }).click();
+    await expect(page.locator('.line-item')).toHaveCount(50);
+    const text = await downloadText(page);
+    expect(text.match(/LINE\d{3}/g)).toEqual(lines);
+    expect(text.split('\f').filter(current => current.trim()).length).toBeGreaterThan(1);
   });
 
   test('21.3 — form remains usable after reload', async ({ page }) => {
-    // Reload to get a clean state (previous test left 50 line items)
+    await page.locator('#fromName').fill('Unsaved sender');
     await page.reload();
-    await page.locator('#fromName').waitFor({ state: 'visible' });
-    await clearToasts(page);
-    // Verify required fields are present and fillable after reload
-    await expect(page.locator('#fromName')).toBeVisible();
-    await expect(page.locator('#toName')).toBeVisible();
-    await expect(page.locator('#invNumber')).toBeVisible();
-    await expect(page.locator('#invDate')).toBeVisible();
-    // Fill a couple required fields to verify the form works after reload
+    await expect(page.locator('#fromName')).toHaveValue('Musterfirma GmbH');
     await page.locator('#fromName').fill('Reloaded');
-    await expect(page.locator('#fromName')).toHaveValue('Reloaded');
+    expect(await downloadText(page)).toContain('Reloaded');
   });
 });
