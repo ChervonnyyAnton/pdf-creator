@@ -1,53 +1,65 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './test-fixtures';
 import AxeBuilder from '@axe-core/playwright';
-import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { observeDocumentRequests } from './request-observer';
 
 test('creates a PDF at phone width using only the app origin', async ({ page, baseURL }) => {
-  const origin = new URL(baseURL!).origin;
-  const externalRequests: string[] = [];
-  page.on('request', request => {
-    const url = new URL(request.url());
-    if (['http:', 'https:'].includes(url.protocol) && url.origin !== origin) {
-      externalRequests.push(url.origin);
-    }
-  });
+  const requests = observeDocumentRequests(page, baseURL!);
   await page.setViewportSize({ width: 320, height: 812 });
   await page.goto('./');
   await page.locator('#patternSelect').selectOption('blank');
-  await page.locator('.toggle-optional').click();
-  await page.locator('#docTitle').fill('Wien — Тест');
-  await page.locator('#docContent').fill('Schmaler Bildschirm\nПроверка экспорта');
+  await page.locator('.toggle-optional').focus();
+  await page.keyboard.press('Space');
+  await page.locator('#docTitle').focus();
+  await page.keyboard.insertText('Wien — Тест');
+  await page.locator('#docContent').focus();
+  await page.keyboard.insertText('Schmaler Bildschirm\nПроверка экспорта');
+  await expect(page.frameLocator('#previewFrame').locator('body')).toContainText('Wien — Тест');
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'PDF herunterladen' }).click();
-  expect((await readFile((await (await download).path())!)).subarray(0, 5).toString()).toBe('%PDF-');
-  const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
-  expect(widths[0]).toBeLessThanOrEqual(widths[1]);
-  expect(externalRequests).toEqual([]);
+  await page.getByRole('button', { name: 'PDF herunterladen' }).focus();
+  await page.keyboard.press('Enter');
+  const path = (await (await download).path())!;
+  const text = execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' });
+  expect(text).toContain('Wien — Тест');
+  expect(text).toContain('Проверка экспорта');
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 812 });
+    const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+    expect(widths[0]).toBeLessThanOrEqual(widths[1]);
+    await expect(page.getByRole('button', { name: 'PDF herunterladen' })).toBeVisible();
+  }
+  expect(requests.violations(['Wien — Тест', 'Проверка экспорта'])).toEqual([]);
+  expect(requests.paths()).toEqual(expect.arrayContaining([
+    '/pdf-creator/assets/DejaVuSans.ttf', '/pdf-creator/assets/DejaVuSans-Bold.ttf',
+  ]));
 });
 
 test('can retry the download after a font request fails', async ({ page }) => {
   const font = '**/DejaVuSans.ttf';
   await page.route(font, route => route.abort());
   await page.goto('./');
+  await page.locator('#fromName').fill('Retry Wien');
   const downloadButton = page.getByRole('button', { name: 'PDF herunterladen' });
   await downloadButton.click();
   await expect(page.locator('.toast.error')).toBeVisible();
   await page.unroute(font);
   const download = page.waitForEvent('download');
   await downloadButton.click();
-  expect((await readFile((await (await download).path())!)).subarray(0, 5).toString()).toBe('%PDF-');
+  const path = (await (await download).path())!;
+  expect(execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' })).toContain('Retry Wien');
 });
 
 test('expanded fields and configuration meet the tested accessibility rules', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Run the accessibility scanner in Chromium');
   await page.setViewportSize({ width: 1440, height: 950 });
   await page.goto('./');
   await page.locator('.toggle-optional').evaluateAll(buttons => buttons.forEach(button => button.click()));
   const config = page.getByRole('button', { name: 'Konfiguration bearbeiten' });
   await config.click();
   await config.hover();
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const audit = new AxeBuilder({ page });
+  if (browserName === 'firefox') audit.withRules(['color-contrast']);
+  else audit.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']);
+  const { violations } = await audit.analyze();
   expect(violations.map(v => [v.id, v.nodes.map(node => node.target)])).toEqual([]);
 });
 

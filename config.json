@@ -1,5 +1,5 @@
 {
-  "_description": "PDF Creator Configuration Schema — Editable on-page. All fields are user-modifiable. Validated against config-schema.json when saved.",
+  "_description": "PDF Creator Configuration Schema — Editable on-page. All fields are user-modifiable. The app validates supported settings when saved.",
   "_version": "1.0.0",
   "app": {
     "name": "PDF Creator",

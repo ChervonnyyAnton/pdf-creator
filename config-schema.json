@@ -29,9 +29,9 @@
             "position": {"type": "string", "enum": ["top", "bottom"]},
             "fontSize": {"type": "string", "pattern": "^\\d+pt$"},
             "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
-            "bgColor": {"type": "string"},
-            "opacity": {"type": "number", "minimum": 0, "maximum": 1},
-            "padding": {"type": "string"}
+            "bgColor": {"type": "string", "minLength": 1, "default": "white", "description": "CSS background color of the disclaimer."},
+            "opacity": {"type": "number", "minimum": 0, "maximum": 1, "default": 0.9, "description": "Opacity of the background fill."},
+            "padding": {"type": "string", "default": "2mm", "description": "Nonnegative length in mm, cm, pt, px or in. Unitless zero is also supported."}
           }
         }
       }

@@ -1,0 +1,25 @@
+{
+  "QA-N01": ["creates a PDF at phone width using only the app origin", "literal user text and private form data stay in the local document"],
+  "QA-N02": {"proof":"pages"},
+  "QA-N03": [
+    {"title":"creates a PDF at phone width using only the app origin","projects":["chromium","firefox","webkit"]},
+    {"title":"invoice keeps wrapped rows together after switching templates and paginating","projects":["chromium","firefox","webkit"]},
+    {"title":"blank and report exports preserve supported Unicode, fields and safe names","projects":["chromium","firefox","webkit"]}
+  ],
+  "QA-N04": [
+    {"title":"expanded fields and configuration meet the tested accessibility rules","projects":["chromium","firefox","webkit"]},
+    {"title":"all three default templates expose labelled controls and pass the Chromium accessibility scan","projects":["chromium"]},
+    "layout breakpoints, keyboard focus and print visibility preserve document access",
+    "creates a PDF at phone width using only the app origin"
+  ],
+  "QA-N05": [{"title":"can retry the download after a font request fails","projects":["chromium","firefox","webkit"]}],
+  "QA-N06": {"proof":"perf"},
+  "QA-N07": {"proof":"pages"},
+  "QA-N08": {"proof":"traceability"},
+  "QA-N09": {"proof":"functions"},
+  "QA-N10": [
+    "invoice rows inherit VAT and reconcile against an independent cent calculation",
+    "PDF paper size and clamped margins match independent bounding boxes",
+    "banner style unit conversions, paper bounds and background alpha have physical effects"
+  ]
+}

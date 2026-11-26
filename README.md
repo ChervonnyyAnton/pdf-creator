@@ -10,7 +10,7 @@
 
 ## 🎯 Zweck
 
-Erstellung von PDF-Dokumenten aus Vorlagen und Mustern. Vollständig konfigurierbar über JSON-Konfiguration, die auf der Seite editiert werden kann.
+Erstellung von PDF-Dokumenten aus Vorlagen und Mustern. Die JSON-Konfiguration steuert die Formularfelder, Muster und mehrere Ausgabeoptionen der drei eingebauten Vorlagen.
 
 ## 📐 Architektur
 
@@ -76,14 +76,14 @@ apps/pdf-creator/
 - Fields: Line Items (table), totals, VAT calculation
 
 ### 2. Report Document (BERICHT)
-- Mandatory: Title, Author, Date, Content
-- Optional: Sections, Subsections, Lists, Figures
+- Mandatory: Title, Author, Date
+- Optional: Version, summary, body text
 - Custom: Arbitrary key-value pairs
-- Fields: Text blocks, numbered sections
+- Fields: Multiline text blocks
 
 ### 3. Blank (LEER)
-- Mandatory: None
-- Optional: Title, Content blocks
+- Export requires a title, body text or a custom field
+- Optional: Title, body text
 - Custom: Arbitrary key-value pairs
 - Fields: Empty A4 page
 
@@ -100,17 +100,18 @@ apps/pdf-creator/
   },
   "disclaimer": {
     "enabled": true,
-    "templates": {
+    "text": {
       "invoice": "🚫 TEST — NICHTS EINZAHLEN!",
       "report": "⚠️ TEST — kein echter Bericht!",
       "blank": "⚠️ TEST — keine echten Zahlungsdaten!"
     },
     "pdf": {
       "position": "top",
-      "margin": "auto",
       "fontSize": "7pt",
       "color": "#d32f2f",
-      "bgColor": "white"
+      "bgColor": "white",
+      "opacity": 0.9,
+      "padding": "2mm"
     }
   },
   "templates": {
@@ -143,29 +144,36 @@ apps/pdf-creator/
         }
       ]
     }
+  },
+  "patterns": {
+    "invoice": {"templateId": "invoice", "label": "Rechnung"}
   }
 }
 ```
 
-### Validierungs-Regeln
+### Validierung und unterstützte Einstellungen
+
+Ein regulärer Ausdruck in `validation` am einzelnen Feld gilt beim PDF-Export. Für einen E-Mail-Kontakt kann die Felddefinition so aussehen:
 
 ```json
 {
-  "validations": {
-    "text": "^.+$",
-    "email": "^[^@]+@[^@]+\\.[^@]+$",
-    "phone": "^\\+?[\\d\\s\\-()]+$",
-    "number": "^\\d+(\\.\\d+)?$"
-  }
+  "id": "contactEmail",
+  "type": "email",
+  "label": "E-Mail",
+  "validation": "^[^@]+@[^@]+\\.[^@]+$"
 }
 ```
+
+Einträge unter `app`, globale `defaults` und `validations` dienen als Metadaten. Vorgabewerte werden über `default` am Feld oder `lineItems.defaultItems` an der Rechnung gesetzt. `required` bestimmt, ob ein Feld im aufklappbaren optionalen Bereich erscheint. Die konfigurierbaren Namen für benutzerdefinierte Feldpaare sind `nameLabel` und `valueLabel` (Platzhalter).
+
+Die PDF-Ausgabe verwendet die eingebetteten DejaVu-Schriften. `header.titleFont`, `customFields.fieldLabel` und `lineItems.columns[].width` werden für die Darstellung ignoriert. Die Rechnung unterstützt unter anderem `header.showFrom`, `header.showTo` und `footer.showTotals`. Bericht und leeres Dokument haben eigene Ausgabelayouts. Die eingestellten Seitenränder gelten für das PDF, die Vorschau passt sich an die Bildschirmbreite an.
 
 ## 🔄 Arbeitsablauf
 
 1. **Konfiguration laden** — Embedded JSON als Standard
 2. **Template auswählen** — invoice, report, oder blank
 3. **Formular anzeigen** — Dynamisch basierend auf Template-Konfiguration
-4. **Felder ausfüllen** — Mit Validierung in Echtzeit
+4. **Felder ausfüllen** — Die abschließende Validierung erfolgt vor dem Export
 5. **Vorschau aktualisieren** — oninput-Ereignis
 6. **Disclaimer aktivieren** — Checkbox
 7. **PDF generieren** — jsPDF erstellt das Dokument
@@ -183,7 +191,7 @@ npm run serve
 Die App läuft unter [http://127.0.0.1:4173/pdf-creator/](http://127.0.0.1:4173/pdf-creator/).
 `npm run build` erzeugt die statische Website in `.pages/pdf-creator/`. In GitHub unter **Settings → Pages → Source** wird **GitHub Actions** als Quelle verwendet. Der Workflow testet die gebaute Website unter dem Projektpfad, veröffentlicht sie nach einem erfolgreichen Lauf auf `main` und prüft den PDF-Download auf der Pages-URL.
 
-Für die PDF-Ausgabetests muss Poppler (`pdftotext`) installiert sein.
+Für die PDF-Ausgabetests muss Poppler (`pdftotext` und `pdftoppm`) installiert sein.
 
 ```sh
 npx playwright install chromium

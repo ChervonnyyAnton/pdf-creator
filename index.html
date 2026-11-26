@@ -481,7 +481,7 @@
             <h1>🌴 PDF Creator</h1>
             <p class="subtitle">King of the AI Jungle — Konfigurationsgetrieben</p>
         </div>
-        <button class="debug-toggle" id="debugToggle" onclick="safe(toggleDebug, 'toggleDebug')()" aria-label="Debug-Modus umschalten">
+        <button class="debug-toggle" id="debugToggle" aria-label="Debug-Modus umschalten">
             🐛 Debug
         </button>
     </header>
@@ -495,7 +495,7 @@
                 <h2 class="card-title">📋 PDF-Muster</h2>
                 <div class="form-group">
                     <label for="patternSelect">Vorlage auswählen</label>
-                    <select id="patternSelect" onchange="safe(onPatternChange, 'onPatternChange')()" aria-label="PDF-Vorlage auswählen">
+                    <select id="patternSelect" aria-label="PDF-Vorlage auswählen">
                     </select>
                 </div>
             </div>
@@ -504,7 +504,7 @@
             <div class="card">
                 <div class="form-group">
                     <label for="disclaimerCheckbox">
-                        <input type="checkbox" id="disclaimerCheckbox" checked onchange="updatePreview()">
+                        <input type="checkbox" id="disclaimerCheckbox" checked>
                         <span id="disclaimerLabel">Testhinweis im Dokument anzeigen</span>
                     </label>
                 </div>
@@ -519,7 +519,7 @@
                 <div class="line-items-header" id="lineItemsHeader">
                 </div>
                 <div id="lineItemsContainer"></div>
-                <button class="btn btn-outline btn-sm btn-full" onclick="safe(addLineItem, 'addLineItem')()" style="margin-top:0.5rem;">
+                <button class="btn btn-outline btn-sm btn-full" id="addLineItemButton" style="margin-top:0.5rem;">
                     + Position hinzufügen
                 </button>
             </div>
@@ -527,18 +527,18 @@
             <!-- Actions -->
             <div class="card">
                 <div class="btn-row">
-                    <button class="btn btn-primary" onclick="safe(generatePDF, 'generatePDF')()" aria-label="PDF herunterladen">
+                    <button class="btn btn-primary" id="generatePDFButton" aria-label="PDF herunterladen">
                         ⬇ PDF herunterladen
                     </button>
-                    <button class="btn btn-accent" onclick="safe(showPreview, 'showPreview')()" aria-label="Vorschau aktualisieren">
+                    <button class="btn btn-accent" id="showPreviewButton" aria-label="Vorschau aktualisieren">
                         👁 Vorschau
                     </button>
                 </div>
                 <div class="btn-row" style="margin-top:0.5rem;">
-                    <button class="btn btn-outline btn-sm" onclick="safe(resetForm, 'resetForm')()" aria-label="Zurücksetzen">
+                    <button class="btn btn-outline btn-sm" id="resetFormButton" aria-label="Zurücksetzen">
                         🔄 Zurücksetzen
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="safe(toggleConfigEditor, 'toggleConfigEditor')()" aria-label="Config – Konfiguration bearbeiten">
+                    <button class="btn btn-outline btn-sm" id="toggleConfigEditorButton" aria-label="Config – Konfiguration bearbeiten">
                         ⚙ Config
                     </button>
                 </div>
@@ -549,10 +549,10 @@
                 <h2 class="card-title">⚙ Konfiguration bearbeiten</h2>
                 <textarea id="configTextarea" aria-label="JSON-Konfiguration" spellcheck="false"></textarea>
                 <div class="btn-row">
-                    <button class="btn btn-primary btn-sm" onclick="safe(saveConfig, 'saveConfig')()" aria-label="Konfiguration speichern">
+                    <button class="btn btn-primary btn-sm" id="saveConfigButton" aria-label="Konfiguration speichern">
                         💾 Speichern
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="safe(reloadConfigEditor, 'reloadConfigEditor')()" aria-label="Reload – Config neu laden">
+                    <button class="btn btn-outline btn-sm" id="reloadConfigEditorButton" aria-label="Reload – Config neu laden">
                         🔄 Reload
                     </button>
                 </div>
@@ -755,6 +755,7 @@ const EMBEDDED_CONFIG = {
 /* ═══════════════════════════════════════════════════════════
    State Variables
    ═══════════════════════════════════════════════════════════ */
+let bannerStyle;
 let appConfig = null;          // Active config object
 let currentTemplate = 'invoice';
 let currentPattern = 'invoice';
@@ -790,11 +791,6 @@ const dueDateFor = function(date, days) {
     if (!Number.isFinite(due.getTime())) return '';
     due.setUTCDate(due.getUTCDate() + Number(days || 14));
     return Number.isFinite(due.getTime()) ? fmtDate(due) : '';
-};
-
-const hexToRGB = function(hex) {
-    hex = hex.replace('#', '');
-    return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
 };
 
 const getTodayISO = function() {
@@ -941,6 +937,7 @@ function validateConfig(config) {
         (config.customFields?.sectionIds !== undefined && !Array.isArray(config.customFields.sectionIds))) {
         throw new Error('Ungültige Feld- oder Testhinweis-Konfiguration');
     }
+    return readBannerStyle(config.disclaimer.pdf);
 }
 
 function loadConfig() {
@@ -948,7 +945,7 @@ function loadConfig() {
         const stored = localStorage.getItem('pdfCreatorConfig');
         if (stored) {
             const parsed = JSON.parse(stored);
-            validateConfig(parsed);
+            bannerStyle = validateConfig(parsed);
             appConfig = parsed;
             return;
         }
@@ -956,16 +953,18 @@ function loadConfig() {
         logDebug('CONFIG', 'Gespeicherte Konfiguration wird ignoriert: ' + err.message);
     }
     appConfig = structuredClone(EMBEDDED_CONFIG);
+    bannerStyle = readBannerStyle(appConfig.disclaimer.pdf);
 }
 
 function saveConfig() {
     try {
         const raw = document.getElementById('configTextarea').value;
         const parsed = JSON.parse(raw);
-        validateConfig(parsed);
+        const style = validateConfig(parsed);
         localStorage.setItem('pdfCreatorConfig', raw);
         rememberDraft();
         appConfig = parsed;
+        bannerStyle = style;
     } catch (err) {
         showToast('Konfiguration konnte nicht gespeichert werden: ' + err.message, 'error');
         return;
@@ -1171,7 +1170,7 @@ function createField(fieldConfig) {
     input.dataset.initial = input.value;
     input.required = Boolean(fieldConfig.required);
     if (fieldConfig.placeholder) input.placeholder = fieldConfig.placeholder;
-    input.setAttribute('oninput', 'schedulePreview()');
+    input.addEventListener('input', schedulePreview);
     input.setAttribute('aria-label', fieldConfig.label);
     wrapper.appendChild(input);
 
@@ -1181,7 +1180,7 @@ function createField(fieldConfig) {
 function createOptionalToggle(sectionId) {
     var btn = document.createElement('button');
     btn.className = 'toggle-optional';
-    btn.setAttribute('onclick', 'safe(toggleOptional, "toggleOptional")(this)');
+    btn.addEventListener('click', safe(() => toggleOptional(btn), 'toggleOptional'));
     btn.setAttribute('aria-expanded', 'false');
     btn.setAttribute('aria-controls', 'opt-' + sectionId);
     btn.innerHTML = '<span class="arrow" aria-hidden="true">▶</span> <span class="toggle-text">Optionale Felder anzeigen</span>';
@@ -1275,18 +1274,18 @@ function addCustomField(containerId, entry) {
     var nameInput = document.createElement('input');
     nameInput.type = 'text';
     nameInput.placeholder = (appConfig.customFields.nameLabel || 'Feldname');
-    nameInput.setAttribute('oninput', 'schedulePreview()');
+    nameInput.addEventListener('input', schedulePreview);
     nameInput.setAttribute('aria-label', 'Feldname');
 
     var valueInput = document.createElement('input');
     valueInput.type = 'text';
     valueInput.placeholder = (appConfig.customFields.valueLabel || 'Feldwert');
-    valueInput.setAttribute('oninput', 'schedulePreview()');
+    valueInput.addEventListener('input', schedulePreview);
     valueInput.setAttribute('aria-label', 'Feldwert');
 
     var removeBtn = document.createElement('button');
     removeBtn.className = 'remove-custom';
-    removeBtn.setAttribute('onclick', 'safe(removeCustomField, "removeCustomField")(this)');
+    removeBtn.addEventListener('click', safe(() => removeCustomField(removeBtn), 'removeCustomField'));
     removeBtn.setAttribute('aria-label', 'Feld entfernen');
     removeBtn.textContent = '✕';
 
@@ -1455,7 +1454,7 @@ function updatePreview() {
 
     if (appConfig.disclaimer.enabled !== false && data._disclaimer && disclaimerText()) {
         const banner = '<div class="disclaimer-banner">' + esc(disclaimerText()) + '</div>';
-        html = disclaimerOptions().bottom ? html + banner : banner + html;
+        html = bannerStyle.bottom ? html + banner : banner + html;
     }
 
     // Keep the iframe document stable while typing or scrolling through a long preview.
@@ -1463,7 +1462,8 @@ function updatePreview() {
         + 'body{overflow-wrap:anywhere;}'
         + '.invoice-parties{display:flex;justify-content:space-between;gap:4mm;margin-bottom:10mm;}'
         + '@media(max-width:450px){body{padding:5mm;}.invoice-parties{flex-direction:column;}th,td{padding:2mm 1mm;font-size:7pt;}}'
-        + '.disclaimer-banner{margin:0 0 5mm;border:1px solid;padding:3mm;text-align:center;font-weight:700;color:' + disclaimerOptions().cssColor + ';font-size:' + disclaimerOptions().size + 'pt;}'
+        + '.disclaimer-banner{margin:0 0 5mm;border:1px solid;text-align:center;font-weight:700;color:' + bannerStyle.cssColor
+        + ';font-size:' + bannerStyle.size + 'pt;padding:' + bannerStyle.padding + 'mm;background-color:rgba(' + bannerStyle.rgb.join(',') + ',' + bannerStyle.opacity + ');}'
         + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
         + 'th{background:#2e8555;color:white;padding:3mm 2mm;text-align:left;}'
         + 'th:last-child{text-align:right;}'
@@ -1615,10 +1615,34 @@ function disclaimerText() {
     return appConfig.disclaimer.text[currentTemplate] ?? 'TEST — Testdokument!';
 }
 
-function disclaimerOptions() {
-    const options = appConfig.disclaimer.pdf || {};
+function readBannerStyle(options = {}) {
+    const { bgColor = 'white', opacity = 0.9, padding = '2mm' } = options;
+    if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) throw new Error('Die Deckkraft muss zwischen 0 und 1 liegen.');
+    const length = typeof padding === 'string' && /^((?:\d+(?:\.\d+)?|\.\d+))(mm|cm|pt|px|in)?$/i.exec(padding.trim());
+    if (!length || !length[2] && Number(length[1]) !== 0) throw new Error('Ungültiger Innenabstand für den Testhinweis.');
+    const mmPerUnit = { mm: 1, cm: 10, pt: 25.4 / 72, px: 25.4 / 96, in: 25.4 };
+    const paddingMM = Number(length[1]) * mmPerUnit[(length[2] || 'mm').toLowerCase()];
+    if (!Number.isFinite(paddingMM)) throw new Error('Ungültiger Innenabstand für den Testhinweis.');
+
+    // The canvas color parser resolves named, hexadecimal and functional CSS colors in sRGB.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const paint = canvas.getContext('2d');
+    paint.fillStyle = '#010203';
+    if (typeof bgColor === 'string') paint.fillStyle = bgColor;
+    if (paint.fillStyle === '#010203') {
+        // Invalid assignments leave fillStyle unchanged; distinguish them from the sentinel color.
+        paint.fillStyle = '#ffffff';
+        if (typeof bgColor === 'string') paint.fillStyle = bgColor;
+        if (paint.fillStyle !== '#010203') throw new Error('Ungültige Hintergrundfarbe für den Testhinweis.');
+    }
+    paint.fillRect(0, 0, 1, 1);
+    const [r, g, b, alpha] = paint.getImageData(0, 0, 1, 1).data;
     const cssColor = /^#[a-f\d]{6}$/i.test(options.color) ? options.color : '#d32f2f';
-    return { bottom: options.position === 'bottom', cssColor, size: Math.min(24, Math.max(6, parseInt(options.fontSize) || 7)) };
+    return {
+        bottom: options.position === 'bottom', cssColor, size: Math.min(24, Math.max(6, parseInt(options.fontSize) || 7)),
+        rgb: [r, g, b], opacity: opacity * alpha / 255, padding: paddingMM
+    };
 }
 
 let pdfFonts;
@@ -1683,7 +1707,7 @@ async function generatePDF() {
     }
 
     const disclaimer = appConfig.disclaimer.enabled !== false && data._disclaimer ? disclaimerText() : '';
-    const banner = disclaimerOptions();
+    const banner = bannerStyle;
     const [regular, bold] = await loadPDFFonts();
     const doc = new window.jspdf.jsPDF({
         orientation: template.page?.orientation || 'portrait',
@@ -1719,10 +1743,12 @@ async function generatePDF() {
     // A banner can span several lines on narrow paper.
     doc.setFont('DejaVu', 'bold');
     doc.setFontSize(banner.size);
-    const bannerLines = disclaimer ? doc.splitTextToSize(pdfText(disclaimer.replaceAll('🚫', '⊘').replace(/⚠\uFE0F/g, '⚠'), 'bold'), width - 12) : [];
+    const bannerTextWidth = width - 10 - 2 * banner.padding;
+    if (disclaimer && bannerTextWidth <= 0) throw new Error('Der Innenabstand des Testhinweises ist zu groß für diese Seite.');
+    const bannerLines = disclaimer ? doc.splitTextToSize(pdfText(disclaimer.replaceAll('🚫', '⊘').replace(/⚠\uFE0F/g, '⚠'), 'bold'), bannerTextWidth) : [];
     const bannerStep = banner.size * 0.43;
-    const bannerHeight = bannerLines.length ? bannerLines.length * bannerStep + 6 : 0;
-    if (bannerHeight > height / 3) throw new Error('Der Testhinweis ist zu lang');
+    const bannerHeight = bannerLines.length ? bannerLines.length * bannerStep + 2 + 2 * banner.padding : 0;
+    if (bannerHeight > height / 3) throw new Error('Der Testhinweis mit Innenabstand ist zu hoch für diese Seite.');
     if (bannerHeight) margin[banner.bottom ? 'bottom' : 'top'] += bannerHeight;
 
     const usableWidth = width - margin.left - margin.right;
@@ -1810,15 +1836,23 @@ async function generatePDF() {
     }
 
     if (bannerLines.length) {
+        if (banner.opacity > 0 && banner.opacity < 1) doc.__private__.setPdfVersion('1.4');
         for (let page = 1; page <= doc.getNumberOfPages(); page++) {
             doc.setPage(page);
             const top = banner.bottom ? height - bannerHeight - 2 : 2;
+            if (banner.opacity > 0) {
+                doc.saveGraphicsState();
+                if (banner.opacity < 1) doc.setGState(new doc.GState({ opacity: banner.opacity }));
+                doc.setFillColor(...banner.rgb);
+                doc.rect(5, top, width - 10, bannerHeight, 'F');
+                doc.restoreGraphicsState();
+            }
             doc.setDrawColor(banner.cssColor);
             doc.rect(5, top, width - 10, bannerHeight);
             doc.setTextColor(banner.cssColor);
             doc.setFont('DejaVu', 'bold');
             doc.setFontSize(banner.size);
-            bannerLines.forEach((line, i) => doc.text(line, width / 2, top + 4 + i * bannerStep, { align: 'center' }));
+            bannerLines.forEach((line, i) => doc.text(line, width / 2, top + banner.padding + 2 + i * bannerStep, { align: 'center' }));
         }
     }
 
@@ -1862,6 +1896,15 @@ function toggleDebug() {
    Init
    ═══════════════════════════════════════════════════════════ */
 (function init() {
+    for (const [id, action] of [
+        ['debugToggle', toggleDebug], ['addLineItemButton', addLineItem], ['generatePDFButton', generatePDF],
+        ['showPreviewButton', showPreview], ['resetFormButton', resetForm], ['toggleConfigEditorButton', toggleConfigEditor],
+        ['saveConfigButton', saveConfig], ['reloadConfigEditorButton', reloadConfigEditor]
+    ]) {
+        document.getElementById(id).addEventListener('click', safe(() => action(), action.name));
+    }
+    document.getElementById('patternSelect').addEventListener('change', safe(onPatternChange, 'onPatternChange'));
+    document.getElementById('disclaimerCheckbox').addEventListener('change', updatePreview);
     document.getElementById('previewFrame').addEventListener('load', updatePreview);
     // Load config
     loadConfig();

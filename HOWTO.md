@@ -28,6 +28,8 @@ Die Konfiguration ist auf der Seite eingebettet und kann direkt editiert werden:
 
 ### Beispiel: Neues Feld hinzufügen
 
+Die folgenden Ausschnitte zeigen die Stelle in der bestehenden Konfiguration. Ergänze das Feld im vorhandenen `fields`-Array.
+
 ```json
 {
   "templates": {
@@ -76,7 +78,7 @@ Jedes Template besteht aus:
 | Element | Beschreibung |
 |---------|-------------|
 | `id` | Eindeutige Template-ID |
-| `label` | Anzeigename im Select |
+| `label` | Beschreibung der Vorlage. Die Auswahlliste bezieht ihren Anzeigenamen aus `patterns.<id>.label`. |
 | `page` | Seite (Größe, Ausrichtung) |
 | `margin` | Ränder in mm |
 | `header` | Titel, Absender/Empfänger anzeigen |
@@ -101,12 +103,11 @@ Jedes Template besteht aus:
 | `id` | Ja | Eindeutige ID |
 | `type` | Ja | Feldtyp |
 | `label` | Ja | Anzeigelabel |
-| `required` | Ja | Ist das Feld obligatorisch? |
+| `required` | Nein | Pflichtfeld bei `true`, andernfalls im optionalen Bereich. |
 | `placeholder` | Nein | Platzhaltertext |
 | `default` | Nein | Standardwert |
 | `options` | Bei select | Dropdown-Optionen |
 | `validation` | Nein | Regex-Validierung |
-| `optional` | Nein | Toggle-Button für optionale Felder |
 
 ---
 
@@ -121,12 +122,12 @@ Der Disclaimer ist ein wichtiges Sicherheitselement:
 
 ### Disclaimer in PDF
 
-Der Disclaimer wird als roter Banner oben oder unten auf der ersten Seite eingefügt:
+Der Disclaimer wird als roter Banner oben oder unten auf jeder PDF-Seite eingefügt:
 
 - Position: `top` (Default) oder `bottom`
 - Schrift: 7pt, rot (#d32f2f)
-- Hintergrund: Weiß, 90% Deckkraft
-- Padding: 2mm
+- Hintergrund: `bgColor` akzeptiert CSS-Farben, z. B. `white` oder `#0066cc`. `opacity` zwischen 0 und 1 steuert die Deckkraft der Hintergrundfüllung. Standard sind Weiß und 0,9.
+- Innenabstand: `padding` als nichtnegative Länge in `mm`, `cm`, `pt`, `px` oder `in`, standardmäßig `2mm`. Auch `"0"` ist gültig.
 
 ---
 
@@ -181,9 +182,9 @@ Fehler führen **niemals** zum Crash der App — der Benutzer sieht immer eine k
 
 ## 💾 Speicherung
 
-- **localStorage** — Konfiguration wird automatisch im Browser gespeichert
+- **localStorage** — „Speichern“ übernimmt die Konfiguration für spätere Sitzungen.
 - **Kein Server** — Alle Daten bleiben lokal
-- **Manueller Export** — Konfiguration kann als JSON exportiert werden (in Entwicklung)
+- **Kopie als JSON** — Den Inhalt des Konfigurationseditors markieren und kopieren.
 
 ---
 

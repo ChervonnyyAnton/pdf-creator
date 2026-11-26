@@ -7,15 +7,19 @@
     "lint": "node lint.js",
     "perf": "bash run-perf.sh",
     "build": "node build.mjs",
-    "test": "playwright test --reporter=line",
-    "serve": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory .pages"
+    "test": "playwright test",
+    "serve": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory .pages",
+    "verify:evidence": "node tests/verify-evidence.mjs"
   },
   "type": "module",
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.1",
     "axe-core": "^4.14.1",
-    "axe-playwright": "^2.2.2"
+    "axe-playwright": "^2.2.2",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
+    "yaml": "2.9.1"
   },
   "dependencies": {
     "dejavu-fonts-ttf": "2.37.3",
