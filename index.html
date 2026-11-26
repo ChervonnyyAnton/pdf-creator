@@ -12,7 +12,7 @@
            CSS Variables & Reset
            ═══════════════════════════════════════════════════════════ */
         :root {
-            --primary: #2e8555;
+            --primary: #247046;
             --primary-dark: #246743;
             --primary-light: #3aad6e;
             --accent: #e9c46a;
@@ -20,7 +20,7 @@
             --bg: #f4f7f5;
             --bg-card: #ffffff;
             --text: #1a2e1a;
-            --text-muted: #6b8a6b;
+            --text-muted: #536f53;
             --border: #c8d8c8;
             --danger: #d32f2f;
             --danger-light: #ffebee;
@@ -194,6 +194,9 @@
             font-size: 0.78rem;
         }
         .line-item label { display: none; }
+        .variable-columns .line-items-header { display: none; }
+        .variable-columns .line-item { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .variable-columns .line-item label { display: block; }
         .remove-item {
             background: none;
             border: none;
@@ -441,7 +444,7 @@
             .sidebar { padding: 0.75rem; }
             .card { padding: 0.75rem; }
             .line-items-header { display: none; }
-            .line-item {
+            .line-item, .variable-columns .line-item {
                 grid-template-columns: 1fr;
                 gap: 0.25rem;
                 padding: 0.5rem;
@@ -485,7 +488,7 @@
 
     <div class="app-layout">
         <!-- ═══ Sidebar ═══ -->
-        <aside class="sidebar" id="sidebar" role="form" aria-label="Eingabeformular">
+        <div class="sidebar" id="sidebar" role="form" aria-label="Eingabeformular">
 
             <!-- Pattern selector -->
             <div class="card">
@@ -535,7 +538,7 @@
                     <button class="btn btn-outline btn-sm" onclick="safe(resetForm, 'resetForm')()" aria-label="Zurücksetzen">
                         🔄 Zurücksetzen
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="safe(toggleConfigEditor, 'toggleConfigEditor')()" aria-label="Konfiguration bearbeiten">
+                    <button class="btn btn-outline btn-sm" onclick="safe(toggleConfigEditor, 'toggleConfigEditor')()" aria-label="Config – Konfiguration bearbeiten">
                         ⚙ Config
                     </button>
                 </div>
@@ -549,7 +552,7 @@
                     <button class="btn btn-primary btn-sm" onclick="safe(saveConfig, 'saveConfig')()" aria-label="Konfiguration speichern">
                         💾 Speichern
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="safe(reloadConfigEditor, 'reloadConfigEditor')()" aria-label="Config neu laden">
+                    <button class="btn btn-outline btn-sm" onclick="safe(reloadConfigEditor, 'reloadConfigEditor')()" aria-label="Reload – Config neu laden">
                         🔄 Reload
                     </button>
                 </div>
@@ -557,12 +560,12 @@
 
             <!-- Debug output -->
             <div class="debug-panel" id="debugPanel"></div>
-        </aside>
+        </div>
 
         <!-- ═══ Preview ═══ -->
         <main class="main-preview" id="main-preview" tabindex="-1">
             <div class="preview-iframe-wrapper" id="previewWrapper">
-                <iframe id="previewFrame" title="PDF-Vorschau" sandbox="allow-same-origin" aria-label="PDF-Vorschau"></iframe>
+                <iframe id="previewFrame" srcdoc="<!doctype html><html lang=de-AT><title>PDF-Vorschau</title><body></body></html>" title="PDF-Vorschau" sandbox="allow-same-origin" aria-label="PDF-Vorschau"></iframe>
             </div>
         </main>
     </div>
@@ -718,7 +721,7 @@ const EMBEDDED_CONFIG = {
                 }
             ],
             "lineItems": { "enabled": false },
-            "footer": { "showCustomFields": false }
+            "footer": { "showCustomFields": true }
         }
     },
     "patterns": {
@@ -786,7 +789,7 @@ const dueDateFor = function(date, days) {
     const due = new Date(date);
     if (!Number.isFinite(due.getTime())) return '';
     due.setUTCDate(due.getUTCDate() + Number(days || 14));
-    return fmtDate(due);
+    return Number.isFinite(due.getTime()) ? fmtDate(due) : '';
 };
 
 const hexToRGB = function(hex) {
@@ -883,7 +886,8 @@ function validateConfig(config) {
     const validOptions = options => Array.isArray(options) && options.every(option =>
         option && typeof option.label === 'string' && ['string', 'number'].includes(typeof option.value));
     const validField = field => {
-        if (!field || !validId(field.id) || typeof field.label !== 'string') return false;
+        if (!field || !validId(field.id) || typeof field.label !== 'string' ||
+            !['text', 'textarea', 'number', 'date', 'select', 'email', 'phone', 'tel'].includes(field.type)) return false;
         if (field.type === 'select' && !validOptions(field.options)) return false;
         if (field.validation) new RegExp(field.validation);
         return true;
@@ -895,7 +899,9 @@ function validateConfig(config) {
     for (const [id, pattern] of Object.entries(config.patterns)) {
         if (!validId(id) || !pattern || typeof pattern.label !== 'string' ||
             !Object.hasOwn(EMBEDDED_CONFIG.templates, pattern.templateId) ||
-            !Object.hasOwn(config.templates, pattern.templateId)) {
+            !Object.hasOwn(config.templates, pattern.templateId) ||
+            (pattern.sections !== undefined && (!Array.isArray(pattern.sections) ||
+                !pattern.sections.every(key => config.templates[pattern.templateId].sections?.some(section => section.id === key))))) {
             throw new Error('Ungültiges Muster: ' + id);
         }
     }
@@ -905,8 +911,26 @@ function validateConfig(config) {
                 typeof section.label === 'string' && Array.isArray(section.fields) && section.fields.every(validField))) {
             throw new Error('Ungültige Vorlage: ' + id);
         }
+        const page = template.page || {};
+        if (page.orientation !== undefined && !['landscape', 'portrait'].includes(page.orientation) ||
+            page.size !== undefined && (typeof page.size !== 'string' ||
+                !Number.isFinite(window.jspdf?.jsPDF.getPageSize('portrait', 'mm', page.size).width))) {
+            throw new Error('Ungültiges Papierformat: ' + id);
+        }
+        if (template.header?.titleFontSize !== undefined && (!Number.isFinite(template.header.titleFontSize) ||
+            template.header.titleFontSize <= 0 || template.header.titleFontSize > 100)) {
+            throw new Error('Ungültige Titelgröße: ' + id);
+        }
+        const sections = template.sections.map(section => section.id);
+        const ids = template.sections.flatMap(section => section.fields.map(field => field.id));
+        if (new Set(sections).size !== sections.length || new Set(ids).size !== ids.length ||
+            ids.some(key => key === 'customFields' || /^(?:item|card|opt|custom)-/.test(key) ||
+                document.getElementById(key) && !document.getElementById('formContainer').contains(document.getElementById(key)))) {
+            throw new Error('Feld- und Abschnitts-IDs müssen eindeutig sein: ' + id);
+        }
         const lineItems = template.lineItems;
         if (lineItems?.enabled && (!Array.isArray(lineItems.columns) || !lineItems.columns.every(validField) ||
+            new Set(lineItems.columns.map(column => column.id)).size !== lineItems.columns.length ||
             !['desc', 'qty', 'unit', 'price', 'vat'].every(key => lineItems.columns.some(column => column.id === key)) ||
             (lineItems.defaultItems !== undefined && (!Array.isArray(lineItems.defaultItems) ||
                 !lineItems.defaultItems.every(item => item && typeof item === 'object'))))) {
@@ -940,13 +964,13 @@ function saveConfig() {
         const parsed = JSON.parse(raw);
         validateConfig(parsed);
         localStorage.setItem('pdfCreatorConfig', raw);
+        rememberDraft();
         appConfig = parsed;
     } catch (err) {
         showToast('Konfiguration konnte nicht gespeichert werden: ' + err.message, 'error');
         return;
     }
 
-    drafts.clear();
     renderedPattern = undefined;
     populatePatternSelector();
     onPatternChange();
@@ -968,18 +992,27 @@ function toggleConfigEditor() {
 /* ═══════════════════════════════════════════════════════════
    Dynamic Form Generation (CONFIG-DRIVEN)
    ═══════════════════════════════════════════════════════════ */
+function activeTemplate() {
+    const template = appConfig.templates[currentTemplate];
+    const pattern = appConfig.patterns[currentPattern];
+    return {
+        ...template,
+        sections: template.sections.filter(section => !pattern.sections || pattern.sections.includes(section.id)),
+        lineItems: { ...template.lineItems, enabled: template.lineItems?.enabled && pattern.showLineItems !== false }
+    };
+}
+
 function generateForm(draft) {
     var container = document.getElementById('formContainer');
     container.innerHTML = '';
-    var template = appConfig.templates[currentTemplate];
+    var template = activeTemplate();
     if (!template) return;
 
     var sections = [...template.sections];
     // Sort by order
     sections.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
 
-    if (draft) container.replaceChildren(...draft.fields);
-    else sections.forEach(function(section) {
+    sections.forEach(function(section) {
         var card = createCard(section);
         container.appendChild(card);
 
@@ -1001,7 +1034,7 @@ function generateForm(draft) {
         }
 
         // Custom fields area
-        if (appConfig.customFields?.enabled &&
+        if (appConfig.customFields?.enabled && template.footer?.showCustomFields !== false &&
             (!appConfig.customFields.sectionIds || appConfig.customFields.sectionIds.includes(section.id))) {
             var customContainer = document.createElement('div');
             customContainer.id = 'custom-' + section.id;
@@ -1025,6 +1058,7 @@ function generateForm(draft) {
         var header = document.getElementById('lineItemsHeader');
         header.innerHTML = '';
         var columns = lineItemsConfig.columns || [];
+        lineItemsCard.classList.toggle('variable-columns', columns.length !== 5);
         columns.forEach(function(col) {
             var span = document.createElement('span');
             span.textContent = col.label || col.id;
@@ -1039,16 +1073,39 @@ function generateForm(draft) {
         // Load default items
         var itemsContainer = document.getElementById('lineItemsContainer');
         itemsContainer.innerHTML = '';
-        if (draft) itemsContainer.replaceChildren(...draft.items);
-        else (lineItemsConfig.defaultItems || []).forEach(item => addLineItem(item));
+        const defaults = lineItemsConfig.defaultItems ?? [];
+        defaults.forEach(item => addLineItem(item));
+        itemsContainer.dataset.defaults = JSON.stringify(readLineItems());
+        if (draft?.items) {
+            itemsContainer.replaceChildren();
+            draft.items.forEach(item => addLineItem(item));
+        }
     } else {
         document.getElementById('lineItemsContainer').replaceChildren();
         lineItemsCard.style.display = 'none';
     }
 
+    if (draft) {
+        for (const input of container.querySelectorAll('.form-group [id]')) {
+            if (draft.fields.has(input.id)) {
+                const value = draft.fields.get(input.id);
+                if (input.tagName !== 'SELECT' || Array.from(input.options).some(option => option.value === value)) input.value = value;
+            }
+        }
+        for (const id of draft.openSections) {
+            const button = document.getElementById(id)?.previousElementSibling;
+            if (button) toggleOptional(button);
+        }
+        for (const [id, entries] of draft.custom) {
+            if (!document.getElementById(id)) continue;
+            for (const entry of entries) addCustomField(id, entry);
+        }
+    }
     const disclaimerLabel = document.getElementById('disclaimerLabel');
     disclaimerLabel.textContent = 'Testhinweis anzeigen: ' + disclaimerText();
-    document.getElementById('disclaimerCheckbox').disabled = appConfig.disclaimer.enabled === false;
+    const checkbox = document.getElementById('disclaimerCheckbox');
+    checkbox.disabled = appConfig.disclaimer.enabled === false;
+    if (checkbox.disabled) checkbox.checked = false;
 
     logDebug('FORM', 'Formular für Vorlage "' + currentTemplate + '" generiert');
 }
@@ -1102,7 +1159,7 @@ function createField(fieldConfig) {
             break;
         default: // text and others
             input = document.createElement('input');
-            input.type = fieldConfig.type || 'text';
+            input.type = fieldConfig.type === 'phone' ? 'tel' : fieldConfig.type;
     }
 
     input.id = fieldConfig.id;
@@ -1111,9 +1168,10 @@ function createField(fieldConfig) {
     } else if (fieldConfig.default !== undefined) {
         input.value = String(fieldConfig.default);
     }
+    input.dataset.initial = input.value;
     input.required = Boolean(fieldConfig.required);
     if (fieldConfig.placeholder) input.placeholder = fieldConfig.placeholder;
-    input.setAttribute('oninput', 'updatePreview()');
+    input.setAttribute('oninput', 'schedulePreview()');
     input.setAttribute('aria-label', fieldConfig.label);
     wrapper.appendChild(input);
 
@@ -1125,8 +1183,8 @@ function createOptionalToggle(sectionId) {
     btn.className = 'toggle-optional';
     btn.setAttribute('onclick', 'safe(toggleOptional, "toggleOptional")(this)');
     btn.setAttribute('aria-expanded', 'false');
-    btn.setAttribute('aria-label', 'Optionale Felder für Abschnitt umschalten');
-    btn.innerHTML = '<span class="arrow">▶</span> <span class="toggle-text">Optionale Felder anzeigen</span>';
+    btn.setAttribute('aria-controls', 'opt-' + sectionId);
+    btn.innerHTML = '<span class="arrow" aria-hidden="true">▶</span> <span class="toggle-text">Optionale Felder anzeigen</span>';
 
     var optDiv = document.createElement('div');
     optDiv.className = 'optional-fields optional-fields-' + sectionId;
@@ -1170,9 +1228,9 @@ function addLineItem(item) {
             id: 'item-' + (++customFieldCounter),
             default: item?.[column.id] ?? (column.id === 'vat' && firstVat !== '' ? firstVat : undefined) ?? column.default
         });
-        const input = cell.querySelector('input, select');
+        const input = cell.querySelector('input, select, textarea');
         input.dataset.column = column.id;
-        if (input.type === 'number') {
+        if (['price', 'qty'].includes(column.id)) {
             input.min = '0';
             input.step = '0.01';
         }
@@ -1186,19 +1244,19 @@ function addLineItem(item) {
     remove.addEventListener('click', () => removeItem(remove));
     row.appendChild(remove);
     container.appendChild(row);
-    if (!item) updatePreview();
+    if (!item) schedulePreview();
 }
 
 function removeItem(btn) {
     btn.closest('.line-item').remove();
-    updatePreview();
+    schedulePreview();
     logDebug('ITEMS', 'Position entfernt');
 }
 
 /* ═══════════════════════════════════════════════════════════
    Custom Fields
    ═══════════════════════════════════════════════════════════ */
-function addCustomField(containerId) {
+function addCustomField(containerId, entry) {
     if (!appConfig.customFields || !appConfig.customFields.enabled) return;
     var container = document.getElementById(containerId);
     if (!container) return;
@@ -1217,13 +1275,13 @@ function addCustomField(containerId) {
     var nameInput = document.createElement('input');
     nameInput.type = 'text';
     nameInput.placeholder = (appConfig.customFields.nameLabel || 'Feldname');
-    nameInput.setAttribute('oninput', 'updatePreview()');
+    nameInput.setAttribute('oninput', 'schedulePreview()');
     nameInput.setAttribute('aria-label', 'Feldname');
 
     var valueInput = document.createElement('input');
     valueInput.type = 'text';
     valueInput.placeholder = (appConfig.customFields.valueLabel || 'Feldwert');
-    valueInput.setAttribute('oninput', 'updatePreview()');
+    valueInput.setAttribute('oninput', 'schedulePreview()');
     valueInput.setAttribute('aria-label', 'Feldwert');
 
     var removeBtn = document.createElement('button');
@@ -1232,17 +1290,21 @@ function addCustomField(containerId) {
     removeBtn.setAttribute('aria-label', 'Feld entfernen');
     removeBtn.textContent = '✕';
 
+    if (entry) {
+        nameInput.value = entry[0];
+        valueInput.value = entry[1];
+    }
     div.appendChild(nameInput);
     div.appendChild(valueInput);
     div.appendChild(removeBtn);
     container.appendChild(div);
-    updatePreview();
+    if (!entry) schedulePreview();
     logDebug('CUSTOM', 'Custom-Feld hinzugefügt zu: ' + containerId);
 }
 
 function removeCustomField(btn) {
     btn.closest('.custom-field-row').remove();
-    updatePreview();
+    schedulePreview();
     logDebug('CUSTOM', 'Custom-Feld entfernt');
 }
 
@@ -1265,7 +1327,7 @@ function getCustomFields(containerId) {
    ═══════════════════════════════════════════════════════════ */
 function collectFormData() {
     var data = Object.create(null);
-    var template = appConfig.templates[currentTemplate];
+    var template = activeTemplate();
     if (!template) return data;
 
     // Collect all field values
@@ -1278,15 +1340,18 @@ function collectFormData() {
         });
     });
 
+    const builtInIds = new Set(EMBEDDED_CONFIG.templates[currentTemplate].sections.flatMap(section => section.fields.map(field => field.id)));
+    data._extraFields = template.sections.flatMap(section => section.fields
+        .filter(field => !builtInIds.has(field.id) && data[field.id])
+        .map(field => ({ name: field.label, value: field.options?.find(option => String(option.value) === data[field.id])?.label ?? data[field.id] })));
     data.customFields = template.sections.flatMap(section => getCustomFields('custom-' + section.id));
-    data._items = Array.from(document.querySelectorAll('.line-item'), row => {
-        return Object.fromEntries(Array.from(row.querySelectorAll('[data-column]'), input => {
-            const id = input.dataset.column;
-            const value = input.value.trim();
-            return [id, id === 'qty' || id === 'price' ? (value === '' ? null : Number(value)) : value];
-        }));
-    });
+    data._items = readLineItems().map(item => ({
+        ...item,
+        qty: item.qty === '' ? null : Number(item.qty),
+        price: item.price === '' ? null : Number(item.price)
+    }));
 
+    if (currentTemplate === 'invoice') data._header = invoiceHeader(data, template);
     // Current template
     data._template = currentTemplate;
     data._pattern = currentPattern;
@@ -1298,20 +1363,39 @@ function collectFormData() {
 /* ═══════════════════════════════════════════════════════════
    Pattern Change Handler
    ═══════════════════════════════════════════════════════════ */
+function readLineItems() {
+    return Array.from(document.querySelectorAll('.line-item'), row => Object.fromEntries(
+        Array.from(row.querySelectorAll('[data-column]'), input => [input.dataset.column, input.value.trim()])));
+}
+
+function rememberDraft() {
+    if (!renderedPattern) return;
+    const form = document.getElementById('formContainer');
+    const fields = new Map(Array.from(form.querySelectorAll('.form-group [id]'))
+        .filter(input => input.value !== input.dataset.initial)
+        .map(input => [input.id, input.value]));
+    const custom = Array.from(form.querySelectorAll('[id^="custom-"]'), container => [
+        container.id, Array.from(container.children, row => Array.from(row.querySelectorAll('input'), input => input.value))
+    ]);
+    const openSections = Array.from(form.querySelectorAll('.optional-fields.visible'), panel => panel.id);
+    const itemContainer = document.getElementById('lineItemsContainer');
+    const items = readLineItems();
+    drafts.set(renderedPattern, {
+        template: currentTemplate, fields, custom, openSections,
+        items: JSON.stringify(items) === itemContainer.dataset.defaults ? undefined : items
+    });
+}
+
 function onPatternChange() {
     var select = document.getElementById('patternSelect');
     if (renderedPattern === select.value) return;
-    if (renderedPattern) {
-        drafts.set(renderedPattern, {
-            fields: Array.from(document.getElementById('formContainer').children),
-            items: Array.from(document.getElementById('lineItemsContainer').children)
-        });
-    }
+    rememberDraft();
     currentPattern = select.value;
     currentTemplate = appConfig.patterns[currentPattern].templateId;
     renderedPattern = currentPattern;
     logDebug('PATTERN', 'Vorlage gewechselt zu: ' + currentPattern + ' (' + currentTemplate + ')');
-    generateForm(drafts.get(currentPattern));
+    const draft = drafts.get(currentPattern);
+    generateForm(draft?.template === currentTemplate ? draft : undefined);
     updatePreview();
 }
 
@@ -1340,9 +1424,24 @@ function showPreview() {
     if (matchMedia('(max-width: 900px)').matches) document.getElementById('main-preview').focus();
 }
 
+let previewFrameRequest;
+function schedulePreview() {
+    if (!previewFrameRequest) previewFrameRequest = requestAnimationFrame(updatePreview);
+}
+
 function updatePreview() {
+    cancelAnimationFrame(previewFrameRequest);
+    previewFrameRequest = undefined;
     var data = collectFormData();
     var preview = document.getElementById('previewFrame');
+    const frame = preview.contentDocument;
+    if (!frame?.body) return;
+    const template = activeTemplate();
+    const paper = window.jspdf?.jsPDF.getPageSize(template.page?.orientation, 'mm', template.page?.size);
+    if (paper) {
+        preview.parentElement.style.width = paper.width + 'mm';
+        preview.style.aspectRatio = paper.width + ' / ' + paper.height;
+    }
 
     var html = '';
     switch (currentTemplate) {
@@ -1357,12 +1456,11 @@ function updatePreview() {
         html = disclaimerOptions().bottom ? html + banner : banner + html;
     }
 
-    // Wrap in full HTML doc for iframe
-    var fullHtml = '<!DOCTYPE html><html lang="de-AT"><head>'
-        + '<meta charset="UTF-8"><style>'
-        + 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;margin:0;padding:20mm;color:#222;font-size:10pt;line-height:1.4;}'
+    // Keep the iframe document stable while typing or scrolling through a long preview.
+    const css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;margin:0;padding:20mm;color:#222;font-size:10pt;line-height:1.4;}'
         + 'body{overflow-wrap:anywhere;}'
-        + '@media(max-width:450px){body{padding:5mm;}th,td{padding:2mm 1mm;font-size:7pt;}}'
+        + '.invoice-parties{display:flex;justify-content:space-between;gap:4mm;margin-bottom:10mm;}'
+        + '@media(max-width:450px){body{padding:5mm;}.invoice-parties{flex-direction:column;}th,td{padding:2mm 1mm;font-size:7pt;}}'
         + '.disclaimer-banner{margin:0 0 5mm;border:1px solid;padding:3mm;text-align:center;font-weight:700;color:' + disclaimerOptions().cssColor + ';font-size:' + disclaimerOptions().size + 'pt;}'
         + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
         + 'th{background:#2e8555;color:white;padding:3mm 2mm;text-align:left;}'
@@ -1376,66 +1474,80 @@ function updatePreview() {
         + '.totals-row{display:flex;justify-content:space-between;font-size:8pt;padding:1mm 0;}'
         + '.totals-row:last-child{font-size:10pt;font-weight:700;padding-top:2mm;border-top:2px solid #2e8555;color:#2e8555;}'
         + '.footer{margin-top:20mm;font-size:7pt;color:#777;border-top:1px solid #eee;padding-top:3mm;}'
-        + '.section-title{font-size:9pt;font-weight:700;color:#2e8555;margin:5mm 0 2mm 0;padding-bottom:2mm;border-bottom:1px solid #ddd;}'
-        + '</style></head><body>' + html + '</body></html>';
-
-    preview.srcdoc = fullHtml;
+        + '.section-title{font-size:9pt;font-weight:700;color:#2e8555;margin:5mm 0 2mm 0;padding-bottom:2mm;border-bottom:1px solid #ddd;}';
+    let style = frame.head.querySelector('style');
+    if (!style) style = frame.head.appendChild(frame.createElement('style'));
+    if (style.textContent !== css) style.textContent = css;
+    frame.body.innerHTML = html;
     logDebug('PREVIEW', 'Vorschau aktualisiert');
+}
+
+function invoiceHeader(f, template) {
+    const header = template.header || {};
+    const footer = template.footer || {};
+    const from = header.showFrom !== false;
+    const to = header.showTo !== false;
+    const bank = footer.showBank !== false ? f.fromBank : '';
+    return {
+        title: header.showTitle !== false ? header.titleText ?? 'RECHNUNG' : '',
+        titleSize: header.titleFontSize || 18,
+        fromName: from ? f.fromName : '',
+        fromLines: from ? [f.fromAddress, f.fromTax && 'UID: ' + f.fromTax, bank].filter(Boolean) : [],
+        bank: from ? '' : bank,
+        toName: to && f.toName ? 'Empfänger: ' + f.toName : '',
+        toLines: to ? [f.toAddress, f.toTax && 'UID: ' + f.toTax, f.toRef && 'Referenz: ' + f.toRef].filter(Boolean) : [],
+        details: [
+            f.invNumber && 'Rechnungs-Nr.: ' + f.invNumber,
+            f.invDate && 'Datum: ' + fmtDate(f.invDate),
+            f.invDate && 'Fällig: ' + dueDateFor(f.invDate, f.dueDays),
+            f.paymentMethod && 'Zahlungsart: ' + paymentLabel(f.paymentMethod)
+        ].filter(Boolean),
+        note: footer.showNote !== false ? f.note : ''
+    };
+}
+
+function invoiceTable(items, totals, columns) {
+    const aliases = { 'Einheit': 'ME', 'Netto-€': 'Einzelpreis', 'USt %': 'USt' };
+    const headers = ['Pos.', ...columns.map(column => Object.hasOwn(aliases, column.label) ? aliases[column.label] : column.label), 'Gesamt'];
+    const rows = items.map((item, index) => {
+        const line = totals.lines[index];
+        const cells = columns.map(column => {
+            if (column.id === 'price') return fmtMoney(item.price);
+            if (column.id === 'vat') return line.rate + '%';
+            return item[column.id] ?? '';
+        });
+        return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross)];
+    });
+    return { headers, rows };
 }
 
 function renderInvoicePreview(f) {
     var items = f._items || [];
     var totals = calcTotals(items);
-    var dueDate = dueDateFor(f.invDate, f.dueDays);
-
-    // Build optional fields for from section
-    var fromExtra = [];
-    if (f.fromAddress) fromExtra.push({ label: 'Adresse', value: esc(f.fromAddress) });
-    if (f.fromTax) fromExtra.push({ label: 'UID-Nr.', value: esc(f.fromTax) });
-    if (f.fromBank) fromExtra.push({ label: 'Bank', value: esc(f.fromBank) });
-
-    return '<div style="text-align:right;margin-bottom:20mm;">'
-        + '<div style="font-size:14pt;font-weight:700;color:#2e8555;margin-bottom:4mm;">' + esc(f.fromName) + '</div>'
-        + fromExtra.map(function(e) { return '<div style="font-size:8pt;color:#555;">' + e.label + ': ' + e.value + '</div>'; }).join('')
-        + '</div>'
-        + '<div style="display:flex;justify-content:space-between;margin-bottom:20mm;">'
-        + '<div>'
-        + '<div style="font-weight:700;font-size:10pt;margin-bottom:2mm;">Empfänger:</div>'
-        + '<div style="font-weight:600;">' + esc(f.toName) + '</div>'
-        + (f.toAddress ? '<div style="font-size:8pt;color:#555;">' + esc(f.toAddress) + '</div>' : '')
-        + (f.toTax ? '<div style="font-size:8pt;color:#555;">UID: ' + esc(f.toTax) + '</div>' : '')
-        + (f.toRef ? '<div style="font-size:8pt;color:#555;">Ref: ' + esc(f.toRef) + '</div>' : '')
-        + '</div>'
-        + '<div style="text-align:right;">'
-        + '<div style="font-size:16pt;font-weight:700;color:#2e8555;margin-bottom:4mm;">RECHNUNG</div>'
-        + '<div style="font-size:8pt;">Rechnungs-Nr.: ' + esc(f.invNumber) + '</div>'
-        + '<div style="font-size:8pt;">Datum: ' + (f.invDate ? fmtDate(f.invDate) : '—') + '</div>'
-        + '<div style="font-size:8pt;">Fällig: ' + (dueDate || '—') + '</div>'
-        + (f.paymentMethod ? '<div style="font-size:8pt;">Zahlungsart: ' + esc(paymentLabel(f.paymentMethod)) + '</div>' : '')
-        + '</div></div>'
-        + '<table><thead><tr>'
-        + '<th>Pos.</th><th>Beschreibung</th><th class="center">ME</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="center">USt</th><th class="num">Gesamt</th>'
-        + '</tr></thead><tbody>'
-        + items.map(function(item, i) {
-            const line = totals.lines[i];
-            return '<tr><td>' + (i + 1) + '</td><td>' + esc(item.desc) + '</td><td class="center">' + esc(item.unit) + '</td><td class="num">' + (item.qty ?? '') + '</td><td class="num">' + fmtMoney(item.price) + '</td><td class="center">' + line.rate + '%</td><td class="num">' + fmtMoney(line.gross) + '</td></tr>';
-        }).join('')
-        + '</tbody></table>'
-        + '<div class="totals"><div class="totals-box">'
+    const template = activeTemplate();
+    const h = f._header;
+    const lines = values => values.map(value => '<div>' + esc(value) + '</div>').join('');
+    const grid = invoiceTable(items, totals, template.lineItems.columns || []);
+    const table = '<table><thead><tr>' + grid.headers.map(value => '<th>' + esc(value) + '</th>').join('') + '</tr></thead><tbody>'
+        + grid.rows.map(cells => '<tr>' + cells.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('')
+        + '</tbody></table>';
+    const summary = '<div class="totals"><div class="totals-box">'
         + '<div class="totals-row"><span>Zwischensumme:</span><span>' + fmtMoney(totals.subtotal) + '</span></div>'
         + totals.taxes.map(([rate, amount]) => '<div class="totals-row"><span>USt (' + rate + '%):</span><span>' + fmtMoney(amount) + '</span></div>').join('')
         + '<div class="totals-row"><span>Gesamtbetrag:</span><span>' + fmtMoney(totals.total) + '</span></div>'
-        + '</div></div>'
-        + '<div class="footer">'
-        + (f.note ? '<p style="margin:0 0 2mm 0;">' + esc(f.note) + '</p>' : '')
-        + (f.fromBank ? '<p style="margin:0;">Bank: ' + esc(f.fromBank) + '</p>' : '')
-        + (f.fromName ? '<p style="margin:0;">' + esc(f.fromName) + ' · ' + esc(f.fromAddress || '') + ' · ' + esc(f.fromTax || '') + '</p>' : '')
-        + renderCustomFieldsHTML(f)
-        + '</div>';
+        + '</div></div>';
+    return '<div style="text-align:right;margin-bottom:10mm"><strong>' + esc(h.fromName) + '</strong>' + lines(h.fromLines) + '</div>'
+        + '<div class="invoice-parties"><div><strong>' + esc(h.toName) + '</strong>'
+        + lines(h.toLines) + '</div><div style="text-align:right"><strong style="color:#22663f;font-size:' + Number(h.titleSize) + 'pt">'
+        + esc(h.title) + '</strong>' + lines(h.details) + '</div></div>'
+        + (template.lineItems.enabled ? table + (template.footer?.showTotals === false ? '' : totals.invalidRow < 0 ? summary : '<p>Rechnungsbetrag außerhalb des gültigen Bereichs.</p>') : '')
+        + '<div class="footer">' + lines([h.bank, h.note].filter(Boolean)) + renderCustomFieldsHTML(f) + '</div>';
 }
 
 function renderReportPreview(f) {
+    const header = activeTemplate().header || {};
     return '<div style="text-align:center;margin-bottom:15mm;padding-bottom:5mm;border-bottom:2px solid #2e8555;">'
+        + (header.showTitle !== false ? '<strong>' + esc(header.titleText ?? 'BERICHT') + '</strong>' : '')
         + '<div style="font-size:14pt;font-weight:700;color:#2e8555;">' + esc(f.reportTitle) + '</div>'
         + '<div style="font-size:9pt;color:#555;">Autor: ' + esc(f.author) + '</div>'
         + '<div style="font-size:9pt;color:#555;">Datum: ' + (f.reportDate ? fmtDate(f.reportDate) : '—') + '</div>'
@@ -1453,9 +1565,10 @@ function renderBlankPreview(f) {
 }
 
 function renderCustomFieldsHTML(f) {
-    if (!f.customFields.length) return '';
+    const fields = [...f._extraFields, ...f.customFields];
+    if (!fields.length) return '';
     return '<div style="margin-top:6mm;padding-top:3mm;border-top:1px dashed #ccc;">'
-        + f.customFields.map(field => '<div style="font-size:8pt;">' + esc(field.name) + ': ' + esc(field.value) + '</div>').join('')
+        + fields.map(field => '<div style="font-size:8pt;">' + esc(field.name) + ': ' + esc(field.value) + '</div>').join('')
         + '</div>';
 }
 
@@ -1469,18 +1582,27 @@ function calcTotals(items) {
     const taxes = new Map();
     let netCents = 0;
     let taxCents = 0;
-    const round = value => Math.round(value + Number.EPSILON * Math.abs(value));
-    const lines = items.map(item => {
+    let invalidRow = -1;
+    const lines = items.map((item, index) => {
         const rate = item.vat === '' ? 20 : Number(item.vat);
-        const net = round(item.qty * item.price * 100);
-        const tax = round(net * rate / 100);
+        // Scale both form values before multiplying so half-cent line totals round consistently.
+        const netHundredths = Math.round(item.qty * 100) * Math.round(item.price * 100);
+        const net = Math.round(netHundredths / 100);
+        const taxHundredths = net * rate;
+        const tax = Math.round(taxHundredths / 100);
+        if (!Number.isSafeInteger(netHundredths) || !Number.isFinite(taxHundredths) ||
+            Math.abs(taxHundredths) > Number.MAX_SAFE_INTEGER || rate < 0 ||
+            netCents + taxCents + net + tax >= 2 ** 46 * 100) {
+            if (invalidRow < 0) invalidRow = index;
+            return { rate, gross: null };
+        }
         taxes.set(rate, (taxes.get(rate) || 0) + tax);
         netCents += net;
         taxCents += tax;
         return { rate, gross: (net + tax) / 100 };
     });
     return {
-        lines,
+        lines, invalidRow,
         subtotal: netCents / 100,
         taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a], [b]) => a - b),
         total: (netCents + taxCents) / 100
@@ -1516,10 +1638,6 @@ function loadPDFFonts() {
     return pdfFonts;
 }
 
-function pdfText(value) {
-    return String(value ?? '').replaceAll('🚫', '⊘').replace(/[\u0000\uFE0F]/g, '');
-}
-
 async function generatePDF() {
     logDebug('PDF', 'PDF-Generierung gestartet');
     if (!window.jspdf?.jsPDF) {
@@ -1528,7 +1646,7 @@ async function generatePDF() {
     }
 
     const data = collectFormData();
-    const template = appConfig.templates[currentTemplate];
+    const template = activeTemplate();
     for (const field of template.sections.flatMap(section => section.fields)) {
         const value = data[field.id];
         const input = document.getElementById(field.id);
@@ -1543,14 +1661,21 @@ async function generatePDF() {
             showToast('Validierungsfehler: Mindestens eine Position ist erforderlich.', 'error');
             return;
         }
-        const invalid = data._items.findIndex(item => !item.desc || !Number.isFinite(item.qty) || item.qty <= 0 ||
-            !Number.isFinite(item.price) || item.price < 0 || !Number.isFinite(Number(item.vat)));
+        const inputs = Array.from(document.querySelectorAll('.line-item'));
+        const invalid = data._items.findIndex((item, index) => inputs[index].querySelector(':invalid') || !item.desc || !Number.isFinite(item.qty) || item.qty <= 0 ||
+            !Number.isFinite(item.price) || item.price < 0 || !Number.isFinite(Number(item.vat)) ||
+            template.lineItems.columns.some(col => col.validation && item[col.id] && !new RegExp(col.validation).test(item[col.id])));
         if (invalid !== -1) {
             showToast('Validierungsfehler: Beschreibung, Menge und Netto-Preis in Position ' + (invalid + 1) + ' prüfen.', 'error');
             return;
         }
+        const invalidRow = calcTotals(data._items).invalidRow;
+        if (invalidRow >= 0) {
+            showToast('Validierungsfehler: Betrag in Position ' + (invalidRow + 1) + ' ist zu groß oder ungültig.', 'error');
+            return;
+        }
     }
-    if (data._template === 'blank' && !data.docTitle && !data.docContent && !data.customFields.length) {
+    if (data._template === 'blank' && !data.docTitle && !data.docContent && !data._extraFields.length && !data.customFields.length) {
         showToast('Leere Vorlage — bitte Titel oder Inhalt angeben', 'warning');
         return;
     }
@@ -1569,6 +1694,19 @@ async function generatePDF() {
         doc.addFont(name, 'DejaVu', weight);
     }
 
+    function pdfText(value, style = 'normal') {
+        const text = String(value ?? '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/\t/g, '    ');
+        const font = doc.getFont('DejaVu', style).metadata;
+        for (const char of text) {
+            // jsPDF encodes embedded TrueType text one UTF-16 unit at a time.
+            if (char !== '\n' && (char.length !== 1 || !font.characterToGlyph(char.charCodeAt(0)))) {
+                throw new Error('Die PDF-Schrift unterstützt das Zeichen „' + char + '“ (U+' +
+                    char.codePointAt(0).toString(16).toUpperCase() + ') nicht. Bitte den Text anpassen.');
+            }
+        }
+        return text;
+    }
+
     const width = doc.internal.pageSize.getWidth();
     const height = doc.internal.pageSize.getHeight();
     const margin = { top: 15, right: 15, bottom: 15, left: 15 };
@@ -1579,7 +1717,7 @@ async function generatePDF() {
     // A banner can span several lines on narrow paper.
     doc.setFont('DejaVu', 'bold');
     doc.setFontSize(banner.size);
-    const bannerLines = disclaimer ? doc.splitTextToSize(pdfText(disclaimer), width - 12) : [];
+    const bannerLines = disclaimer ? doc.splitTextToSize(pdfText(disclaimer.replaceAll('🚫', '⊘').replace(/⚠\uFE0F/g, '⚠'), 'bold'), width - 12) : [];
     const bannerStep = banner.size * 0.43;
     const bannerHeight = bannerLines.length ? bannerLines.length * bannerStep + 6 : 0;
     if (bannerHeight > height / 3) throw new Error('Der Testhinweis ist zu lang');
@@ -1594,7 +1732,7 @@ async function generatePDF() {
         doc.setFontSize(size);
         doc.setTextColor(color);
         const step = size * 0.43;
-        for (const line of doc.splitTextToSize(pdfText(value), usableWidth)) {
+        for (const line of doc.splitTextToSize(pdfText(value, bold ? 'bold' : 'normal'), usableWidth)) {
             if (y + step > height - margin.bottom) {
                 doc.addPage();
                 y = margin.top;
@@ -1605,47 +1743,56 @@ async function generatePDF() {
     }
 
     if (data._template === 'invoice') {
-        write(template.header?.titleText || 'RECHNUNG', 18, true, green);
+        const h = data._header;
+        write(h.title, h.titleSize, true, green);
         y += 3;
-        write(data.fromName, 11, true);
-        write([data.fromAddress, data.fromTax && 'UID: ' + data.fromTax, data.fromBank].filter(Boolean).join('\n'), 9);
+        write(h.fromName, 11, true);
+        write(h.fromLines.join('\n'), 9);
         y += 3;
-        write('Empfänger: ' + (data.toName || ''), 11, true);
-        write([data.toAddress, data.toTax && 'UID: ' + data.toTax, data.toRef && 'Referenz: ' + data.toRef].filter(Boolean).join('\n'), 9);
+        write(h.toName, 11, true);
+        write(h.toLines.join('\n'), 9);
         y += 3;
-        write('Rechnungs-Nr.: ' + (data.invNumber || '—'), 10, true);
-        write('Datum: ' + (data.invDate ? fmtDate(data.invDate) : '—') + '    Fällig: ' + (dueDateFor(data.invDate, data.dueDays) || '—'), 9);
-        if (data.paymentMethod) write('Zahlungsart: ' + paymentLabel(data.paymentMethod), 9);
+        write(h.details.join('\n'), 9);
         if (template.lineItems?.enabled) {
             const totals = calcTotals(data._items);
+            const columns = template.lineItems.columns;
+            const grid = invoiceTable(data._items, totals, columns);
+            const columnStyles = { [grid.headers.length - 1]: { halign: 'right' } };
+            columns.forEach((column, i) => {
+                if (column.id === 'desc') columnStyles[i + 1] = { cellWidth: usableWidth * 0.32 };
+                if (column.type === 'number') columnStyles[i + 1] = { halign: 'right' };
+            });
             doc.autoTable({
                 margin,
                 startY: y + 5,
-                head: [['Pos.', 'Beschreibung', 'ME', 'Menge', 'Einzelpreis', 'USt', 'Gesamt']],
-                body: data._items.map((item, i) => [
-                    i + 1, pdfText(item.desc), pdfText(item.unit), item.qty, fmtMoney(item.price),
-                    totals.lines[i].rate + '%', fmtMoney(totals.lines[i].gross)
-                ]),
+                head: [grid.headers.map(label => pdfText(label, 'bold'))],
+                body: grid.rows.map(row => row.map(value => pdfText(value))),
                 styles: { font: 'DejaVu', fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
                 headStyles: { fillColor: green, fontStyle: 'bold' },
-                columnStyles: { 1: { cellWidth: usableWidth * 0.32 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 6: { halign: 'right' } },
+                columnStyles,
                 showHead: 'everyPage',
                 rowPageBreak: 'avoid'
             });
             y = doc.lastAutoTable.finalY + 5;
-            write('Zwischensumme: ' + fmtMoney(totals.subtotal));
-            for (const [rate, amount] of totals.taxes) write('USt (' + rate + '%): ' + fmtMoney(amount));
-            write('Gesamtbetrag: ' + fmtMoney(totals.total), 12, true, green);
+            if (template.footer?.showTotals !== false) {
+                write('Zwischensumme: ' + fmtMoney(totals.subtotal));
+                for (const [rate, amount] of totals.taxes) write('USt (' + rate + '%): ' + fmtMoney(amount));
+                write('Gesamtbetrag: ' + fmtMoney(totals.total), 12, true, green);
+            }
         }
-        if (data.note) { y += 3; write(data.note, 9); }
+        if (h.bank || h.note) { y += 3; write(h.bank, 9); write(h.note, 9); }
     } else if (data._template === 'report') {
-        write(template.header?.titleText || 'BERICHT', 18, true, green);
+        if (template.header?.showTitle !== false) write(template.header?.titleText ?? 'BERICHT', template.header?.titleFontSize || 16, true, green);
         write(data.reportTitle, 15, true);
         write('Autor: ' + (data.author || '') + '    Datum: ' + (data.reportDate ? fmtDate(data.reportDate) : '—'), 9);
         if (data.version) write('Version: ' + data.version, 9);
         for (const [label, value] of [['Zusammenfassung', data.executiveSummary], ['Hauptinhalt', data.body]]) {
             if (!value) continue;
             y += 4;
+            if (y + (11 + 10) * 0.43 > height - margin.bottom) {
+                doc.addPage();
+                y = margin.top;
+            }
             write(label, 11, true, green);
             write(value);
         }
@@ -1654,9 +1801,10 @@ async function generatePDF() {
         if (data.docTitle) y += 4;
         write(data.docContent);
     }
-    if (data.customFields.length) {
+    const fields = [...data._extraFields, ...data.customFields];
+    if (fields.length) {
         y += 4;
-        for (const field of data.customFields) write(field.name + ': ' + field.value, 9);
+        for (const field of fields) write(field.name + ': ' + field.value, 9);
     }
 
     if (bannerLines.length) {
@@ -1712,6 +1860,7 @@ function toggleDebug() {
    Init
    ═══════════════════════════════════════════════════════════ */
 (function init() {
+    document.getElementById('previewFrame').addEventListener('load', schedulePreview);
     // Load config
     loadConfig();
 

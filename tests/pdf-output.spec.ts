@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 
 test('invoice retains configured units and prices and calculates zero and mixed VAT', async ({ page }) => {
   await page.goto('./');
@@ -30,7 +31,8 @@ test('report and blank templates download real PDFs without a disabled disclaime
   }
 });
 
-test('invoice downloads after switching templates and expands long tables across pages', async ({ page }) => {
+test('invoice keeps wrapped rows together after switching templates and paginating', async ({ page }, testInfo) => {
+  test.slow();
   await page.goto('./');
   await page.locator('#fromName').fill('Компания & Co');
   await page.locator('#patternSelect').selectOption('blank');
@@ -40,13 +42,26 @@ test('invoice downloads after switching templates and expands long tables across
   const rows = page.locator('.line-item');
   for (let index = 0; index < 30; index++) {
     await addPosition.click();
-    await rows.last().getByLabel('Beschreibung').fill('Дополнительная позиция ' + index);
+    await rows.last().getByLabel('Beschreibung').fill('Позиция ' + index + ' — Beratung und Qualitätsprüfung');
     await rows.last().getByLabel('Netto-€').fill(String(index + 1));
   }
   const download = page.waitForEvent('download', { timeout: 10000 });
   await page.getByRole('button', { name: /PDF herunterladen/ }).click();
   const file = await download;
-  const pdf = (await readFile((await file.path())!)).toString('latin1');
-  expect(pdf.startsWith('%PDF-')).toBe(true);
-  expect([...pdf.matchAll(/\/Type \/Page\b/g)].length).toBeGreaterThan(1);
+  const pdfPath = (await file.path())!;
+  const pages = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8' })
+    .split('\f').filter(text => text.trim());
+  expect(pages.length).toBeGreaterThan(1);
+  let countedRows = 0;
+  for (const page of pages) {
+    const starts = (page.match(/ — Beratung und/g) || []).length;
+    const ends = (page.match(/Qualitätsprüfung/g) || []).length;
+    expect(starts).toBe(ends);
+    countedRows += starts;
+  }
+  expect(countedRows).toBe(30);
+  expect(pages.at(-1)).toContain('Gesamtbetrag');
+  if (process.env.APP_URL?.startsWith('https://')) {
+    await testInfo.attach('invoice.pdf', { path: pdfPath, contentType: 'application/pdf' });
+  }
 });

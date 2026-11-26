@@ -183,10 +183,14 @@ npm run serve
 Die App läuft unter [http://127.0.0.1:4173/pdf-creator/](http://127.0.0.1:4173/pdf-creator/).
 `npm run build` erzeugt die statische Website in `.pages/pdf-creator/`. In GitHub unter **Settings → Pages → Source** wird **GitHub Actions** als Quelle verwendet. Der Workflow testet die gebaute Website unter dem Projektpfad, veröffentlicht sie nach einem erfolgreichen Lauf auf `main` und prüft den PDF-Download auf der Pages-URL.
 
+Für die PDF-Ausgabetests muss Poppler (`pdftotext`) installiert sein.
+
 ```sh
 npx playwright install chromium
 npm test
 ```
+
+Die GitHub-Workflows prüfen den PDF-Export auch mit Firefox und WebKit. Lokal lässt sich diese Prüfung nach `npx playwright install firefox webkit` mit `PDF_BROWSER_MATRIX=1 npm test` ergänzen.
 
 ## 🔐 Sicherheit
 

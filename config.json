@@ -382,7 +382,7 @@
         "enabled": false
       },
       "footer": {
-        "showCustomFields": false
+        "showCustomFields": true
       }
     }
   },
