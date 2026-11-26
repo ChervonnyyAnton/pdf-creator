@@ -37,17 +37,20 @@ export const test = base.extend<{ collectAppCoverage: void }>({
       if (!counters) return;
       coverage.merge({ [appSource]: counters });
     };
-    await context.exposeBinding('__reportPdfAppCoverage', (_, snapshot) => merge(snapshot));
-    await context.addInitScript(() => {
-      type CoverageWindow = Window & {
-        __coverage__?: unknown;
-        __reportPdfAppCoverage: (snapshot: unknown) => Promise<void>;
-      };
-      const appWindow = window as unknown as CoverageWindow;
+    // pagehide is synchronous. Keep the counters in the test context's
+    // session storage so a reload cannot discard them before Playwright reads them.
+    const historyKey = '__pdfTestCoverageHistory';
+    await context.addInitScript(({ appSource, historyKey }) => {
       window.addEventListener('pagehide', () => {
-        if (appWindow.__coverage__) void appWindow.__reportPdfAppCoverage(appWindow.__coverage__);
+        const data = (window as unknown as {
+          __coverage__?: Record<string, { s: unknown; f: unknown; b: unknown }>;
+        }).__coverage__?.[appSource];
+        if (!data) return;
+        const history = JSON.parse(sessionStorage[historyKey] || '[]');
+        history.push({ s: data.s, f: data.f, b: data.b });
+        sessionStorage[historyKey] = JSON.stringify(history);
       });
-    });
+    }, { appSource, historyKey });
     const assets = new URL(baseURL!);
     await context.route(url => url.origin === assets.origin && (appSource === 'index.html'
       ? [assets.pathname, assets.pathname + appSource].includes(url.pathname)
@@ -65,9 +68,15 @@ export const test = base.extend<{ collectAppCoverage: void }>({
     if (testInfo.status !== 'passed') return;
     for (const page of context.pages()) {
       if (page.isClosed()) continue;
-      merge(await page.evaluate(() => (window as unknown as {
-        __coverage__?: Record<string, typeof seed>;
-      }).__coverage__));
+      const snapshots = await page.evaluate(({ appSource, historyKey }) => {
+        const current = (window as unknown as {
+          __coverage__?: Record<string, Pick<typeof seed, 's' | 'f' | 'b'>>;
+        }).__coverage__?.[appSource];
+        if (!current) return [];
+        const history = JSON.parse(sessionStorage[historyKey] || '[]') as typeof current[];
+        return [...history, current];
+      }, { appSource, historyKey });
+      for (const counters of snapshots) merge({ [appSource]: { ...seed, ...counters } });
     }
     if (coverage.files().length) {
       const output = testInfo.outputPath('app-code-coverage.json');
