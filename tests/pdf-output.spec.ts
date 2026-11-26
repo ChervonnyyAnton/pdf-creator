@@ -10,7 +10,7 @@ test('invoice retains configured units and prices and calculates zero and mixed 
   await expect(rows.nth(0).getByLabel('Netto-€')).toHaveValue('850');
   await rows.nth(0).getByLabel('USt %').selectOption('0');
   const preview = page.frameLocator('#previewFrame');
-  await expect(preview.locator('tbody tr').first()).toContainText('0%');
+  await expect(preview.locator('tbody tr').first().locator('td').nth(5)).toHaveText('0%');
   await expect(preview.locator('.totals-row').last()).toContainText('2.566,00');
 });
 

@@ -565,7 +565,7 @@
         <!-- ═══ Preview ═══ -->
         <main class="main-preview" id="main-preview" tabindex="-1">
             <div class="preview-iframe-wrapper" id="previewWrapper">
-                <iframe id="previewFrame" srcdoc="<!doctype html><html lang=de-AT><title>PDF-Vorschau</title><body></body></html>" title="PDF-Vorschau" sandbox="allow-same-origin" aria-label="PDF-Vorschau"></iframe>
+                <iframe id="previewFrame" srcdoc="<!doctype html><html lang=de-AT><title>PDF-Vorschau</title><body id=preview-content></body></html>" title="PDF-Vorschau" sandbox="allow-same-origin" aria-label="PDF-Vorschau"></iframe>
             </div>
         </main>
     </div>
@@ -1424,18 +1424,20 @@ function showPreview() {
     if (matchMedia('(max-width: 900px)').matches) document.getElementById('main-preview').focus();
 }
 
-let previewFrameRequest;
+let previewTimer;
 function schedulePreview() {
-    if (!previewFrameRequest) previewFrameRequest = requestAnimationFrame(updatePreview);
+    previewTimer ??= setTimeout(updatePreview, 0);
 }
 
 function updatePreview() {
-    cancelAnimationFrame(previewFrameRequest);
-    previewFrameRequest = undefined;
+    clearTimeout(previewTimer);
+    previewTimer = undefined;
     var data = collectFormData();
     var preview = document.getElementById('previewFrame');
     const frame = preview.contentDocument;
-    if (!frame?.body) return;
+    // WebKit can expose an initial about:blank before srcdoc is ready.
+    const content = frame?.getElementById('preview-content');
+    if (!content) return;
     const template = activeTemplate();
     const paper = window.jspdf?.jsPDF.getPageSize(template.page?.orientation, 'mm', template.page?.size);
     if (paper) {
@@ -1478,7 +1480,7 @@ function updatePreview() {
     let style = frame.head.querySelector('style');
     if (!style) style = frame.head.appendChild(frame.createElement('style'));
     if (style.textContent !== css) style.textContent = css;
-    frame.body.innerHTML = html;
+    content.innerHTML = html;
     logDebug('PREVIEW', 'Vorschau aktualisiert');
 }
 
@@ -1860,7 +1862,7 @@ function toggleDebug() {
    Init
    ═══════════════════════════════════════════════════════════ */
 (function init() {
-    document.getElementById('previewFrame').addEventListener('load', schedulePreview);
+    document.getElementById('previewFrame').addEventListener('load', updatePreview);
     // Load config
     loadConfig();
 

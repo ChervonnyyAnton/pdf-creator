@@ -50,3 +50,16 @@ test('expanded fields and configuration meet the tested accessibility rules', as
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(violations.map(v => [v.id, v.nodes.map(node => node.target)])).toEqual([]);
 });
+
+test('preview initializes and follows field changes when animation frames are deferred', async ({ page }) => {
+  // Background browser tabs may defer animation frames while form state changes.
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = () => 1;
+  });
+  await page.goto('./');
+  const preview = page.frameLocator('#previewFrame');
+  await expect(preview.locator('tbody tr')).toHaveCount(3);
+  await page.locator('.line-item').first().getByLabel('USt %').selectOption('0');
+  await expect(preview.locator('tbody tr').first().locator('td').nth(5)).toHaveText('0%');
+  await expect(preview.locator('.totals-row').last()).toContainText('2.566,00');
+});
