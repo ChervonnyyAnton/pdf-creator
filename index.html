@@ -933,6 +933,12 @@ function validateConfig(config) {
                 !lineItems.defaultItems.every(item => item && typeof item === 'object'))))) {
             throw new Error('Ungültige Rechnungspositionen: ' + id);
         }
+        if (lineItems?.enabled) {
+            const vat = lineItems.columns.find(column => column.id === 'vat');
+            if (vat.type === 'select' && vat.options.some(option => !Number.isFinite(exactTaxRate(option.value)))) {
+                throw new Error('Die USt-Option muss eine Dezimalzahl mit darstellbarer Genauigkeit sein.');
+            }
+        }
     }
     if (Object.values(config.disclaimer.text).some(text => typeof text !== 'string') ||
         (config.customFields?.sectionIds !== undefined && !Array.isArray(config.customFields.sectionIds))) {
@@ -1120,7 +1126,7 @@ function createCard(section) {
     return card;
 }
 
-function createField(fieldConfig) {
+function createField(fieldConfig, fallback) {
     var wrapper = document.createElement('div');
     wrapper.className = 'form-group';
 
@@ -1164,6 +1170,10 @@ function createField(fieldConfig) {
         input.value = fieldConfig.default || getTodayISO();
     } else if (fieldConfig.default !== undefined) {
         input.value = String(fieldConfig.default);
+        if (input.tagName === 'SELECT' && input.selectedIndex < 0) {
+            // A saved draft or inherited VAT can refer to a retired option.
+            input.selectedIndex = Math.max(0, Array.from(input.options).findIndex(option => option.value === String(fallback)));
+        }
     }
     input.dataset.initial = input.value;
     input.required = Boolean(fieldConfig.required);
@@ -1224,7 +1234,7 @@ function addLineItem(item) {
             ...column,
             id: 'item-' + (++customFieldCounter),
             default: item?.[column.id] ?? (column.id === 'vat' && firstVat !== '' ? firstVat : undefined) ?? column.default
-        });
+        }, column.default);
         const input = cell.querySelector('input, select, textarea');
         input.dataset.column = column.id;
         if (['price', 'qty'].includes(column.id)) {
@@ -1576,28 +1586,47 @@ function paymentLabel(value) {
     return field?.options?.find(option => String(option.value) === value)?.label || value;
 }
 
+function decimalRateKey(value) {
+    const [mantissa, exponent = 0] = String(value).trim().toLowerCase().split('e');
+    const [whole, fraction = ''] = mantissa.split('.');
+    const digits = (whole + fraction).replace(/^[+-]?0*/, '');
+    const significant = digits.replace(/0+$/, '');
+    // Omit insignificant zeros so equivalent spellings such as 0.500 and 5e-1 agree.
+    return significant ? significant + 'e' + (Number(exponent) - fraction.length + digits.length - significant.length) : '0';
+}
+
+function exactTaxRate(value) {
+    const rate = Number(value);
+    return decimalRateKey(value) === decimalRateKey(rate) ? rate : NaN;
+}
+
 function calcTotals(items) {
     const taxes = new Map();
     let netCents = 0;
     let taxCents = 0;
     let invalidRow = -1;
     const lines = items.map((item, index) => {
-        const rate = item.vat === '' ? 20 : Number(item.vat);
+        const rate = item.vat === '' ? 20 : exactTaxRate(item.vat);
         // Scale both form values before multiplying so half-cent line totals round consistently.
         const netHundredths = Math.round(item.qty * 100) * Math.round(item.price * 100);
         const net = Math.round(netHundredths / 100);
-        const taxHundredths = net * rate;
-        const tax = Math.round(taxHundredths / 100);
-        if (!Number.isSafeInteger(netHundredths) || !Number.isFinite(taxHundredths) ||
-            Math.abs(taxHundredths) > Number.MAX_SAFE_INTEGER || rate < 0 ||
-            netCents + taxCents + net + tax >= 2 ** 46 * 100) {
-            if (invalidRow < 0) invalidRow = index;
-            return { rate, gross: null };
+        if (Number.isSafeInteger(netHundredths) && netHundredths >= 0 && rate >= 0 && net * rate <= Number.MAX_SAFE_INTEGER) {
+            // Keep the decimal rate exact through the half-cent decision, including scientific notation.
+            const [mantissa, exponent = 0] = String(rate).split('e');
+            const [whole, fraction = ''] = mantissa.split('.');
+            const power = Number(exponent) - fraction.length;
+            const numerator = BigInt(net) * BigInt(whole + fraction) * 10n ** BigInt(Math.max(0, power));
+            const divisor = 100n * 10n ** BigInt(Math.max(0, -power));
+            const tax = Number((2n * numerator + divisor) / (2n * divisor));
+            if (netCents + taxCents + net + tax < 2 ** 46 * 100) {
+                taxes.set(rate, (taxes.get(rate) || 0) + tax);
+                netCents += net;
+                taxCents += tax;
+                return { rate, gross: (net + tax) / 100 };
+            }
         }
-        taxes.set(rate, (taxes.get(rate) || 0) + tax);
-        netCents += net;
-        taxCents += tax;
-        return { rate, gross: (net + tax) / 100 };
+        if (invalidRow < 0) invalidRow = index;
+        return { rate, gross: null };
     });
     return {
         lines, invalidRow,
@@ -1848,7 +1877,7 @@ async function generatePDF() {
             doc.setTextColor(banner.cssColor);
             doc.setFont('DejaVu', 'bold');
             doc.setFontSize(banner.size);
-            bannerLines.forEach((line, i) => doc.text(line, width / 2, top + banner.padding + 2 + i * bannerStep, { align: 'center' }));
+            bannerLines.forEach((line, i) => doc.text(line, width / 2, top + Math.max(banner.padding + 2, 0.8 * bannerStep) + i * bannerStep, { align: 'center' }));
         }
     }
 

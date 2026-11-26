@@ -227,3 +227,114 @@ test('invalid disclaimer styles leave the saved configuration and export usable'
   expect(await page.evaluate(() => localStorage.getItem('pdfCreatorConfig'))).toBeNull();
   expect(await downloadText(page)).toContain('NICHTS EINZAHLEN!');
 });
+
+test('fractional VAT rounds half a cent up on each row of preview and PDF', async ({ page }) => {
+  const cases = [
+    ['409.99', '6.35', '436,02'], ['410.00', '6.35', '436,04'],
+    ['410.01', '6.35', '436,05'], ['500.00', '1.001', '505,01'],
+    ['1.00', '0.0000001', '1,00'], ['0.00', '1e21', '0,00']
+  ];
+  await editConfig(page, config => {
+    const table = config.templates.invoice.lineItems;
+    table.columns.find((col: any) => col.id === 'vat').options =
+      [...new Set(cases.map(([, rate]) => rate))].map(value => ({ value, label: value + '%' }));
+    table.defaultItems = cases.map(([price, vat], i) => ({ desc: 'Probe-' + i, qty: 1, unit: 'Stk', price, vat }));
+  });
+  const lines = page.frameLocator('#previewFrame').locator('tbody tr');
+  const pdf = await downloadText(page);
+  for (const [i, [, , gross]] of cases.entries()) {
+    await expect(lines.nth(i).locator('td').last()).toContainText(gross);
+    expect(pdf.split('\n').find(line => line.includes('Probe-' + i))).toContain(gross);
+  }
+  expect(pdf).toMatch(/Gesamtbetrag:\s*€\s*1\.814,12/);
+});
+
+test('retiring options in a saved invoice draft uses the current column defaults', async ({ page }) => {
+  const row = page.locator('.line-item').first();
+  await row.getByLabel('Beschreibung').fill('Gerettete Position');
+  await row.getByLabel('USt %').selectOption('19');
+  await editConfig(page, config => {
+    const [unit, vat] = ['unit', 'vat'].map(id => config.templates.invoice.lineItems.columns.find((col: any) => col.id === id));
+    Object.assign(vat, { default: '10', options: [{ value: '5', label: '5%' }, { value: '10', label: '10%' }] });
+    Object.assign(unit, { default: 'archived', options: [{ value: 'box', label: 'Karton' }, { value: 'pcs', label: 'Stück' }] });
+  });
+  await expect(row.getByLabel('Beschreibung')).toHaveValue('Gerettete Position');
+  await expect(row.getByLabel('USt %')).toHaveValue('10');
+  await expect(row.getByLabel('Einheit')).toHaveValue('box');
+  await expect(page.frameLocator('#previewFrame').locator('body')).toContainText('2.508,00');
+  const pdf = await downloadText(page);
+  expect(pdf).toContain('Gerettete Position');
+  expect(pdf).toMatch(/USt \(10%\):\s*€\s*228,00/);
+  expect(pdf).toMatch(/Gesamtbetrag:\s*€\s*2\.508,00/);
+});
+
+test('individually valid amounts report the first row that exceeds the invoice total limit', async ({ page }) => {
+  await editConfig(page, config => {
+    const table = config.templates.invoice.lineItems;
+    table.columns.find((col: any) => col.id === 'vat').options = [{ value: '100', label: '100%' }];
+    table.defaultItems = Array.from({ length: 40 }, (_, i) => ({ desc: 'Posten ' + (i + 1), qty: 1, price: 900000000000, vat: '100', unit: 'Stk' }));
+  });
+  await page.getByRole('button', { name: /PDF herunterladen/ }).click();
+  await expect(page.locator('.toast.error').last()).toContainText('Position 40');
+  await expect(page.frameLocator('#previewFrame').locator('body')).toContainText('außerhalb');
+  const row = page.locator('.line-item').last();
+  await row.getByLabel('Netto-€').fill('-1');
+  await expect(page.frameLocator('#previewFrame').locator('tbody tr').last().locator('td').last()).toHaveText('—');
+  await row.getByLabel('Netto-€').fill('0');
+  expect(await downloadText(page)).toMatch(/Gesamtbetrag:\s*€\s*70\.200\.000\.000\.000,00/);
+});
+
+test('a large zero-padding disclaimer keeps its entire text inside both physical banners', async ({ page }) => {
+  for (const position of ['top', 'bottom']) {
+    await editConfig(page, config => {
+      Object.assign(config.disclaimer.pdf, { fontSize: '24pt', padding: '0', position });
+      config.disclaimer.text.invoice = 'ÜBERPRÜFUNG';
+    });
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: /PDF herunterladen/ }).click();
+    const path = (await (await pending).path())!;
+    const xml = execFileSync('pdftotext', ['-bbox', path, '-'], { encoding: 'utf8' });
+    const pageHeight = Number(xml.match(/<page width="[^"]+" height="([^"]+)"/)![1]);
+    const word = xml.match(/<word [^>]*yMin="([^"]+)"[^>]*yMax="([^"]+)">ÜBERPRÜFUNG<\/word>/)!;
+    const ptPerMM = 72 / 25.4;
+    const height = (2 + 24 * 0.43) * ptPerMM;
+    const top = position === 'top' ? 2 * ptPerMM : pageHeight - 2 * ptPerMM - height;
+    expect.soft(Number(word[1])).toBeGreaterThanOrEqual(top);
+    expect.soft(Number(word[2])).toBeLessThanOrEqual(top + height);
+    await page.getByRole('button', { name: 'Konfiguration bearbeiten' }).click();
+  }
+});
+
+test('VAT decimals that would collapse into another rate are rejected without replacing a working invoice', async ({ page }) => {
+  await editConfig(page, config => {
+    const t = config.templates.invoice.lineItems;
+    t.columns.find((col: any) => col.id === 'vat').options = [{ value: '5e-1', label: '0.5%' }, { value: '0.5000', label: '0.5%' }];
+    t.defaultItems = ['5e-1', '0.5000'].map((vat, i) => ({ desc: 'Tie-' + i, qty: 1, unit: 'Stk', price: 1, vat }));
+  });
+  const area = page.locator('#configTextarea');
+  const saved = await area.inputValue();
+  const c = JSON.parse(saved);
+  const rates = c.templates.invoice.lineItems.columns.find((col: any) => col.id === 'vat').options;
+  rates.push({ value: '0.49999999999999999', label: 'Just below half' });
+  await area.fill(JSON.stringify(c));
+  await page.getByRole('button', { name: 'Konfiguration speichern' }).click();
+  await expect(page.locator('.toast').last()).toContainText('Genauigkeit');
+  expect(await page.evaluate(() => localStorage.getItem('pdfCreatorConfig'))).toBe(saved);
+  expect(await downloadText(page)).toMatch(/USt \(0\.5%\):\s*€\s*0,02/);
+
+  const previous = JSON.parse(saved);
+  const vat = previous.templates.invoice.lineItems.columns.find((col: any) => col.id === 'vat');
+  vat.type = 'text';
+  delete vat.options;
+  await area.fill(JSON.stringify(previous));
+  await page.getByRole('button', { name: 'Konfiguration speichern' }).click();
+  const entry = page.locator('.line-item').first().getByLabel('USt %');
+  await entry.fill('0.49999999999999999');
+  await page.getByRole('button', { name: /PDF herunterladen/ }).click();
+  await expect(page.locator('.toast').last()).toContainText('Position 1');
+  await entry.fill('0.4999999999999999');
+  const text = await downloadText(page);
+  expect(text).toMatch(/USt \(0\.4999999999999999%\):\s*€\s*0,00/);
+  expect(text).toMatch(/USt \(0\.5%\):\s*€\s*0,01/);
+  expect(text).toMatch(/Gesamtbetrag:\s*€\s*2,01/);
+});
