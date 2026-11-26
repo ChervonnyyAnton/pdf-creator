@@ -1,0 +1,77 @@
+name: Public PDF interoperability exploration
+
+on:
+  push:
+    branches: [qa/pdf-interop-2026-11-26]
+
+permissions:
+  contents: read
+
+jobs:
+  public:
+    name: Exercise both public Pages projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CREATOR_URL: https://chervonnyyanton.github.io/pdf-creator/
+      EDITOR_URL: https://chervonnyyanton.github.io/pdf-editor/
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: ChervonnyyAnton/pdf-creator
+          ref: 59f3f991180bceeed144989ffba6dd3960d74fbb
+          path: fixtures/pdf-creator
+      - uses: actions/checkout@v6
+        with:
+          repository: ChervonnyyAnton/pdf-editor
+          ref: af46215a572a3ca402fd82a0834d35bd643e163e
+          path: fixtures/pdf-editor
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --prefix fixtures/pdf-creator --omit=optional
+      - run: npm ci --prefix fixtures/pdf-editor --omit=optional
+      - run: npx playwright install --with-deps chromium firefox webkit
+        working-directory: fixtures/pdf-creator
+        timeout-minutes: 8
+      - run: sudo apt-get install -y poppler-utils
+      - name: Compute the expected public manifest from locked revisions
+        run: |
+          for app in pdf-creator pdf-editor; do
+            (
+              cd "fixtures/$app"
+              npm run build
+              node --input-type=module -e "import {writeFileSync} from 'node:fs'; import {releaseManifest} from './tests/release-settings.mjs'; writeFileSync(process.env.RUNNER_TEMP + '/$app.json', JSON.stringify(releaseManifest()))"
+            )
+          done
+      - name: Wait for both exact revisions to be visible on Pages
+        run: |
+          expected_creator=$(jq -r '.["index.html"]' "$RUNNER_TEMP/pdf-creator.json")
+          expected_editor=$(jq -r '.["editor.mjs"]' "$RUNNER_TEMP/pdf-editor.json")
+          for attempt in $(seq 1 90); do
+            current_creator=$(curl -fsSL --max-time 8 "${CREATOR_URL}index.html" | sha256sum | cut -d' ' -f1) || true
+            current_editor=$(curl -fsSL --max-time 8 "${EDITOR_URL}editor.mjs" | sha256sum | cut -d' ' -f1) || true
+            if [[ "$current_creator" == "$expected_creator" && "$current_editor" == "$expected_editor" ]]; then
+              echo "Public HTML and module SHA-256 match the expected build"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The expected public revisions did not appear"
+          exit 1
+      - name: Verify all nine Creator-to-Editor browser pairs
+        timeout-minutes: 8
+        run: |
+          PDF_REPO_ROOT="$GITHUB_WORKSPACE/fixtures" EXPLORATION_OUT="$GITHUB_WORKSPACE/evidence/interop"             MANIFEST_CREATOR="$RUNNER_TEMP/pdf-creator.json" MANIFEST_EDITOR="$RUNNER_TEMP/pdf-editor.json"             node exploratory-qa/interop-exploratory.mjs
+      - name: Verify shared origin, isolated profiles, and offline re-export
+        timeout-minutes: 6
+        run: |
+          PDF_REPO_ROOT="$GITHUB_WORKSPACE/fixtures" EXPLORATION_OUT="$GITHUB_WORKSPACE/evidence/shared-origin"             node exploratory-qa/shared-origin-exploratory.mjs
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: public-exploratory-pdf-evidence
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: warn
