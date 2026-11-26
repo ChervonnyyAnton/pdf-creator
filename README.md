@@ -1,8 +1,8 @@
 # PDF Creator — Client-seitiger PDF-Erzeuger
 
 > **Typ:** Single-Page Application (SPA)  
-> **Technologie:** Vanilla JS + jsPDF (CDN)  
-> **Deployment:** Standalone HTML — open `index.html` directly in browser
+> **Technologie:** Vanilla JS + jsPDF
+> **Deployment:** Statische Website über GitHub Actions
 > **GitHub Pages:** https://chervonnyyanton.github.io/pdf-creator/  
 > **Architecture:** Config-driven, generisch, client-seitig
 
@@ -33,7 +33,7 @@ Erstellung von PDF-Dokumenten aus Vorlagen und Mustern. Vollständig konfigurier
 │  └─────────────────┘    └─────────────────────┘                │
 │                                                                  │
 │  ┌───────────────────────────────────────────────────────────┐  │
-│  │                    PDF Library (jsPDF CDN)                  │  │
+│  │                    PDF Library (jsPDF)                  │  │
 │  └───────────────────────────────────────────────────────────┘  │
 │                                                                  │
 │  ┌───────────────────────────────────────────────────────────┐  │
@@ -47,7 +47,7 @@ Erstellung von PDF-Dokumenten aus Vorlagen und Mustern. Vollständig konfigurier
 
 | Komponente | Technologie | Quelle |
 |------------|-------------|--------|
-| PDF-Generierung | jsPDF 2.5.1 | CDN: `cdnjs.cloudflare.com` |
+| PDF-Generierung | jsPDF + AutoTable | Lokale Build-Dateien |
 | UI | Vanilla JS | Embedded |
 | Styling | CSS (single-file) | Embedded |
 | Konfiguration | JSON | Embedded + localStorage |
@@ -58,7 +58,7 @@ Erstellung von PDF-Dokumenten aus Vorlagen und Mustern. Vollständig konfigurier
 
 ```
 apps/pdf-creator/
-├── index.html              # Hauptanwendung (selbständig)
+├── index.html              # Benutzeroberfläche
 ├── config.json             # Beispiel-Konfiguration
 ├── config-schema.json      # JSON Schema für Validierung
 ├── README.md               # Dokumentation
@@ -173,15 +173,26 @@ apps/pdf-creator/
 
 ## 🚀 Deployment
 
-Standalone HTML — einfach `index.html` im Browser öffnen.
+Lokal sind Node.js 24 und Python 3 erforderlich.
 
-> Beide Apps sind in separate Repositories migriert und werden nicht mehr über Docusaurus bereitgestellt.
+```sh
+npm ci --omit=optional
+npm run serve
+```
+
+Die App läuft unter [http://127.0.0.1:4173/pdf-creator/](http://127.0.0.1:4173/pdf-creator/).
+`npm run build` erzeugt die statische Website in `.pages/pdf-creator/`. In GitHub unter **Settings → Pages → Source** wird **GitHub Actions** als Quelle verwendet. Der Workflow testet die gebaute Website unter dem Projektpfad, veröffentlicht sie nach einem erfolgreichen Lauf auf `main` und prüft den PDF-Download auf der Pages-URL.
+
+```sh
+npx playwright install chromium
+npm test
+```
 
 ## 🔐 Sicherheit
 
 - Kein Server — alles client-seitig
 - Keine externen APIs
-- jsPDF von vertrauenswürdiger CDN
+- Bibliotheken und Schriften werden mit der Website ausgeliefert
 - Config kann vom Benutzer editiert werden (auf der Seite)
 
 ---

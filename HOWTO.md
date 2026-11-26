@@ -6,7 +6,7 @@
 
 ## 🚀 Schnellstart
 
-1. **Öffne die App** — `index.html` im Browser laden
+1. **Öffne die App** — [GitHub Pages](https://chervonnyyanton.github.io/pdf-creator/) oder lokal mit `npm run serve`
 2. **Template wählen** — Rechnung, Bericht oder Leer
 3. **Felder ausfüllen** — Pflichtfelder mit * markiert
 4. **Vorschau prüfen** — Aktualisiert sich automatisch

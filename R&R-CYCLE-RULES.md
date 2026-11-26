@@ -10,13 +10,13 @@
 
 ## 1. Verification Gates (Structural Checks)
 
-### VG-01: Single-File Architecture
+### VG-01: Static GitHub Pages Build
 | Check | Expected | Verification |
 |-------|----------|--------------|
-| Self-contained HTML | No external CSS/JS files | `grep` for `<link`, `<script src` — only jsPDF CDN allowed |
+| Static output | Application and pinned browser assets in the Pages artifact | Run `npm run build` |
 | Valid HTML5 | DOCTYPE, head, body present | File starts with `<!DOCTYPE html>` |
 | CSS embedded | All styles in `<style>` | No external CSS references |
-| JS embedded | All logic in `<script>` | No external JS files |
+| JavaScript paths | Browser assets use project-relative URLs | Run `npm test` against the Pages artifact |
 
 ### VG-02: Config-Driven Architecture
 | Check | Expected | Verification |
@@ -63,7 +63,7 @@
 ### VG-07: PDF Generation (jsPDF)
 | Check | Expected | Verification |
 |-------|----------|--------------|
-| jsPDF loaded | CDN reference | `jspdf.umd.min.js` in `<head>` |
+| jsPDF loaded | Local asset | `jspdf.umd.min.js` in `<head>` |
 | PDF creation | `new jsPDF()` instance | `generatePDF()` creates PDF |
 | PDF download | Blob + save | `doc.save()` or blob URL download |
 | A4 page size | Correct dimensions | `new jsPDF('p', 'mm', 'a4')` |

@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "lint": "node lint.js",
-    "perf": "bash run-perf.sh"
+    "perf": "bash run-perf.sh",
+    "build": "node build.mjs",
+    "test": "playwright test --reporter=line",
+    "serve": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory .pages"
   },
   "type": "module",
   "devDependencies": {
@@ -13,5 +16,10 @@
     "@playwright/test": "^1.65.1",
     "axe-core": "^4.14.1",
     "axe-playwright": "^2.2.2"
+  },
+  "dependencies": {
+    "dejavu-fonts-ttf": "2.37.3",
+    "jspdf": "4.2.1",
+    "jspdf-autotable": "5.0.9"
   }
 }

@@ -1,36 +1,12 @@
 import { test, expect, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import path from 'path';
-import { fileURLToPath } from 'url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const BASE_URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
-
-// Helper to switch pattern by calling onPatternChange directly
-// (onchange inline handlers don't fire in Playwright for file:// protocol)
 async function selectPattern(page: Page, pattern: string) {
-  await page.evaluate((p) => {
-    const sel = document.getElementById('patternSelect');
-    if (sel) {
-      sel.value = p;
-      if ((window as any).onPatternChange) {
-        (window as any).onPatternChange();
-      }
-    }
-  }, pattern);
-  await page.waitForTimeout(600);
+  await page.locator('#patternSelect').selectOption(pattern);
 }
 
-// Helper to toggle the config editor via direct function call
-// (inline onclick handlers don't fire in Playwright for file:// protocol)
 async function toggleConfigEditor(page: Page) {
-  await page.evaluate(() => {
-    if ((window as any).toggleConfigEditor) {
-      (window as any).toggleConfigEditor();
-    }
-  });
-  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Konfiguration bearbeiten' }).click();
 }
 
 // Helper to toggle optional fields visibility (clicks ALL optional toggles)
@@ -57,9 +33,8 @@ async function clearToasts(page: Page) {
 
 test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto(BASE_URL);
+    await page.goto('./');
     await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(2000);
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -106,9 +81,8 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   // ═══════════════════════════════════════════════════════════
 
   test('2.1 — debug mode via URL param', async ({ page }) => {
-    await page.goto(BASE_URL + '?debug=true');
+    await page.goto('./?debug=true');
     await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(2000);
 
     await expect(page.locator('#debugToggle')).toHaveClass(/active/);
     await expect(page.locator('#debugPanel')).toHaveClass(/visible/);
@@ -369,7 +343,7 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   });
 
   test('8.2 — disclaimer text shows template-specific message', async ({ page }) => {
-    await expect(page.locator('#disclaimerLabel')).toContainText('Ich bestätige');
+    await expect(page.locator('#disclaimerLabel')).toContainText('NICHTS EINZAHLEN');
   });
 
   test('8.3 — unchecking disclaimer', async ({ page }) => {
@@ -571,8 +545,6 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
     await page.locator('#executiveSummary').fill('This is a test summary.');
     await page.locator('#body').fill('This is the main body content for testing.');
     await page.waitForTimeout(300);
-    // PDF generation will fail because jsPDF CDN doesn't load on file://
-    // so expect an error toast instead of a success toast
     await pdfBtn(page).click();
     await page.waitForTimeout(500);
     const toast = page.locator('#toast-container .toast').first();
@@ -600,8 +572,6 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
     await page.locator('#docTitle').fill('My Document');
     await page.waitForTimeout(300);
     await pdfBtn(page).click();
-    // PDF generation will fail because jsPDF CDN doesn't load on file://
-    // so expect an error toast
     await page.waitForTimeout(100);
     const toast = page.locator('#toast-container .toast').first();
     await expect(toast).toBeVisible({ timeout: 10000 });
@@ -661,35 +631,23 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   // 17. ERROR HANDLING TESTS
   // ═══════════════════════════════════════════════════════════
 
-  test('17.1 — no console errors on load', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('console', msg => {
-      if (msg.type() === 'error') errors.push(msg.text());
-    });
+  test('17.1 — no application errors on load', async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
     await page.reload();
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(2000);
-    const appErrors = errors.filter(e =>
-      !e.includes('ERR_INTERNET_DISCONNECTED') &&
-      !e.includes('net::ERR_') &&
-      !e.includes('CDN')
-    );
-    expect(appErrors).toHaveLength(0);
+    await expect(page.frameLocator('#previewFrame').locator('body')).toContainText('RECHNUNG');
+    expect(errors).toEqual([]);
   });
 
-  test('17.2 — unhandled promise rejection is caught', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('console', msg => {
-      if (msg.type() === 'error') errors.push(msg.text());
-    });
+  test('17.2 — switching templates updates preview without application errors', async ({ page }) => {
+    const errors: Error[] = [];
+    page.on('pageerror', error => errors.push(error));
     await selectPattern(page, 'report');
-    await page.waitForTimeout(500);
+    await expect(page.frameLocator('#previewFrame').locator('body')).toContainText('Testbericht');
     await selectPattern(page, 'invoice');
-    await page.waitForTimeout(500);
-    const appErrors = errors.filter(e =>
-      !e.includes('ERR_INTERNET_DISCONNECTED') && !e.includes('net::ERR_')
-    );
-    expect(appErrors).toHaveLength(0);
+    await expect(page.frameLocator('#previewFrame').locator('body')).toContainText('RECHNUNG');
+    await expect(page.locator('.toast.error')).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 
   // ═══════════════════════════════════════════════════════════
@@ -811,7 +769,7 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
   // 21. ERROR BOUNDARY & RESILIENCE TESTS (WEB-TST-1)
   // ═══════════════════════════════════════════════════════════
 
-  test('21.1 — jsPDF CDN failure shows error toast', async ({ page }) => {
+  test('21.1 — missing jsPDF shows error toast', async ({ page }) => {
     await clearToasts(page);
     // Simulate CDN failure by removing jsPDF namespace
     await page.evaluate(() => {
@@ -851,7 +809,7 @@ test.describe('PDF Creator — Comprehensive E2E + Visual Validation', () => {
     await expect(pdfBtn(page)).toBeEnabled();
   });
 
-  test('21.3 — form state survives reload after heavy input', async ({ page }) => {
+  test('21.3 — form remains usable after reload', async ({ page }) => {
     // Reload to get a clean state (previous test left 50 line items)
     await page.reload();
     await page.locator('#fromName').waitFor({ state: 'visible' });

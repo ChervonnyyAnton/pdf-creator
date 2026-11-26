@@ -3,8 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
     <title>PDF Creator — King of the AI Jungle</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="./assets/jspdf.umd.min.js"></script>
+    <script src="./assets/jspdf.plugin.autotable.min.js"></script>
     <style>
         /* ═══════════════════════════════════════════════════════════
            CSS Variables & Reset
@@ -100,6 +102,7 @@
         /* ── Main (Preview) ─────────────────────────────── */
         .main-preview {
             flex: 1;
+            min-width: 0;
             padding: 1.5rem;
             overflow-y: auto;
             background: #e9ecef;
@@ -167,7 +170,7 @@
         /* ── Line items ─────────────────────────────────── */
         .line-items-header {
             display: grid;
-            grid-template-columns: 2fr 50px 80px 50px 40px;
+            grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr) 1.5rem;
             gap: 0.25rem;
             font-size: 0.7rem;
             font-weight: 700;
@@ -179,15 +182,18 @@
         }
         .line-item {
             display: grid;
-            grid-template-columns: 2fr 50px 80px 50px 40px;
+            grid-template-columns: minmax(0, 2fr) minmax(0, .8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, .9fr) 1.5rem;
             gap: 0.25rem;
             align-items: center;
             margin-bottom: 0.25rem;
         }
-        .line-item input {
-            padding: 0.35rem 0.4rem;
-            font-size: 0.82rem;
+        .line-item > div { min-width: 0; }
+        .line-item input, .line-item select {
+            width: 100%;
+            padding: 0.35rem 0.2rem;
+            font-size: 0.78rem;
         }
+        .line-item label { display: none; }
         .remove-item {
             background: none;
             border: none;
@@ -252,9 +258,7 @@
             width: 100%;
             border: none;
             background: white;
-        }
-        .preview-iframe-wrapper.empty iframe {
-            min-height: 200px;
+            aspect-ratio: 210 / 297;
         }
 
         /* ── Debug panel ────────────────────────────────── */
@@ -445,6 +449,7 @@
                 border-radius: 6px;
                 margin-bottom: 0.5rem;
             }
+            .line-item label { display: block; }
             .btn-row { flex-direction: column; }
             .btn-row .btn { width: 100%; }
         }
@@ -497,7 +502,7 @@
                 <div class="form-group">
                     <label for="disclaimerCheckbox">
                         <input type="checkbox" id="disclaimerCheckbox" checked onchange="updatePreview()">
-                        <span id="disclaimerLabel">Ich bestätige, dass dies ein Testdokument ist</span>
+                        <span id="disclaimerLabel">Testhinweis im Dokument anzeigen</span>
                     </label>
                 </div>
             </div>
@@ -522,7 +527,7 @@
                     <button class="btn btn-primary" onclick="safe(generatePDF, 'generatePDF')()" aria-label="PDF herunterladen">
                         ⬇ PDF herunterladen
                     </button>
-                    <button class="btn btn-accent" onclick="safe(updatePreview, 'updatePreview')()" aria-label="Vorschau aktualisieren">
+                    <button class="btn btn-accent" onclick="safe(showPreview, 'showPreview')()" aria-label="Vorschau aktualisieren">
                         👁 Vorschau
                     </button>
                 </div>
@@ -544,7 +549,7 @@
                     <button class="btn btn-primary btn-sm" onclick="safe(saveConfig, 'saveConfig')()" aria-label="Konfiguration speichern">
                         💾 Speichern
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="safe(renderConfigEditor, 'renderConfigEditor')()" aria-label="Config neu laden">
+                    <button class="btn btn-outline btn-sm" onclick="safe(reloadConfigEditor, 'reloadConfigEditor')()" aria-label="Config neu laden">
                         🔄 Reload
                     </button>
                 </div>
@@ -555,7 +560,7 @@
         </aside>
 
         <!-- ═══ Preview ═══ -->
-        <main class="main-preview" id="main-preview">
+        <main class="main-preview" id="main-preview" tabindex="-1">
             <div class="preview-iframe-wrapper" id="previewWrapper">
                 <iframe id="previewFrame" title="PDF-Vorschau" sandbox="allow-same-origin" aria-label="PDF-Vorschau"></iframe>
             </div>
@@ -750,6 +755,8 @@ const EMBEDDED_CONFIG = {
 let appConfig = null;          // Active config object
 let currentTemplate = 'invoice';
 let currentPattern = 'invoice';
+let renderedPattern;
+const drafts = new Map();
 let debugMode = false;
 let debugLog = [];
 let customFieldCounter = 0;
@@ -762,35 +769,24 @@ const esc = function(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 };
 
-/* PDF text sanitization — jsPDF handles UTF-8 natively, no HTML entity conversion needed */
-const sanitizeForPDF = function(s) {
-    if (s === null || s === undefined) return '';
-    return String(s).replace(/\0/g, ''); // strip null bytes only
-};
-
 const fmtMoney = function(n) {
     var num = parseFloat(n);
     if (isNaN(num)) num = 0;
     return num.toLocaleString('de-AT', { style: 'currency', currency: 'EUR' });
 };
 
-const fmtPDFMoney = function(n) {
-    var num = parseFloat(n);
-    if (isNaN(num)) num = 0;
-    return num.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-};
-
 const fmtDate = function(dateStr) {
-    if (!dateStr) return '';
-    var d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return new Intl.DateTimeFormat('de-AT', {
+        timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric'
+    }).format(new Date(dateStr));
 };
 
-const addDays = function(dateStr, days) {
-    var d = new Date(dateStr);
-    d.setDate(d.getDate() + parseInt(days) || 0);
-    return d;
+const dueDateFor = function(date, days) {
+    if (!date) return '';
+    const due = new Date(date);
+    if (!Number.isFinite(due.getTime())) return '';
+    due.setUTCDate(due.getUTCDate() + Number(days || 14));
+    return fmtDate(due);
 };
 
 const hexToRGB = function(hex) {
@@ -799,7 +795,8 @@ const hexToRGB = function(hex) {
 };
 
 const getTodayISO = function() {
-    return new Date().toISOString().split('T')[0];
+    const now = new Date();
+    return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
 };
 
 /* ═══════════════════════════════════════════════════════════
@@ -810,6 +807,7 @@ function logDebug(type, msg) {
     var ts = new Date().toLocaleTimeString('de-AT');
     var entry = '[' + ts + '] [' + type + '] ' + msg;
     debugLog.push(entry);
+    if (debugLog.length > 200) debugLog.shift();
     var panel = document.getElementById('debugPanel');
     if (panel) {
         panel.textContent = debugLog.join('\n');
@@ -855,7 +853,11 @@ function showToast(msg, type) {
    ═══════════════════════════════════════════════════════════ */
 function safe(fn, name) {
     return function() {
-        try { return fn.apply(this, arguments); }
+        try {
+            const result = fn.apply(this, arguments);
+            if (result instanceof Promise) return result.catch(err => logError(err, name));
+            return result;
+        }
         catch(err) { logError(err, name); }
     };
 }
@@ -876,80 +878,87 @@ window.addEventListener('unhandledrejection', function(e) {
 /* ═══════════════════════════════════════════════════════════
    Config Management
    ═══════════════════════════════════════════════════════════ */
+function validateConfig(config) {
+    const validId = id => typeof id === 'string' && /^[a-zA-Z][\w-]*$/.test(id);
+    const validOptions = options => Array.isArray(options) && options.every(option =>
+        option && typeof option.label === 'string' && ['string', 'number'].includes(typeof option.value));
+    const validField = field => {
+        if (!field || !validId(field.id) || typeof field.label !== 'string') return false;
+        if (field.type === 'select' && !validOptions(field.options)) return false;
+        if (field.validation) new RegExp(field.validation);
+        return true;
+    };
+    if (!config?.app || !config.templates || !config.patterns || !config.disclaimer?.text ||
+        Object.keys(config.patterns).length === 0) {
+        throw new Error('Erforderliche Schlüssel fehlen: app, templates, patterns, disclaimer.text');
+    }
+    for (const [id, pattern] of Object.entries(config.patterns)) {
+        if (!validId(id) || !pattern || typeof pattern.label !== 'string' ||
+            !Object.hasOwn(EMBEDDED_CONFIG.templates, pattern.templateId) ||
+            !Object.hasOwn(config.templates, pattern.templateId)) {
+            throw new Error('Ungültiges Muster: ' + id);
+        }
+    }
+    for (const [id, template] of Object.entries(config.templates)) {
+        if (!Array.isArray(template?.sections) || !template.sections.length ||
+            !template.sections.every(section => section && validId(section.id) &&
+                typeof section.label === 'string' && Array.isArray(section.fields) && section.fields.every(validField))) {
+            throw new Error('Ungültige Vorlage: ' + id);
+        }
+        const lineItems = template.lineItems;
+        if (lineItems?.enabled && (!Array.isArray(lineItems.columns) || !lineItems.columns.every(validField) ||
+            !['desc', 'qty', 'unit', 'price', 'vat'].every(key => lineItems.columns.some(column => column.id === key)) ||
+            (lineItems.defaultItems !== undefined && (!Array.isArray(lineItems.defaultItems) ||
+                !lineItems.defaultItems.every(item => item && typeof item === 'object'))))) {
+            throw new Error('Ungültige Rechnungspositionen: ' + id);
+        }
+    }
+    if (Object.values(config.disclaimer.text).some(text => typeof text !== 'string') ||
+        (config.customFields?.sectionIds !== undefined && !Array.isArray(config.customFields.sectionIds))) {
+        throw new Error('Ungültige Feld- oder Testhinweis-Konfiguration');
+    }
+}
+
 function loadConfig() {
     try {
-        var stored = localStorage.getItem('pdfCreatorConfig');
+        const stored = localStorage.getItem('pdfCreatorConfig');
         if (stored) {
-            var parsed = JSON.parse(stored);
-            // Validate minimal structure
-            if (parsed.app && parsed.templates && parsed.patterns && parsed.disclaimer) {
-                appConfig = parsed;
-                logDebug('CONFIG', 'Konfiguration aus localStorage geladen');
-                return;
-            }
+            const parsed = JSON.parse(stored);
+            validateConfig(parsed);
+            appConfig = parsed;
+            return;
         }
-    } catch(e) {
-        logDebug('CONFIG', 'localStorage ungültig, nutze eingebettete Konfiguration');
+    } catch (err) {
+        logDebug('CONFIG', 'Gespeicherte Konfiguration wird ignoriert: ' + err.message);
     }
-    // Use embedded config
-    appConfig = EMBEDDED_CONFIG;
-    logDebug('CONFIG', 'Eingebettete Standardkonfiguration geladen');
+    appConfig = structuredClone(EMBEDDED_CONFIG);
 }
 
 function saveConfig() {
     try {
-        var textarea = document.getElementById('configTextarea');
-        var raw = textarea.value.trim();
-        var parsed = JSON.parse(raw);
-        // Validate required top-level keys
-        if (!parsed.app || !parsed.templates || !parsed.patterns || !parsed.disclaimer) {
-            showToast('Konfiguration fehlt erforderliche Schlüssel: app, templates, patterns, disclaimer', 'error');
-            return;
-        }
-        // Validate that selected template has proper structure
-        var selected = parsed.templates[currentTemplate];
-        if (selected) {
-            if (!selected.sections || !Array.isArray(selected.sections) || selected.sections.length === 0) {
-                showToast('Vorlage "' + currentTemplate + '" hat keine gültigen Abschnitte', 'error');
-                return;
-            }
-            for (var si = 0; si < selected.sections.length; si++) {
-                var sec = selected.sections[si];
-                if (!sec.id || !sec.label || !sec.fields || !Array.isArray(sec.fields) || sec.fields.length === 0) {
-                    showToast('Abschnitt "' + (sec.id || sec.label) + '" in Vorlage "' + currentTemplate + '" ist ungültig', 'error');
-                    return;
-                }
-            }
-        }
+        const raw = document.getElementById('configTextarea').value;
+        const parsed = JSON.parse(raw);
+        validateConfig(parsed);
+        localStorage.setItem('pdfCreatorConfig', raw);
         appConfig = parsed;
-        try {
-            localStorage.setItem('pdfCreatorConfig', raw);
-        } catch(quotaErr) {
-            if (quotaErr.name === 'QuotaExceededError' || quotaErr.code === 22) {
-                showToast('LocalStorage voll — Konfiguration konnte nicht gespeichert werden', 'error');
-                logError(quotaErr, 'localStorageQuota');
-                return;
-            } else {
-                throw quotaErr;
-            }
-        }
-        logDebug('CONFIG', 'Konfiguration gespeichert');
-        showToast('Konfiguration gespeichert', 'success');
-        // Re-render form
-        generateForm();
-    } catch(e) {
-        showToast('Ungültige JSON: ' + e.message, 'error');
-        logError(e, 'saveConfig');
+    } catch (err) {
+        showToast('Konfiguration konnte nicht gespeichert werden: ' + err.message, 'error');
+        return;
     }
+
+    drafts.clear();
+    renderedPattern = undefined;
+    populatePatternSelector();
+    onPatternChange();
+    showToast('Konfiguration gespeichert', 'success');
+}
+
+function reloadConfigEditor() {
+    document.getElementById('configTextarea').value = JSON.stringify(appConfig, null, 2);
 }
 
 function renderConfigEditor() {
-    var editor = document.getElementById('configEditor');
-    var textarea = document.getElementById('configTextarea');
-    editor.classList.toggle('visible', editor.style.display !== 'block');
-    if (editor.classList.contains('visible')) {
-        textarea.value = JSON.stringify(appConfig, null, 2);
-    }
+    if (document.getElementById('configEditor').classList.toggle('visible')) reloadConfigEditor();
 }
 
 function toggleConfigEditor() {
@@ -959,17 +968,18 @@ function toggleConfigEditor() {
 /* ═══════════════════════════════════════════════════════════
    Dynamic Form Generation (CONFIG-DRIVEN)
    ═══════════════════════════════════════════════════════════ */
-function generateForm() {
+function generateForm(draft) {
     var container = document.getElementById('formContainer');
     container.innerHTML = '';
     var template = appConfig.templates[currentTemplate];
     if (!template) return;
 
-    var sections = template.sections || [];
+    var sections = [...template.sections];
     // Sort by order
     sections.sort(function(a, b) { return (a.order || 0) - (b.order || 0); });
 
-    sections.forEach(function(section) {
+    if (draft) container.replaceChildren(...draft.fields);
+    else sections.forEach(function(section) {
         var card = createCard(section);
         container.appendChild(card);
 
@@ -979,10 +989,10 @@ function generateForm() {
         });
 
         // Optional fields toggle
-        var optionalFields = (section.fields || []).filter(function(f) { return f.optional; });
+        var optionalFields = section.fields.filter(function(f) { return !f.required; });
         if (optionalFields.length > 0) {
             card.appendChild(createOptionalToggle(section.id));
-            var optContainer = card.querySelector('.optional-fields-' + section.id);
+            var optContainer = document.getElementById('opt-' + section.id);
             if (optContainer) {
                 optionalFields.forEach(function(field) {
                     optContainer.appendChild(createField(field));
@@ -991,14 +1001,15 @@ function generateForm() {
         }
 
         // Custom fields area
-        if (appConfig.customFields && appConfig.customFields.enabled) {
+        if (appConfig.customFields?.enabled &&
+            (!appConfig.customFields.sectionIds || appConfig.customFields.sectionIds.includes(section.id))) {
             var customContainer = document.createElement('div');
             customContainer.id = 'custom-' + section.id;
             card.appendChild(customContainer);
             var addBtn = document.createElement('button');
             addBtn.className = 'add-custom-btn';
             addBtn.textContent = '+ Feld hinzufügen';
-            addBtn.setAttribute('onclick', 'safe(addCustomField, "addCustomField")(\'custom-' + section.id + '\')');
+            addBtn.addEventListener('click', () => addCustomField(customContainer.id));
             addBtn.setAttribute('aria-label', 'Custom Feld hinzufügen');
             card.appendChild(addBtn);
         }
@@ -1028,19 +1039,16 @@ function generateForm() {
         // Load default items
         var itemsContainer = document.getElementById('lineItemsContainer');
         itemsContainer.innerHTML = '';
-        (lineItemsConfig.defaultItems || []).forEach(function(item) {
-            addLineItem(item.desc, item.qty, item.unit, item.price, item.vat);
-        });
+        if (draft) itemsContainer.replaceChildren(...draft.items);
+        else (lineItemsConfig.defaultItems || []).forEach(item => addLineItem(item));
     } else {
+        document.getElementById('lineItemsContainer').replaceChildren();
         lineItemsCard.style.display = 'none';
     }
 
-    // Set disclaimer label
-    var disclaimerText = (appConfig.disclaimer.text && appConfig.disclaimer.text[currentTemplate])
-        || appConfig.disclaimer.text && appConfig.disclaimer.text[Object.keys(appConfig.disclaimer.text || {})[0]]
-        || 'Dies ist ein Testdokument';
-    document.getElementById('disclaimerLabel').textContent = 'Ich bestätige, dass dies ein Testdokument ist: ' + disclaimerText;
-    document.getElementById('disclaimerLabel').setAttribute('for', 'disclaimerCheckbox');
+    const disclaimerLabel = document.getElementById('disclaimerLabel');
+    disclaimerLabel.textContent = 'Testhinweis anzeigen: ' + disclaimerText();
+    document.getElementById('disclaimerCheckbox').disabled = appConfig.disclaimer.enabled === false;
 
     logDebug('FORM', 'Formular für Vorlage "' + currentTemplate + '" generiert');
 }
@@ -1098,7 +1106,12 @@ function createField(fieldConfig) {
     }
 
     input.id = fieldConfig.id;
-    input.value = fieldConfig.default !== undefined ? String(fieldConfig.default) : '';
+    if (fieldConfig.id === 'invDate' || fieldConfig.id === 'reportDate') {
+        input.value = fieldConfig.default || getTodayISO();
+    } else if (fieldConfig.default !== undefined) {
+        input.value = String(fieldConfig.default);
+    }
+    input.required = Boolean(fieldConfig.required);
     if (fieldConfig.placeholder) input.placeholder = fieldConfig.placeholder;
     input.setAttribute('oninput', 'updatePreview()');
     input.setAttribute('aria-label', fieldConfig.label);
@@ -1122,9 +1135,6 @@ function createOptionalToggle(sectionId) {
     var frag = document.createDocumentFragment();
     frag.appendChild(btn);
     frag.appendChild(optDiv);
-    // Store references on the fragment for later access
-    frag._toggleButton = btn;
-    frag._optionalContainer = optDiv;
     return frag;
 }
 
@@ -1147,73 +1157,36 @@ function toggleOptional(btn) {
 /* ═══════════════════════════════════════════════════════════
    Line Items
    ═══════════════════════════════════════════════════════════ */
-function addLineItem(desc, qty, unit, price, vat) {
-    var container = document.getElementById('lineItemsContainer');
-    var idx = container.children.length;
-
-    var div = document.createElement('div');
-    div.className = 'line-item';
-    div.dataset.idx = idx;
-
-    var columns = (appConfig.templates[currentTemplate] || {}).lineItems || {};
-    var colDefs = columns.columns || [];
-
-    // Create all children in order using a DocumentFragment
-    var rowFrag = document.createDocumentFragment();
-
-    // Description column
-    var dDiv = document.createElement('div');
-    var dIn = document.createElement('input');
-    dIn.type = 'text';
-    dIn.placeholder = colDefs[0].label;
-    dIn.value = esc(desc || '');
-    dIn.setAttribute('oninput', 'updatePreview()');
-    dIn.setAttribute('aria-label', 'Position Beschreibung');
-    dDiv.appendChild(dIn);
-    rowFrag.appendChild(dDiv);
-
-    // Other columns (qty, unit, price, vat)
-    for (var j = 1; j < colDefs.length; j++) {
-        var cDef = colDefs[j];
-        var cDiv = document.createElement('div');
-        var cInput;
-        if (cDef.type === 'select') {
-            cInput = document.createElement('select');
-            (cDef.options || []).forEach(function(opt) {
-                var optEl = document.createElement('option');
-                optEl.value = opt.value;
-                optEl.textContent = opt.label;
-                cInput.appendChild(optEl);
-            });
-            // Determine default value from parameters or config
-            if (j === 4 && vat !== undefined) cInput.value = String(vat);
-            else if (j === 2 && qty !== undefined) cInput.value = String(qty);
-            else cInput.value = cDef.default || cInput.options[0]?.value || '';
-        } else {
-            cInput = document.createElement('input');
-            cInput.type = cDef.type || 'text';
-            cInput.value = j === 1 ? esc(qty || '') : (j === 2 ? esc(price || '') : cDef.default || '');
-            if (cInput.type === 'number') { cInput.min = 0; cInput.step = '0.01'; }
-            cInput.setAttribute('oninput', 'updatePreview()');
+function addLineItem(item) {
+    const columns = appConfig.templates[currentTemplate].lineItems?.columns;
+    if (!columns) return;
+    const container = document.getElementById('lineItemsContainer');
+    const row = document.createElement('div');
+    row.className = 'line-item';
+    const firstVat = document.getElementById('fromVat')?.value;
+    for (const column of columns) {
+        const cell = createField({
+            ...column,
+            id: 'item-' + (++customFieldCounter),
+            default: item?.[column.id] ?? (column.id === 'vat' && firstVat !== '' ? firstVat : undefined) ?? column.default
+        });
+        const input = cell.querySelector('input, select');
+        input.dataset.column = column.id;
+        if (input.type === 'number') {
+            input.min = '0';
+            input.step = '0.01';
         }
-        cInput.setAttribute('aria-label', cDef.label);
-        cDiv.appendChild(cInput);
-        rowFrag.appendChild(cDiv);
+        row.appendChild(cell);
     }
 
-    // Remove button
-    var rDiv = document.createElement('div');
-    var rBtn = document.createElement('button');
-    rBtn.className = 'remove-item';
-    rBtn.setAttribute('onclick', 'safe(removeItem, "removeItem")(this)');
-    rBtn.setAttribute('aria-label', 'Position entfernen');
-    rBtn.textContent = '✕';
-    rDiv.appendChild(rBtn);
-    rowFrag.appendChild(rDiv);
-
-    div.appendChild(rowFrag);
-    container.appendChild(div);
-    updatePreview();
+    const remove = document.createElement('button');
+    remove.className = 'remove-item';
+    remove.setAttribute('aria-label', 'Position entfernen');
+    remove.textContent = '✕';
+    remove.addEventListener('click', () => removeItem(remove));
+    row.appendChild(remove);
+    container.appendChild(row);
+    if (!item) updatePreview();
 }
 
 function removeItem(btn) {
@@ -1275,7 +1248,7 @@ function removeCustomField(btn) {
 
 function getCustomFields(containerId) {
     var fields = [];
-    var rows = document.querySelectorAll('#' + containerId + ' .custom-field-row');
+    var rows = document.getElementById(containerId)?.querySelectorAll('.custom-field-row') || [];
     rows.forEach(function(row) {
         var inputs = row.querySelectorAll('input');
         var name = inputs[0] ? inputs[0].value.trim() : '';
@@ -1291,7 +1264,7 @@ function getCustomFields(containerId) {
    Collect Form Data
    ═══════════════════════════════════════════════════════════ */
 function collectFormData() {
-    var data = {};
+    var data = Object.create(null);
     var template = appConfig.templates[currentTemplate];
     if (!template) return data;
 
@@ -1305,30 +1278,14 @@ function collectFormData() {
         });
     });
 
-    // Custom fields per section
-    var customFieldIds = (appConfig.customFields && appConfig.customFields.sectionIds) || [];
-    customFieldIds.forEach(function(sectionId) {
-        data['custom_' + sectionId] = getCustomFields('custom-' + sectionId);
+    data.customFields = template.sections.flatMap(section => getCustomFields('custom-' + section.id));
+    data._items = Array.from(document.querySelectorAll('.line-item'), row => {
+        return Object.fromEntries(Array.from(row.querySelectorAll('[data-column]'), input => {
+            const id = input.dataset.column;
+            const value = input.value.trim();
+            return [id, id === 'qty' || id === 'price' ? (value === '' ? null : Number(value)) : value];
+        }));
     });
-
-    // Line items
-    if (template.lineItems && template.lineItems.enabled) {
-        data._items = [];
-        document.querySelectorAll('#lineItemsContainer .line-item').forEach(function(row) {
-            var inputs = row.querySelectorAll('input, select');
-            var cols = (template.lineItems.columns || []);
-            var item = {};
-            cols.forEach(function(col, idx) {
-                var val = inputs[idx] ? inputs[idx].value : '';
-                if (col.type === 'number' || col.id === 'qty' || col.id === 'price') {
-                    item[col.id] = parseFloat(val) || 0;
-                } else {
-                    item[col.id] = val;
-                }
-            });
-            data._items.push(item);
-        });
-    }
 
     // Current template
     data._template = currentTemplate;
@@ -1343,10 +1300,18 @@ function collectFormData() {
    ═══════════════════════════════════════════════════════════ */
 function onPatternChange() {
     var select = document.getElementById('patternSelect');
+    if (renderedPattern === select.value) return;
+    if (renderedPattern) {
+        drafts.set(renderedPattern, {
+            fields: Array.from(document.getElementById('formContainer').children),
+            items: Array.from(document.getElementById('lineItemsContainer').children)
+        });
+    }
     currentPattern = select.value;
     currentTemplate = appConfig.patterns[currentPattern].templateId;
+    renderedPattern = currentPattern;
     logDebug('PATTERN', 'Vorlage gewechselt zu: ' + currentPattern + ' (' + currentTemplate + ')');
-    generateForm();
+    generateForm(drafts.get(currentPattern));
     updatePreview();
 }
 
@@ -1364,16 +1329,20 @@ function populatePatternSelector() {
         option.textContent = pat.label;
         select.appendChild(option);
     });
-    select.value = currentPattern;
+    select.value = Object.hasOwn(patterns, currentPattern) ? currentPattern : Object.keys(patterns)[0];
 }
 
 /* ═══════════════════════════════════════════════════════════
    Preview Rendering (per template — via iframe srcdoc)
    ═══════════════════════════════════════════════════════════ */
+function showPreview() {
+    updatePreview();
+    if (matchMedia('(max-width: 900px)').matches) document.getElementById('main-preview').focus();
+}
+
 function updatePreview() {
     var data = collectFormData();
     var preview = document.getElementById('previewFrame');
-    var wrapper = document.getElementById('previewWrapper');
 
     var html = '';
     switch (currentTemplate) {
@@ -1383,18 +1352,18 @@ function updatePreview() {
         default: html = '<p>Unbekannte Vorlage: ' + currentTemplate + '</p>';
     }
 
-    // Add disclaimer if enabled and checkbox checked
-    if (appConfig.disclaimer.enabled && data._disclaimer) {
-        var disclaimerText = (appConfig.disclaimer.text && appConfig.disclaimer.text[currentTemplate])
-            || 'TEST — Testdokument!';
-        html = '<div style="background:#d32f2f;color:white;text-align:center;padding:4mm 3mm;font-size:8pt;font-weight:700;margin:-20mm -20mm 8mm -20mm;letter-spacing:0.3px;">'
-            + esc(disclaimerText) + '</div>' + html;
+    if (appConfig.disclaimer.enabled !== false && data._disclaimer && disclaimerText()) {
+        const banner = '<div class="disclaimer-banner">' + esc(disclaimerText()) + '</div>';
+        html = disclaimerOptions().bottom ? html + banner : banner + html;
     }
 
     // Wrap in full HTML doc for iframe
     var fullHtml = '<!DOCTYPE html><html lang="de-AT"><head>'
         + '<meta charset="UTF-8"><style>'
         + 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;margin:0;padding:20mm;color:#222;font-size:10pt;line-height:1.4;}'
+        + 'body{overflow-wrap:anywhere;}'
+        + '@media(max-width:450px){body{padding:5mm;}th,td{padding:2mm 1mm;font-size:7pt;}}'
+        + '.disclaimer-banner{margin:0 0 5mm;border:1px solid;padding:3mm;text-align:center;font-weight:700;color:' + disclaimerOptions().cssColor + ';font-size:' + disclaimerOptions().size + 'pt;}'
         + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
         + 'th{background:#2e8555;color:white;padding:3mm 2mm;text-align:left;}'
         + 'th:last-child{text-align:right;}'
@@ -1417,7 +1386,7 @@ function updatePreview() {
 function renderInvoicePreview(f) {
     var items = f._items || [];
     var totals = calcTotals(items);
-    var dueDate = f.invDate ? addDays(f.invDate, f.dueDays || 14) : null;
+    var dueDate = dueDateFor(f.invDate, f.dueDays);
 
     // Build optional fields for from section
     var fromExtra = [];
@@ -1441,21 +1410,20 @@ function renderInvoicePreview(f) {
         + '<div style="font-size:16pt;font-weight:700;color:#2e8555;margin-bottom:4mm;">RECHNUNG</div>'
         + '<div style="font-size:8pt;">Rechnungs-Nr.: ' + esc(f.invNumber) + '</div>'
         + '<div style="font-size:8pt;">Datum: ' + (f.invDate ? fmtDate(f.invDate) : '—') + '</div>'
-        + '<div style="font-size:8pt;">Fällig: ' + (dueDate ? fmtDate(dueDate.toISOString().split('T')[0]) : '—') + '</div>'
+        + '<div style="font-size:8pt;">Fällig: ' + (dueDate || '—') + '</div>'
+        + (f.paymentMethod ? '<div style="font-size:8pt;">Zahlungsart: ' + esc(paymentLabel(f.paymentMethod)) + '</div>' : '')
         + '</div></div>'
         + '<table><thead><tr>'
         + '<th>Pos.</th><th>Beschreibung</th><th class="center">ME</th><th class="num">Menge</th><th class="num">Einzelpreis</th><th class="center">USt</th><th class="num">Gesamt</th>'
         + '</tr></thead><tbody>'
         + items.map(function(item, i) {
-            var sub = item.qty * item.price;
-            var vatAmt = sub * ((parseFloat(item.vat) || 20) / 100);
-            var total = sub + vatAmt;
-            return '<tr><td>' + (i + 1) + '</td><td>' + esc(item.desc) + '</td><td class="center">' + esc(item.unit) + '</td><td class="num">' + item.qty + '</td><td class="num">' + fmtMoney(item.price) + '</td><td class="center">' + (item.vat || 20) + '%</td><td class="num">' + fmtMoney(total) + '</td></tr>';
+            const line = totals.lines[i];
+            return '<tr><td>' + (i + 1) + '</td><td>' + esc(item.desc) + '</td><td class="center">' + esc(item.unit) + '</td><td class="num">' + (item.qty ?? '') + '</td><td class="num">' + fmtMoney(item.price) + '</td><td class="center">' + line.rate + '%</td><td class="num">' + fmtMoney(line.gross) + '</td></tr>';
         }).join('')
         + '</tbody></table>'
         + '<div class="totals"><div class="totals-box">'
         + '<div class="totals-row"><span>Zwischensumme:</span><span>' + fmtMoney(totals.subtotal) + '</span></div>'
-        + '<div class="totals-row"><span>USt (' + (totals.vatRate || 20) + '%):</span><span>' + fmtMoney(totals.vat) + '</span></div>'
+        + totals.taxes.map(([rate, amount]) => '<div class="totals-row"><span>USt (' + rate + '%):</span><span>' + fmtMoney(amount) + '</span></div>').join('')
         + '<div class="totals-row"><span>Gesamtbetrag:</span><span>' + fmtMoney(totals.total) + '</span></div>'
         + '</div></div>'
         + '<div class="footer">'
@@ -1473,494 +1441,253 @@ function renderReportPreview(f) {
         + '<div style="font-size:9pt;color:#555;">Datum: ' + (f.reportDate ? fmtDate(f.reportDate) : '—') + '</div>'
         + (f.version ? '<div style="font-size:9pt;color:#555;">Version: ' + esc(f.version) + '</div>' : '')
         + '</div>'
-        + (f.executiveSummary ? '<div class="section-title">Zusammenfassung</div><div style="font-size:9pt;line-height:1.6;margin-bottom:10mm;">' + esc(f.executiveSummary) + '</div>' : '')
-        + (f.body ? '<div class="section-title">Hauptinhalt</div><div style="font-size:9pt;line-height:1.6;margin-bottom:10mm;">' + esc(f.body) + '</div>' : '')
-        + renderCustomFieldsHTML(f)
-        + '<div class="footer" style="text-align:center;">PDF Creator — King of the AI Jungle Demo</div>';
+        + (f.executiveSummary ? '<div class="section-title">Zusammenfassung</div><div style="font-size:9pt;line-height:1.6;white-space:pre-wrap;margin-bottom:10mm;">' + esc(f.executiveSummary) + '</div>' : '')
+        + (f.body ? '<div class="section-title">Hauptinhalt</div><div style="font-size:9pt;line-height:1.6;white-space:pre-wrap;margin-bottom:10mm;">' + esc(f.body) + '</div>' : '')
+        + renderCustomFieldsHTML(f);
 }
 
 function renderBlankPreview(f) {
     return (f.docTitle ? '<div style="font-size:14pt;font-weight:700;color:#2e8555;text-align:center;margin-bottom:10mm;">' + esc(f.docTitle) + '</div>' : '')
-        + (f.docContent ? '<div style="font-size:9pt;line-height:1.6;">' + esc(f.docContent) + '</div>' : '')
-        + '<div style="margin-top:50mm;text-align:center;font-size:7pt;color:#aaa;">PDF Creator — King of the AI Jungle</div>';
+        + (f.docContent ? '<div style="font-size:9pt;line-height:1.6;white-space:pre-wrap;">' + esc(f.docContent) + '</div>' : '')
+        + renderCustomFieldsHTML(f);
 }
 
 function renderCustomFieldsHTML(f) {
-    var fields = [];
-    if (f.custom_from && f.custom_from.length > 0) {
-        f.custom_from.forEach(function(cf) { fields.push(cf); });
-    }
-    if (f.custom_to && f.custom_to.length > 0) {
-        f.custom_to.forEach(function(cf) { fields.push(cf); });
-    }
-    if (f.custom_invoice && f.custom_invoice.length > 0) {
-        f.custom_invoice.forEach(function(cf) { fields.push(cf); });
-    }
-    if (f.custom_reportInfo && f.custom_reportInfo.length > 0) {
-        f.custom_reportInfo.forEach(function(cf) { fields.push(cf); });
-    }
-    if (f.custom_content && f.custom_content.length > 0) {
-        f.custom_content.forEach(function(cf) { fields.push(cf); });
-    }
-    if (f.custom_blankInfo && f.custom_blankInfo.length > 0) {
-        f.custom_blankInfo.forEach(function(cf) { fields.push(cf); });
-    }
-    if (fields.length === 0) return '';
+    if (!f.customFields.length) return '';
     return '<div style="margin-top:6mm;padding-top:3mm;border-top:1px dashed #ccc;">'
-        + fields.map(function(cf) { return '<div style="font-size:7pt;display:flex;justify-content:space-between;"><span style="color:#888;">' + esc(cf.name) + ':</span><span>' + esc(cf.value) + '</span></div>'; }).join('')
+        + f.customFields.map(field => '<div style="font-size:8pt;">' + esc(field.name) + ': ' + esc(field.value) + '</div>').join('')
         + '</div>';
 }
 
-/* ═══════════════════════════════════════════════════════════
-   Calculations
-   ═══════════════════════════════════════════════════════════ */
+function paymentLabel(value) {
+    const field = appConfig.templates[currentTemplate].sections.flatMap(section => section.fields)
+        .find(field => field.id === 'paymentMethod');
+    return field?.options?.find(option => String(option.value) === value)?.label || value;
+}
+
 function calcTotals(items) {
-    var subtotal = 0, vatTotal = 0, vatRate = 20;
-    items.forEach(function(item) {
-        var lineSub = item.qty * item.price;
-        subtotal += lineSub;
-        var vat = parseFloat(item.vat) || 20;
-        vatTotal += lineSub * (vat / 100);
-        vatRate = vat;
+    const taxes = new Map();
+    let netCents = 0;
+    let taxCents = 0;
+    const round = value => Math.round(value + Number.EPSILON * Math.abs(value));
+    const lines = items.map(item => {
+        const rate = item.vat === '' ? 20 : Number(item.vat);
+        const net = round(item.qty * item.price * 100);
+        const tax = round(net * rate / 100);
+        taxes.set(rate, (taxes.get(rate) || 0) + tax);
+        netCents += net;
+        taxCents += tax;
+        return { rate, gross: (net + tax) / 100 };
     });
     return {
-        subtotal: Math.round(subtotal * 100) / 100,
-        vat: Math.round(vatTotal * 100) / 100,
-        total: Math.round((subtotal + vatTotal) * 100) / 100,
-        vatRate: vatRate
+        lines,
+        subtotal: netCents / 100,
+        taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a], [b]) => a - b),
+        total: (netCents + taxCents) / 100
     };
 }
 
-/* ═══════════════════════════════════════════════════════════
-   PDF Generation (using jsPDF)
-   ═══════════════════════════════════════════════════════════ */
-function generatePDF() {
-    logDebug('PDF', 'PDF-Generierung gestartet');
+function disclaimerText() {
+    return appConfig.disclaimer.text[currentTemplate] ?? 'TEST — Testdokument!';
+}
 
-    // Check jsPDF availability
-    if (typeof window.jspdf === 'undefined' || typeof window.jspdf.jsPDF === 'undefined') {
-        showToast('jsPDF konnte nicht geladen werden — bitte Internetverbindung prüfen', 'error');
-        return;
-    }
+function disclaimerOptions() {
+    const options = appConfig.disclaimer.pdf || {};
+    const cssColor = /^#[a-f\d]{6}$/i.test(options.color) ? options.color : '#d32f2f';
+    return { bottom: options.position === 'bottom', cssColor, size: Math.min(24, Math.max(6, parseInt(options.fontSize) || 7)) };
+}
 
-    // Validate required fields
-    var data = collectFormData();
-    var template = appConfig.templates[currentTemplate];
-    var errors = [];
-
-    // Check required fields in sections
-    (template.sections || []).forEach(function(section) {
-        (section.fields || []).forEach(function(field) {
-            if (field.required && (!data[field.id] || data[field.id].trim() === '')) {
-                errors.push('Pflichtfeld "' + field.label + '" ist nicht ausgefüllt.');
-            }
+let pdfFonts;
+function loadPDFFonts() {
+    pdfFonts ||= Promise.all(['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'].map(async file => {
+        const response = await fetch('./assets/' + file);
+        if (!response.ok) throw new Error('PDF-Schrift konnte nicht geladen werden');
+        const blob = await response.blob();
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(blob);
         });
+    })).catch(err => {
+        pdfFonts = undefined;
+        throw err;
     });
+    return pdfFonts;
+}
 
-    // Check line items
-    if (template.lineItems && template.lineItems.enabled) {
-        var items = data._items || [];
-        if (items.length === 0) {
-            errors.push('Mindestens eine Position ist erforderlich.');
-        } else {
-            items.forEach(function(item, i) {
-                if (!item.desc || item.desc.trim() === '') {
-                    errors.push('Position ' + (i + 1) + ': Beschreibung fehlt.');
-                }
-                if (!item.qty || item.qty <= 0) {
-                    errors.push('Position ' + (i + 1) + ': Gültige Menge erforderlich.');
-                }
-                if (!item.price || item.price <= 0) {
-                    errors.push('Position ' + (i + 1) + ': Gültiger Preis erforderlich.');
-                }
-            });
-        }
-    }
+function pdfText(value) {
+    return String(value ?? '').replaceAll('🚫', '⊘').replace(/[\u0000\uFE0F]/g, '');
+}
 
-    if (errors.length > 0) {
-        showToast('Validierungsfehler: ' + errors[0], 'error');
-        logError(new Error(errors.join(' | ')), 'validation');
+async function generatePDF() {
+    logDebug('PDF', 'PDF-Generierung gestartet');
+    if (!window.jspdf?.jsPDF) {
+        showToast('jsPDF konnte nicht geladen werden — bitte Seite neu laden', 'error');
         return;
     }
 
-    // Check for blank template
-    if (currentTemplate === 'blank') {
-        var hasContent = data.docTitle || data.docContent;
-        if (!hasContent) {
-            showToast('Leere Vorlage — bitte Titel oder Inhalt angeben', 'warning');
+    const data = collectFormData();
+    const template = appConfig.templates[currentTemplate];
+    for (const field of template.sections.flatMap(section => section.fields)) {
+        const value = data[field.id];
+        const input = document.getElementById(field.id);
+        if ((field.required && !value) || (value && (input && !input.validity.valid ||
+            field.validation && !new RegExp(field.validation).test(value)))) {
+            showToast('Validierungsfehler: ' + field.label, 'error');
             return;
         }
     }
-
-    var jsPDF = window.jspdf.jsPDF;
-    var doc = new jsPDF('p', 'mm', 'a4');
-    var W = 210, H = 297;
-    var y = 15;
-
-    doc.setFont('helvetica');
-
-    switch (currentTemplate) {
-        case 'invoice': drawInvoicePDF(doc, data, y, W); break;
-        case 'report': drawReportPDF(doc, data, y, W); break;
-        case 'blank': drawBlankPDF(doc, data, y, W); break;
+    if (template.lineItems?.enabled) {
+        if (!data._items.length) {
+            showToast('Validierungsfehler: Mindestens eine Position ist erforderlich.', 'error');
+            return;
+        }
+        const invalid = data._items.findIndex(item => !item.desc || !Number.isFinite(item.qty) || item.qty <= 0 ||
+            !Number.isFinite(item.price) || item.price < 0 || !Number.isFinite(Number(item.vat)));
+        if (invalid !== -1) {
+            showToast('Validierungsfehler: Beschreibung, Menge und Netto-Preis in Position ' + (invalid + 1) + ' prüfen.', 'error');
+            return;
+        }
+    }
+    if (data._template === 'blank' && !data.docTitle && !data.docContent && !data.customFields.length) {
+        showToast('Leere Vorlage — bitte Titel oder Inhalt angeben', 'warning');
+        return;
     }
 
-    // Save
-    var fileName = currentTemplate + '_' + (data.invNumber || data.reportTitle || data.docTitle || 'doc') + '.pdf';
-    doc.save(fileName);
-    logDebug('PDF', 'PDF heruntergeladen: ' + fileName);
-    showToast('PDF heruntergeladen: ' + fileName, 'success');
-}
-
-function drawInvoicePDF(doc, f, y, W) {
-    var col = '#2e8555';
-    var items = f._items || [];
-    var disclaimer = (appConfig.disclaimer.text && appConfig.disclaimer.text.invoice) || '🚫 TEST — NICHTS EINZAHLEN!';
-
-    // Top disclaimer banner
-    doc.setFillColor(211, 47, 47);
-    doc.rect(0, y, W, 9, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(7.5);
-    doc.setFont('helvetica', 'bold');
-    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
-    doc.setTextColor(0);
-    y += 12;
-
-    // From section (right-aligned)
-    doc.setFontSize(12);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...hexToRGB(col));
-    doc.text(f.fromName || '', W - 14, y, { align: 'right' });
-    doc.setTextColor(100);
-    doc.setFontSize(8);
-    doc.setFont('helvetica', 'normal');
-    if (f.fromAddress) { y += 5; doc.text(f.fromAddress, W - 14, y, { align: 'right' }); }
-    if (f.fromTax) { y += 4; doc.text('UID: ' + f.fromTax, W - 14, y, { align: 'right' }); }
-    if (f.fromBank) { y += 4; doc.text('Bank: ' + f.fromBank, W - 14, { align: 'right' }); }
-    doc.setTextColor(0);
-    y += 5;
-
-    // To section (left)
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.text('Empfänger:', 14, y); y += 5;
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10);
-    doc.text(f.toName || '', 14, y); y += 5;
-    doc.setFontSize(8);
-    if (f.toAddress) { doc.text(f.toAddress, 14, y); y += 4; }
-    if (f.toTax) { doc.text('UID: ' + f.toTax, 14, y); y += 4; }
-    if (f.toRef) { doc.text('Ref: ' + f.toRef, 14, y); y += 4; }
-    y += 3;
-
-    // Invoice details (right)
-    doc.setFontSize(9);
-    doc.setFont('helvetica', 'bold');
-    doc.text('RECHNUNG', W - 14, y - 8, { align: 'right' });
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
-    doc.text('Nr.: ' + (f.invNumber || '—'), W - 14, y - 2, { align: 'right' });
-    doc.text('Datum: ' + (f.invDate ? fmtDate(f.invDate) : '—'), W - 14, y + 3, { align: 'right' });
-    var dueDate = f.invDate ? addDays(f.invDate, f.dueDays || 14) : null;
-    doc.text('Fällig: ' + (dueDate ? fmtDate(dueDate.toISOString().split('T')[0]) : '—'), W - 14, y + 8, { align: 'right' });
-    var paymentLabel = '';
-    if (f.paymentMethod) {
-        var pm = (appConfig.templates.invoice && appConfig.templates.invoice.sections[2] && appConfig.templates.invoice.sections[2].fields.find(function(f){return f.id==='paymentMethod';})) || {};
-        var opts = (pm.options || []).find(function(o){return o.value===f.paymentMethod;});
-        paymentLabel = opts ? opts.label : f.paymentMethod;
-    }
-    if (paymentLabel) doc.text('Zahlungsart: ' + paymentLabel, W - 14, y + 13, { align: 'right' });
-    y += 14;
-
-    // Draw line
-    doc.setDrawColor(...hexToRGB(col));
-    doc.setLineWidth(0.3);
-    doc.line(14, y, W - 14, y);
-    y += 3;
-
-    // Table header
-    var colW = [8, 65, 15, 15, 22, 12, 23];
-    var headers = ['Pos.', 'Beschreibung', 'ME', 'Menge', 'Einzelpreis', 'USt', 'Gesamt'];
-    doc.setFillColor(...hexToRGB(col));
-    doc.rect(14, y, W - 28, 7, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(7);
-    var cx = 14;
-    for (var hi = 0; hi < colW.length; hi++) {
-        var align = (hi === 2 || hi === 3 || hi === 5) ? 'center' : (hi >= 4 ? 'right' : 'left');
-        doc.text(headers[hi], cx + (hi >= 4 ? colW[hi] / 2 : 0.5), y + 4.5, { align: align });
-        cx += colW[hi];
-    }
-    y += 8;
-
-    // Table rows
-    doc.setTextColor(0);
-    doc.setFontSize(8);
-    var subtotal = 0, vatTotal = 0;
-    items.forEach(function(item, i) {
-        if (y > 260) { doc.addPage(); y = 15; }
-        if (i % 2 === 0) { doc.setFillColor(245, 248, 245); doc.rect(14, y - 4, W - 28, 7, 'F'); }
-        var lineSub = item.qty * item.price;
-        var vatPct = parseFloat(item.vat) || 20;
-        var lineTotal = lineSub + lineSub * (vatPct / 100);
-        subtotal += lineSub;
-        vatTotal += lineSub * (vatPct / 100);
-
-        cx = 14;
-        doc.text(String(i + 1), cx + 4, y, { align: 'center' }); cx += colW[0];
-        doc.text(sanitizeForPDF(item.desc), cx + 2, y); cx += colW[1];
-        doc.text(String(item.unit), cx + 7, y, { align: 'center' }); cx += colW[2];
-        doc.text(String(item.qty), cx + 7, y, { align: 'center' }); cx += colW[3];
-        doc.text(fmtPDFMoney(item.price), cx + 11, y, { align: 'right' }); cx += colW[4];
-        doc.text(vatPct + '%', cx + 6, y, { align: 'center' }); cx += colW[5];
-        doc.setFont('helvetica', 'bold');
-        doc.text(fmtPDFMoney(lineTotal), cx + 11, y, { align: 'right' });
-        doc.setFont('helvetica', 'normal');
-        y += 7;
+    const disclaimer = appConfig.disclaimer.enabled !== false && data._disclaimer ? disclaimerText() : '';
+    const banner = disclaimerOptions();
+    const [regular, bold] = await loadPDFFonts();
+    const doc = new window.jspdf.jsPDF({
+        orientation: template.page?.orientation || 'portrait',
+        format: template.page?.size || 'a4',
+        unit: 'mm',
+        putOnlyUsedFonts: true
     });
-
-    // Totals
-    var vat = Math.round(vatTotal * 100) / 100;
-    var total = Math.round((subtotal + vatTotal) * 100) / 100;
-    y += 3;
-    doc.setDrawColor(...hexToRGB(col));
-    doc.setLineWidth(0.5);
-    doc.line(W - 50, y, W - 14, y);
-    y += 6;
-    doc.setFontSize(8);
-    doc.text('Zwischensumme:', W - 52, y, { align: 'right' });
-    doc.text(fmtPDFMoney(subtotal), W - 14, y, { align: 'right' });
-    y += 5;
-    doc.text('USt (' + items[0]?.vat + '%):', W - 52, y, { align: 'right' });
-    doc.text(fmtPDFMoney(vat), W - 14, y, { align: 'right' });
-    y += 7;
-    doc.setLineWidth(1);
-    doc.line(W - 50, y, W - 14, y);
-    y += 6;
-    doc.setFontSize(11);
-    doc.setFont('helvetica', 'bold');
-    doc.setTextColor(...hexToRGB(col));
-    doc.text('Gesamtbetrag:', W - 52, y, { align: 'right' });
-    doc.text(fmtPDFMoney(total), W - 14, y, { align: 'right' });
-    doc.setTextColor(0);
-    doc.setFontSize(8);
-    y += 12;
-
-    // Note
-    if (f.note) {
-        doc.setFontSize(7);
-        doc.setTextColor(100);
-        doc.text(sanitizeForPDF(f.note), 14, y);
-        y += 5;
-        doc.setTextColor(0);
+    for (const [name, bytes, weight] of [['DejaVuSans.ttf', regular, 'normal'], ['DejaVuSans-Bold.ttf', bold, 'bold']]) {
+        doc.addFileToVFS(name, bytes);
+        doc.addFont(name, 'DejaVu', weight);
     }
 
-    // Custom fields
-    var allCustom = [];
-    if (f.custom_from && f.custom_from.length > 0) allCustom = allCustom.concat(f.custom_from);
-    if (f.custom_to && f.custom_to.length > 0) allCustom = allCustom.concat(f.custom_to);
-    if (f.custom_invoice && f.custom_invoice.length > 0) allCustom = allCustom.concat(f.custom_invoice);
-    allCustom.forEach(function(cf) {
-        if (y > 280) { doc.addPage(); y = 15; }
-        doc.setFontSize(7);
-        doc.setTextColor(100);
-        doc.text(sanitizeForPDF(cf.name) + ': ' + sanitizeForPDF(cf.value), 14, y);
-        y += 4;
-    });
-    doc.setTextColor(0);
-
-    // Bottom disclaimer banner
-    if (y > 280) { doc.addPage(); y = 15; }
-    y = H - 9;
-    doc.setFillColor(211, 47, 47);
-    doc.rect(0, y, W, 9, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(7.5);
-    doc.setFont('helvetica', 'bold');
-    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
-    doc.setTextColor(0);
-}
-
-function drawReportPDF(doc, f, y, W) {
-    var disclaimer = (appConfig.disclaimer.text && appConfig.disclaimer.text.report) || '⚠️ TEST — Kein echter Bericht!';
-
-    // Top disclaimer
-    doc.setFillColor(211, 47, 47);
-    doc.rect(0, y, W, 8, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'bold');
-    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
-    doc.setTextColor(0);
-    y += 12;
-
-    // Header section
-    doc.setFillColor(...hexToRGB('#2e8555'));
-    doc.rect(0, y - 3, W, 22, 'F');
-    doc.setTextColor(233, 196, 106);
-    doc.setFontSize(16);
-    doc.setFont('helvetica', 'bold');
-    doc.text('BERICHT', W / 2, 4, { align: 'center' });
-    doc.setFontSize(10);
-    doc.text(f.reportTitle || '', W / 2, 10, { align: 'center' });
-    doc.setFontSize(8);
-    doc.text('Autor: ' + sanitizeForPDF(f.author) + '  ·  ' + (f.reportDate ? fmtDate(f.reportDate) : ''), W / 2, 16, { align: 'center' });
-    if (f.version) doc.text('Version: ' + sanitizeForPDF(f.version), W / 2, 21, { align: 'center' });
-    doc.setTextColor(0);
-    y = 24;
-
-    // Executive summary
-    if (f.executiveSummary) {
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'bold');
-        doc.text('Zusammenfassung', 14, y); y += 1;
-        doc.setDrawColor(...hexToRGB('#2e8555'));
-        doc.setLineWidth(0.3);
-        doc.line(14, y, W - 14, y); y += 5;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        // Word-wrap summary
-        var summaryLines = wrapText(doc, sanitizeForPDF(f.executiveSummary), W - 28);
-        summaryLines.forEach(function(line) {
-            if (y > 280) { doc.addPage(); y = 15; }
-            doc.text(line, 14, y); y += 5;
-        });
-        y += 5;
+    const width = doc.internal.pageSize.getWidth();
+    const height = doc.internal.pageSize.getHeight();
+    const margin = { top: 15, right: 15, bottom: 15, left: 15 };
+    for (const side of Object.keys(margin)) {
+        const value = template.margin?.[side];
+        if (Number.isFinite(value)) margin[side] = Math.max(5, Math.min(value, Math.min(width, height) / 4));
     }
+    // A banner can span several lines on narrow paper.
+    doc.setFont('DejaVu', 'bold');
+    doc.setFontSize(banner.size);
+    const bannerLines = disclaimer ? doc.splitTextToSize(pdfText(disclaimer), width - 12) : [];
+    const bannerStep = banner.size * 0.43;
+    const bannerHeight = bannerLines.length ? bannerLines.length * bannerStep + 6 : 0;
+    if (bannerHeight > height / 3) throw new Error('Der Testhinweis ist zu lang');
+    if (bannerHeight) margin[banner.bottom ? 'bottom' : 'top'] += bannerHeight;
 
-    // Body content
-    if (f.body) {
-        doc.setFontSize(10);
-        doc.setFont('helvetica', 'bold');
-        doc.text('Hauptinhalt', 14, y); y += 1;
-        doc.setDrawColor(...hexToRGB('#2e8555'));
-        doc.setLineWidth(0.3);
-        doc.line(14, y, W - 14, y); y += 5;
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(9);
-        var bodyLines = wrapText(doc, sanitizeForPDF(f.body), W - 28);
-        bodyLines.forEach(function(line) {
-            if (y > 280) { doc.addPage(); y = 15; }
-            doc.text(line, 14, y); y += 5;
-        });
-        y += 5;
-    }
-
-    // Custom fields
-    var allCustom = [];
-    if (f.custom_reportInfo && f.custom_reportInfo.length > 0) allCustom = allCustom.concat(f.custom_reportInfo);
-    if (f.custom_content && f.custom_content.length > 0) allCustom = allCustom.concat(f.custom_content);
-    if (allCustom.length > 0) {
-        doc.setDrawColor(...hexToRGB('#2e8555'));
-        doc.line(14, y, W - 14, y); y += 4;
-        allCustom.forEach(function(cf) {
-            if (y > 280) { doc.addPage(); y = 15; }
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
-            doc.text(sanitizeForPDF(cf.name) + ':', 14, y);
-            doc.setFont('helvetica', 'normal');
-            doc.text(sanitizeForPDF(cf.value), 60, y);
-            y += 5;
-        });
-    }
-
-    // Bottom disclaimer
-    if (y > 280) { doc.addPage(); y = 15; }
-    y = W ? 0 : 0;
-    doc.setFillColor(211, 47, 47);
-    doc.rect(0, H - 8, W, 8, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'bold');
-    doc.text(disclaimer, W / 2, H - 3, { align: 'center' });
-}
-
-function drawBlankPDF(doc, f, y, W) {
-    var disclaimer = (appConfig.disclaimer.text && appConfig.disclaimer.text.blank) || '⚠️ TEST — Keine echten Zahlungsdaten!';
-
-    // Top disclaimer
-    doc.setFillColor(211, 47, 47);
-    doc.rect(0, y, W, 8, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'bold');
-    doc.text(disclaimer, W / 2, y + 5.5, { align: 'center' });
-    doc.setTextColor(0);
-    y += 12;
-
-    // Title
-    if (f.docTitle) {
-        doc.setFontSize(14);
-        doc.setFont('helvetica', 'bold');
-        doc.text(sanitizeForPDF(f.docTitle), W / 2, y, { align: 'center' });
-        y += 10;
-    }
-
-    // Content
-    if (f.docContent) {
-        doc.setFontSize(9);
-        doc.setFont('helvetica', 'normal');
-        var contentLines = wrapText(doc, sanitizeForPDF(f.docContent), W - 28);
-        contentLines.forEach(function(line) {
-            if (y > 280) { doc.addPage(); y = 15; }
-            doc.text(line, 14, y); y += 5;
-        });
-        y += 10;
-    }
-
-    // Bottom disclaimer
-    if (y > 280) { doc.addPage(); y = 15; }
-    doc.setFillColor(211, 47, 47);
-    doc.rect(0, H - 8, W, 8, 'F');
-    doc.setTextColor(255, 255, 255);
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'bold');
-    doc.text(disclaimer, W / 2, H - 3, { align: 'center' });
-}
-
-/* ═══════════════════════════════════════════════════════════
-   Text Wrapping Helper for jsPDF
-   ═══════════════════════════════════════════════════════════ */
-function wrapText(doc, text, maxWidth) {
-    if (!text) return [];
-    var lines = [];
-    var paragraphs = text.split('\n');
-    paragraphs.forEach(function(para) {
-        if (para === '') { lines.push(''); return; }
-        var words = para.split(' ');
-        var line = '';
-        words.forEach(function(word) {
-            var testLine = line ? line + ' ' + word : word;
-            var metrics = doc.getTextDimensions(testLine);
-            if (metrics && metrics.w > maxWidth && line) {
-                lines.push(line);
-                line = word;
-            } else {
-                line = testLine;
+    const usableWidth = width - margin.left - margin.right;
+    let y = margin.top;
+    const green = '#22663f';
+    function write(value, size = 10, bold = false, color = '#202020') {
+        if (!value) return;
+        doc.setFont('DejaVu', bold ? 'bold' : 'normal');
+        doc.setFontSize(size);
+        doc.setTextColor(color);
+        const step = size * 0.43;
+        for (const line of doc.splitTextToSize(pdfText(value), usableWidth)) {
+            if (y + step > height - margin.bottom) {
+                doc.addPage();
+                y = margin.top;
             }
-        });
-        if (line) lines.push(line);
-    });
-    return lines;
+            doc.text(line, margin.left, y + step * 0.8);
+            y += step;
+        }
+    }
+
+    if (data._template === 'invoice') {
+        write(template.header?.titleText || 'RECHNUNG', 18, true, green);
+        y += 3;
+        write(data.fromName, 11, true);
+        write([data.fromAddress, data.fromTax && 'UID: ' + data.fromTax, data.fromBank].filter(Boolean).join('\n'), 9);
+        y += 3;
+        write('Empfänger: ' + (data.toName || ''), 11, true);
+        write([data.toAddress, data.toTax && 'UID: ' + data.toTax, data.toRef && 'Referenz: ' + data.toRef].filter(Boolean).join('\n'), 9);
+        y += 3;
+        write('Rechnungs-Nr.: ' + (data.invNumber || '—'), 10, true);
+        write('Datum: ' + (data.invDate ? fmtDate(data.invDate) : '—') + '    Fällig: ' + (dueDateFor(data.invDate, data.dueDays) || '—'), 9);
+        if (data.paymentMethod) write('Zahlungsart: ' + paymentLabel(data.paymentMethod), 9);
+        if (template.lineItems?.enabled) {
+            const totals = calcTotals(data._items);
+            doc.autoTable({
+                margin,
+                startY: y + 5,
+                head: [['Pos.', 'Beschreibung', 'ME', 'Menge', 'Einzelpreis', 'USt', 'Gesamt']],
+                body: data._items.map((item, i) => [
+                    i + 1, pdfText(item.desc), pdfText(item.unit), item.qty, fmtMoney(item.price),
+                    totals.lines[i].rate + '%', fmtMoney(totals.lines[i].gross)
+                ]),
+                styles: { font: 'DejaVu', fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
+                headStyles: { fillColor: green, fontStyle: 'bold' },
+                columnStyles: { 1: { cellWidth: usableWidth * 0.32 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 6: { halign: 'right' } },
+                showHead: 'everyPage'
+            });
+            y = doc.lastAutoTable.finalY + 5;
+            write('Zwischensumme: ' + fmtMoney(totals.subtotal));
+            for (const [rate, amount] of totals.taxes) write('USt (' + rate + '%): ' + fmtMoney(amount));
+            write('Gesamtbetrag: ' + fmtMoney(totals.total), 12, true, green);
+        }
+        if (data.note) { y += 3; write(data.note, 9); }
+    } else if (data._template === 'report') {
+        write(template.header?.titleText || 'BERICHT', 18, true, green);
+        write(data.reportTitle, 15, true);
+        write('Autor: ' + (data.author || '') + '    Datum: ' + (data.reportDate ? fmtDate(data.reportDate) : '—'), 9);
+        if (data.version) write('Version: ' + data.version, 9);
+        for (const [label, value] of [['Zusammenfassung', data.executiveSummary], ['Hauptinhalt', data.body]]) {
+            if (!value) continue;
+            y += 4;
+            write(label, 11, true, green);
+            write(value);
+        }
+    } else {
+        write(data.docTitle, 16, true, green);
+        if (data.docTitle) y += 4;
+        write(data.docContent);
+    }
+    if (data.customFields.length) {
+        y += 4;
+        for (const field of data.customFields) write(field.name + ': ' + field.value, 9);
+    }
+
+    if (bannerLines.length) {
+        for (let page = 1; page <= doc.getNumberOfPages(); page++) {
+            doc.setPage(page);
+            const top = banner.bottom ? height - bannerHeight - 2 : 2;
+            doc.setDrawColor(banner.cssColor);
+            doc.rect(5, top, width - 10, bannerHeight);
+            doc.setTextColor(banner.cssColor);
+            doc.setFont('DejaVu', 'bold');
+            doc.setFontSize(banner.size);
+            bannerLines.forEach((line, i) => doc.text(line, width / 2, top + 4 + i * bannerStep, { align: 'center' }));
+        }
+    }
+
+    const title = data.invNumber || data.reportTitle || data.docTitle || 'doc';
+    const filename = data._template + '_' + title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100) + '.pdf';
+    doc.save(filename);
+    logDebug('PDF', 'PDF heruntergeladen: ' + filename);
+    showToast('PDF heruntergeladen: ' + filename, 'success');
 }
 
 /* ═══════════════════════════════════════════════════════════
    Reset Form
    ═══════════════════════════════════════════════════════════ */
 function resetForm() {
-    logDebug('RESET', 'Formular zurückgesetzt');
-    document.getElementById('patternSelect').value = 'invoice';
+    drafts.clear();
+    renderedPattern = undefined;
     currentPattern = 'invoice';
-    currentTemplate = 'invoice';
-    customFieldCounter = 0;
-    generateForm();
-
-    // Reset date to today
-    var invDateEl = document.getElementById('invDate');
-    if (invDateEl) invDateEl.value = getTodayISO();
-
-    updatePreview();
+    populatePatternSelector();
+    document.getElementById('disclaimerCheckbox').checked = appConfig.disclaimer.enabled !== false;
+    onPatternChange();
     showToast('Formular zurückgesetzt', 'success');
 }
 
@@ -1996,22 +1723,9 @@ function toggleDebug() {
         logDebug('INIT', 'Debug-Modus aktiviert über URL ?debug=true');
     }
 
-    // Populate pattern selector
     populatePatternSelector();
-
-    // Generate form for default pattern
-    generateForm();
-
-    // Set today's date for invoice
-    var invDateEl = document.getElementById('invDate');
-    if (invDateEl) invDateEl.value = getTodayISO();
-
-    // Set today's date for report
-    var reportDateEl = document.getElementById('reportDate');
-    if (reportDateEl) reportDateEl.value = getTodayISO();
-
-    // Initial preview
-    updatePreview();
+    document.getElementById('disclaimerCheckbox').checked = appConfig.disclaimer.enabled !== false;
+    onPatternChange();
     logDebug('INIT', 'PDF Creator initialisiert — Vorlage: ' + currentTemplate);
 })();
 </script>
