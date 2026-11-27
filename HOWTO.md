@@ -67,6 +67,10 @@ Die folgenden Ausschnitte zeigen die Stelle in der bestehenden Konfiguration. Er
 }
 ```
 
+### USt-Sätze festlegen
+
+USt-Sätze lassen sich als Dezimalzahl oder als Dezimalstring konfigurieren. Verliert ein Satz beim Einlesen an Genauigkeit, zeigt Creator einen Fehler an und behält die bisherige Konfiguration.
+
 ---
 
 ## 📐 Template-Struktur
@@ -161,9 +165,11 @@ Formular zurücksetzen:
 
 | Screen-Größe | Verhalten |
 |--------------|-----------|
-| > 1024px | Sidebar links, Vorschau rechts |
-| 768px–1024px | Sidebar oben, Vorschau unten |
-| < 768px | Vollbild-Layout, Scrollen |
+| Über 900 CSS px | Formular links, Vorschau rechts |
+| Bis 900 CSS px | Formular oben, Vorschau unten |
+| Bis 500 CSS px | Rechnungspositionen erscheinen zusätzlich als beschriftete Karten. |
+
+Breite Tabellen lassen sich in der Vorschau horizontal scrollen. Im PDF verteilt Creator die Spalten bei Bedarf auf Folgeseiten und wiederholt die Positionsnummern.
 
 ---
 
@@ -175,8 +181,6 @@ Die App verwendet ein mehrschichtiges Fehlerbehandlungs-System:
 2. **Globale Error-Listener** — Fängt alle unhandled errors und promise rejections
 3. **Toast-Benachrichtigungen** — Benutzerfreundliche Fehlermeldungen
 4. **Debug-Panel** — Detaillierte Error-Logs im Debug-Modus
-
-Fehler führen **niemals** zum Crash der App — der Benutzer sieht immer eine klare Fehlermeldung.
 
 ---
 

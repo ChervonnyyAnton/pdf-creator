@@ -57,14 +57,15 @@ Erstellung von PDF-Dokumenten aus Vorlagen und Mustern. Die JSON-Konfiguration s
 ## 📁 Datei-Struktur
 
 ```
-apps/pdf-creator/
+pdf-creator/
 ├── index.html              # Benutzeroberfläche
+├── build.mjs               # Statische Website für GitHub Pages
 ├── config.json             # Beispiel-Konfiguration
 ├── config-schema.json      # JSON Schema für Validierung
 ├── README.md               # Dokumentation
 ├── HOWTO.md                # Anleitung
 ├── R&R-CYCLE-RULES.md      # R&R Regeln
-└── .gitignore              # Ignoriert lokale Config
+└── .gitignore              # Ignoriert Build- und Testergebnisse
 ```
 
 ## 🎨 Built-in Templates
@@ -199,6 +200,8 @@ npm test
 ```
 
 Die GitHub-Workflows prüfen den PDF-Export auch mit Firefox und WebKit. Lokal lässt sich diese Prüfung nach `npx playwright install firefox webkit` mit `PDF_BROWSER_MATRIX=1 npm test` ergänzen.
+
+[Vollständiger Prüfablauf und Berichte](docs/test-evidence.md)
 
 ## 🔐 Sicherheit
 
