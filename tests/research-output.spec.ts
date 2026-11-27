@@ -338,3 +338,46 @@ test('VAT decimals that would collapse into another rate are rejected without re
   expect(text).toMatch(/USt \(0\.5%\):\s*€\s*0,01/);
   expect(text).toMatch(/Gesamtbetrag:\s*€\s*2,01/);
 });
+
+test('raw JSON VAT numbers retain their original digits during configuration validation', async ({ page }) => {
+  await page.getByRole('button', { name: 'Konfiguration bearbeiten' }).click();
+  const area = page.locator('#configTextarea');
+  const save = page.getByRole('button', { name: 'Konfiguration speichern' });
+  const config = JSON.parse(await area.inputValue());
+  const invoice = config.templates.invoice;
+  const table = invoice.lineItems;
+  const column = table.columns.find((field: any) => field.id === 'vat');
+  const inherited = invoice.sections.flatMap((section: any) => section.fields).find((field: any) => field.id === 'fromVat');
+  const literal = 'original VAT digits';
+  column.options = [{ value: literal, label: 'Wörtlich "0.49999999999999999" und \\5' }];
+  column.default = '0.5';
+  table.defaultItems = [{ desc: 'Positive Probe', qty: 1, unit: 'Stk', price: 1, vat: '0.5' }];
+  const json = () => JSON.stringify(config);
+  const raw = (value: string) => json().replace(JSON.stringify(literal), value);
+
+  const valid = raw('5.000e-1');
+  await area.fill(valid);
+  await save.click();
+  await expect(page.locator('.toast').last()).toHaveClass(/success/);
+  expect(await downloadText(page)).toMatch(/Gesamtbetrag:\s*€\s*1,01/);
+  column.options[0].value = 0.5;
+
+  for (const [object, key] of [
+    [column.options[0], 'value'], [column, 'default'], [table.defaultItems[0], 'vat'],
+    [inherited.options[0], 'value'], [inherited, 'default'],
+  ] as const) {
+    const previous = object[key];
+    object[key] = literal;
+    await area.fill(raw('0.49999999999999999'));
+    await save.click();
+    await expect(page.locator('.toast').last()).toContainText('Genauigkeit');
+    expect(await page.evaluate(() => localStorage.getItem('pdfCreatorConfig'))).toBe(valid);
+    object[key] = previous;
+  }
+
+  table.defaultItems[0].vat = literal;
+  await page.evaluate(value => localStorage.setItem('pdfCreatorConfig', value), raw('0.49999999999999999'));
+  await page.reload();
+  await expect(page.locator('.line-item')).toHaveCount(3);
+  expect(await downloadText(page)).toMatch(/Gesamtbetrag:\s*€\s*2\.736,00/);
+});

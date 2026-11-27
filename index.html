@@ -50,6 +50,7 @@
             flex-wrap: wrap;
             gap: 0.75rem;
         }
+        .app-header > div { min-width: 0; overflow-wrap: anywhere; }
         .app-header h1 {
             margin: 0;
             font-size: clamp(1.1rem, 3vw, 1.5rem);
@@ -97,6 +98,7 @@
             flex-direction: column;
             gap: 0.5rem;
             max-height: calc(100vh - 60px);
+            overflow-wrap: anywhere;
         }
 
         /* ── Main (Preview) ─────────────────────────────── */
@@ -146,6 +148,8 @@
             color: #495057;
         }
         input, select, textarea {
+            min-width: 0;
+            max-width: 100%;
             padding: 0.5rem 0.65rem;
             border: 1px solid var(--border);
             border-radius: 6px;
@@ -188,7 +192,7 @@
             margin-bottom: 0.25rem;
         }
         .line-item > div { min-width: 0; }
-        .line-item input, .line-item select {
+        .line-item input, .line-item select, .line-item textarea {
             width: 100%;
             padding: 0.35rem 0.2rem;
             font-size: 0.78rem;
@@ -226,7 +230,7 @@
             border: 2px solid transparent;
             transition: all 0.2s;
             font-family: inherit;
-            white-space: nowrap;
+            overflow-wrap: anywhere;
         }
         .btn-primary { background: var(--primary); color: white; }
         .btn-primary:hover { background: var(--primary-dark); }
@@ -288,6 +292,8 @@
             position: fixed;
             bottom: 16px;
             right: 16px;
+            max-width: min(30rem, calc(100% - 32px));
+            overflow-wrap: anywhere;
             z-index: 9999;
             display: flex;
             flex-direction: column;
@@ -351,31 +357,23 @@
             text-align: left;
         }
         .toggle-optional:hover { color: var(--primary-dark); }
+        .toggle-optional .toggle-text { min-width: 0; overflow-wrap: anywhere; }
         .toggle-optional .arrow {
             display: inline-block;
-            transition: transform 0.2s;
             font-size: 0.7rem;
             flex-shrink: 0;
         }
-        .toggle-optional.open .arrow { transform: rotate(90deg); }
 
         /* ── Custom fields ──────────────────────────────── */
         .custom-field-row {
-            display: flex;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
             gap: 0.25rem;
             margin-bottom: 0.35rem;
             align-items: center;
-            flex-wrap: wrap;
         }
-        .custom-field-row input:first-child {
-            flex: 1 1 45%;
-            min-width: 60px;
-            font-size: 0.8rem;
-            padding: 0.35rem 0.5rem;
-        }
-        .custom-field-row input:last-child {
-            flex: 1.5 1 60%;
-            min-width: 80px;
+        .custom-field-row input {
+            width: 100%;
             font-size: 0.8rem;
             padding: 0.35rem 0.5rem;
         }
@@ -388,7 +386,6 @@
             padding: 0.15rem 0.35rem;
             border-radius: 4px;
             line-height: 1;
-            flex-shrink: 0;
         }
         .custom-field-row .remove-custom:hover { background: var(--danger-light); }
         .add-custom-btn {
@@ -445,7 +442,7 @@
             .card { padding: 0.75rem; }
             .line-items-header { display: none; }
             .line-item, .variable-columns .line-item {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
                 gap: 0.25rem;
                 padding: 0.5rem;
                 border: 1px solid var(--border);
@@ -878,7 +875,16 @@ window.addEventListener('unhandledrejection', function(e) {
 /* ═══════════════════════════════════════════════════════════
    Config Management
    ═══════════════════════════════════════════════════════════ */
-function validateConfig(config) {
+function parseConfig(raw) {
+    const config = JSON.parse(raw);
+    // Compare VAT against the original decimal spelling, even on browsers without reviver source text.
+    // Match whole JSON strings first so numbers inside quoted strings are never rewritten.
+    const numericText = JSON.parse(raw.replace(/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+        token => token.startsWith('"') ? token : '"' + token + '"'));
+    return { config, banner: validateConfig(config, numericText) };
+}
+
+function validateConfig(config, numericText) {
     const validId = id => typeof id === 'string' && /^[a-zA-Z][\w-]*$/.test(id);
     const validOptions = options => Array.isArray(options) && options.every(option =>
         option && typeof option.label === 'string' && ['string', 'number'].includes(typeof option.value));
@@ -934,9 +940,14 @@ function validateConfig(config) {
             throw new Error('Ungültige Rechnungspositionen: ' + id);
         }
         if (lineItems?.enabled) {
-            const vat = lineItems.columns.find(column => column.id === 'vat');
-            if (vat.type === 'select' && vat.options.some(option => !Number.isFinite(exactTaxRate(option.value)))) {
-                throw new Error('Die USt-Option muss eine Dezimalzahl mit darstellbarer Genauigkeit sein.');
+            const original = numericText.templates[id];
+            const vatFields = original.sections.flatMap(section => section.fields).filter(field => field.id === 'fromVat');
+            vatFields.push(original.lineItems.columns.find(column => column.id === 'vat'));
+            const rates = vatFields.flatMap(field => [field.default,
+                ...(field.type === 'select' ? field.options.map(option => option.value) : [])])
+                .concat((original.lineItems.defaultItems ?? []).map(item => item.vat));
+            if (rates.some(rate => rate != null && !Number.isFinite(exactTaxRate(rate)))) {
+                throw new Error('Der USt-Satz muss eine Dezimalzahl mit darstellbarer Genauigkeit sein.');
             }
         }
     }
@@ -951,9 +962,9 @@ function loadConfig() {
     try {
         const stored = localStorage.getItem('pdfCreatorConfig');
         if (stored) {
-            const parsed = JSON.parse(stored);
-            bannerStyle = validateConfig(parsed);
-            appConfig = parsed;
+            const { config, banner } = parseConfig(stored);
+            bannerStyle = banner;
+            appConfig = config;
             return;
         }
     } catch (err) {
@@ -966,12 +977,11 @@ function loadConfig() {
 function saveConfig() {
     try {
         const raw = document.getElementById('configTextarea').value;
-        const parsed = JSON.parse(raw);
-        const style = validateConfig(parsed);
+        const { config, banner } = parseConfig(raw);
         localStorage.setItem('pdfCreatorConfig', raw);
         rememberDraft();
-        appConfig = parsed;
-        bannerStyle = style;
+        appConfig = config;
+        bannerStyle = banner;
     } catch (err) {
         showToast('Konfiguration konnte nicht gespeichert werden: ' + err.message, 'error');
         return;
@@ -1467,9 +1477,9 @@ function updatePreview() {
     const css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;margin:0;padding:20mm;color:#222;font-size:10pt;line-height:1.4;}'
         + 'body{overflow-wrap:anywhere;}'
         + '.invoice-parties{display:flex;justify-content:space-between;gap:4mm;margin-bottom:10mm;}'
-        + '@media(max-width:450px){body{padding:5mm;}.invoice-parties{flex-direction:column;}th,td{padding:2mm 1mm;font-size:7pt;}}'
         + '.disclaimer-banner{margin:0 0 5mm;border:1px solid;text-align:center;font-weight:700;color:' + bannerStyle.cssColor
         + ';font-size:' + bannerStyle.size + 'pt;padding:' + bannerStyle.padding + 'mm;background-color:rgba(' + bannerStyle.rgb.join(',') + ',' + bannerStyle.opacity + ');}'
+        + '.invoice-table{overflow-x:auto;}'
         + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
         + 'th{background:#2e8555;color:white;padding:3mm 2mm;text-align:left;}'
         + 'th:last-child{text-align:right;}'
@@ -1482,7 +1492,8 @@ function updatePreview() {
         + '.totals-row{display:flex;justify-content:space-between;font-size:8pt;padding:1mm 0;}'
         + '.totals-row:last-child{font-size:10pt;font-weight:700;padding-top:2mm;border-top:2px solid #2e8555;color:#2e8555;}'
         + '.footer{margin-top:20mm;font-size:7pt;color:#777;border-top:1px solid #eee;padding-top:3mm;}'
-        + '.section-title{font-size:9pt;font-weight:700;color:#2e8555;margin:5mm 0 2mm 0;padding-bottom:2mm;border-bottom:1px solid #ddd;}';
+        + '.section-title{font-size:9pt;font-weight:700;color:#2e8555;margin:5mm 0 2mm 0;padding-bottom:2mm;border-bottom:1px solid #ddd;}'
+        + '@media(max-width:450px){body{padding:5mm;}.invoice-parties{flex-direction:column;}th,td{padding:2mm 1mm;font-size:7pt;}}';
     let style = frame.head.querySelector('style');
     if (!style) style = frame.head.appendChild(frame.createElement('style'));
     if (style.textContent !== css) style.textContent = css;
@@ -1536,9 +1547,10 @@ function renderInvoicePreview(f) {
     const h = f._header;
     const lines = values => values.map(value => '<div>' + esc(value) + '</div>').join('');
     const grid = invoiceTable(items, totals, template.lineItems.columns || []);
-    const table = '<table><thead><tr>' + grid.headers.map(value => '<th>' + esc(value) + '</th>').join('') + '</tr></thead><tbody>'
+    const table = '<div class="invoice-table" role="region" aria-label="Rechnungspositionen" tabindex="0">'
+        + '<table><thead><tr>' + grid.headers.map(value => '<th>' + esc(value) + '</th>').join('') + '</tr></thead><tbody>'
         + grid.rows.map(cells => '<tr>' + cells.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('')
-        + '</tbody></table>';
+        + '</tbody></table></div>';
     const summary = '<div class="totals"><div class="totals-box">'
         + '<div class="totals-row"><span>Zwischensumme:</span><span>' + fmtMoney(totals.subtotal) + '</span></div>'
         + totals.taxes.map(([rate, amount]) => '<div class="totals-row"><span>USt (' + rate + '%):</span><span>' + fmtMoney(amount) + '</span></div>').join('')
@@ -1763,7 +1775,7 @@ async function generatePDF() {
     const margin = { top: 15, right: 15, bottom: 15, left: 15 };
     for (const side of Object.keys(margin)) {
         const value = template.margin?.[side];
-        if (Number.isFinite(value)) margin[side] = Math.max(5, Math.min(value, Math.min(width, height) / 4));
+        margin[side] = Math.max(5, Math.min(Number.isFinite(value) ? value : margin[side], Math.min(width, height) / 4));
     }
     // A banner can span several lines on narrow paper.
     doc.setFont('DejaVu', 'bold');
@@ -1810,19 +1822,30 @@ async function generatePDF() {
             const totals = calcTotals(data._items);
             const columns = template.lineItems.columns;
             const grid = invoiceTable(data._items, totals, columns);
+            const descriptionWidth = usableWidth * 0.32;
+            // Reserve room for several letters in every column before resorting to horizontal pages.
+            const horizontalPageBreak = (grid.headers.length - 1) * 12 > usableWidth - descriptionWidth;
+            const positionWidth = Math.min(12, usableWidth * 0.25);
             const columnStyles = { [grid.headers.length - 1]: { halign: 'right' } };
+            if (horizontalPageBreak) columnStyles[0] = { cellWidth: positionWidth };
             columns.forEach((column, i) => {
-                if (column.id === 'desc') columnStyles[i + 1] = { cellWidth: usableWidth * 0.32 };
+                if (column.id === 'desc') columnStyles[i + 1] = { cellWidth: descriptionWidth };
                 if (column.type === 'number') columnStyles[i + 1] = { halign: 'right' };
             });
             doc.autoTable({
                 margin,
                 startY: y + 5,
-                head: [grid.headers.map(label => pdfText(label, 'bold'))],
+                head: [grid.headers.map((label, index) => ({
+                    content: pdfText(label, 'bold'),
+                    styles: horizontalPageBreak && index === 0 ? columnStyles[0] : {}
+                }))],
                 body: grid.rows.map(row => row.map(value => pdfText(value))),
-                styles: { font: 'DejaVu', fontSize: 8, cellPadding: 2, overflow: 'linebreak' },
+                styles: { font: 'DejaVu', fontSize: 8, cellPadding: 2, overflow: 'linebreak',
+                    cellWidth: horizontalPageBreak ? Math.min(30, usableWidth * 0.75) : 'auto' },
                 headStyles: { fillColor: green, fontStyle: 'bold' },
                 columnStyles,
+                horizontalPageBreak,
+                horizontalPageBreakRepeat: 0,
                 showHead: 'everyPage',
                 rowPageBreak: 'avoid'
             });
@@ -1861,10 +1884,14 @@ async function generatePDF() {
     }
 
     if (bannerLines.length) {
+        const top = banner.bottom ? height - bannerHeight - 2 : 2;
+        const bounds = [doc.internal.getCoordinateString(5), doc.internal.getVerticalCoordinateString(top + bannerHeight),
+            doc.internal.getCoordinateString(width - 5), doc.internal.getVerticalCoordinateString(top)];
+        // Keep the occupied rectangle in PDF coordinates for editors of this file.
+        doc.internal.events.subscribe('putPage', () => doc.internal.write('/PDFCreatorBanner [' + bounds.join(' ') + ']'));
         if (banner.opacity > 0 && banner.opacity < 1) doc.__private__.setPdfVersion('1.4');
         for (let page = 1; page <= doc.getNumberOfPages(); page++) {
             doc.setPage(page);
-            const top = banner.bottom ? height - bannerHeight - 2 : 2;
             if (banner.opacity > 0) {
                 doc.saveGraphicsState();
                 if (banner.opacity < 1) doc.setGState(new doc.GState({ opacity: banner.opacity }));

@@ -482,6 +482,17 @@ test('PDF paper size and clamped margins match independent bounding boxes', asyn
     const frame = await page.locator('#previewFrame').boundingBox();
     expect(frame!.width / frame!.height).toBeCloseTo(dims[0] / dims[1], 2);
   }
+
+  c.templates.blank.page = { size: 'a10', orientation: 'portrait' };
+  delete c.templates.blank.margin;
+  await save(page, c);
+  await page.locator('#patternSelect').selectOption('blank');
+  await openOptional(page);
+  await page.locator('#docTitle').fill('A B C');
+  const compact = await pdf(page);
+  expect(compact.pages).toHaveLength(1);
+  const compactText = execFileSync('pdftotext', ['-raw', compact.path, '-'], { encoding: 'utf8' });
+  expect(compactText.trim().split(/\s+/)).toEqual(['A', 'B', 'C']);
 });
 
 test('HTTP and FileReader failures are recoverable and simultaneous exports share both fonts', async ({ page }) => {
@@ -583,6 +594,87 @@ test('layout breakpoints, keyboard focus and print visibility preserve document 
   for (const id of ['#sidebar', '.app-header', '#debugPanel', '#configEditor', '#toast-container']) await expect(page.locator(id)).toBeHidden();
   await expect(page.locator('#previewFrame')).toBeVisible();
   await expect(preview(page)).toContainText('RECHNUNG');
+});
+
+test('long labels and expanded invoice fields stay inside the form and preview', async ({ page }) => {
+  const c = await config(page);
+  const table = c.templates.invoice.lineItems;
+  c.templates.invoice.page.size = 'a6';
+  c.patterns.invoice.label = 'AusführlichesMuster'.repeat(20);
+  table.label = 'Positionsübersicht'.repeat(20);
+  table.columns.push(...Array.from({ length: 14 }, (_, index) => ({
+    id: 'extra' + index, type: index ? 'text' : 'textarea', label: 'ZusätzlichePositionsangabe' + index,
+  })));
+  await save(page, c);
+  await openOptional(page);
+  await page.locator('#formContainer .add-custom-btn').first().click();
+  await page.locator('.custom-field-row input').first().fill('Bezeichnung'.repeat(20));
+  await page.locator('.custom-field-row input').last().fill('Wert'.repeat(40));
+  for (const width of [280, 320, 501, 900, 901, 1440]) {
+    await page.setViewportSize({ width, height: 725 });
+    const layout = await page.evaluate(() => {
+      const page = document.documentElement;
+      const sidebar = document.querySelector('#sidebar')!;
+      const frame = document.querySelector<HTMLIFrameElement>('#previewFrame')!.contentDocument!.documentElement;
+      const centers = [...document.querySelectorAll('.custom-field-row > *')].map(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+      });
+      return {
+        overflow: [page, sidebar, frame].some(element => element.scrollWidth > element.clientWidth + 1),
+        centers: Math.max(...centers) - Math.min(...centers),
+      };
+    });
+    expect(layout.overflow, `${width}px`).toBe(false);
+    expect(layout.centers, `${width}px`).toBeLessThanOrEqual(1);
+  }
+  const tableRegion = page.frameLocator('#previewFrame').getByRole('region', { name: 'Rechnungspositionen' });
+  await expect(tableRegion).toHaveAttribute('tabindex', '0');
+
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  for (const width of [280, 320, 901]) {
+    await page.setViewportSize({ width, height: 725 });
+    const clipped = await page.locator('#sidebar button:visible').evaluateAll(buttons => buttons.flatMap(button => {
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const span = text.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      return span.left < bounds.left - 1 || span.right > bounds.right + 1 ? [button.id || button.textContent] : [];
+    }));
+    expect(clipped, `${width}px with 200% text size`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('wide invoice tables paginate without dropping or clipping configured columns', async ({ page }) => {
+  const c = await config(page);
+  const template = c.templates.invoice;
+  template.page.size = 'a6';
+  const table = template.lineItems;
+  table.defaultItems = table.defaultItems.slice(0, 2);
+  const markers: string[] = [];
+  for (let index = 1; index <= 14; index++) {
+    const id = 'extra' + index;
+    table.columns.push({ id, label: 'Spalte-' + index, type: 'text' });
+    table.defaultItems.forEach((row: any, position: number) => {
+      const marker = `Probe${position + 1}x${index.toString().padStart(2, '0')}`;
+      row[id] = marker;
+      markers.push(marker);
+    });
+  }
+  await save(page, c);
+  const file = await pdf(page);
+  expect(file.text.match(/Probe[12]x\d\d/g)?.sort()).toEqual(markers.sort());
+  const bbox = execFileSync('pdftotext', ['-bbox', file.path, '-'], { encoding: 'utf8' });
+  const pages = [...bbox.matchAll(/<page width="([\d.]+)" height="[\d.]+">([\s\S]*?)<\/page>/g)];
+  expect(pages.length).toBeGreaterThan(2);
+  expect(file.pages.filter(text => text.includes('Probe')).every(text => text.includes('Pos.'))).toBe(true);
+  for (const [, width, contents] of pages) {
+    for (const [, right] of contents.matchAll(/xMax="([\d.]+)"[^>]*>Probe[12]x\d\d</g)) {
+      expect(Number(right)).toBeLessThan(Number(width) - 15 * 72 / 25.4 + 1);
+    }
+  }
+  expect(file.text).toMatch(/Gesamtbetrag:\s*€\s*2\.160,00/);
 });
 
 test('all three default templates expose labelled controls and pass the Chromium accessibility scan', async ({ page, browserName }) => {

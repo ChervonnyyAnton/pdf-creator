@@ -28,7 +28,9 @@ test('report and blank templates download real PDFs without a disabled disclaime
     const download = page.waitForEvent('download', { timeout: 5000 });
     await page.getByRole('button', { name: /PDF herunterladen/ }).click();
     const file = await download;
-    expect((await readFile((await file.path())!)).subarray(0, 5).toString()).toBe('%PDF-');
+    const bytes = await readFile((await file.path())!);
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(bytes.toString('latin1')).not.toContain('/PDFCreatorBanner');
   }
 });
 
@@ -53,6 +55,16 @@ test('invoice keeps wrapped rows together after switching templates and paginati
   const pages = execFileSync('pdftotext', ['-layout', pdfPath, '-'], { encoding: 'utf8' })
     .split('\f').filter(text => text.trim());
   expect(pages.length).toBeGreaterThan(1);
+  const rawPdf = (await readFile(pdfPath)).toString('latin1');
+  const markers = [...rawPdf.matchAll(/\/PDFCreatorBanner \[([^\]]+)\]/g)];
+  expect(markers).toHaveLength(pages.length);
+  for (const [, coordinates] of markers) {
+    const [left, bottom, right, top] = coordinates.split(/\s+/).map(Number);
+    expect(left).toBeCloseTo(14.1732, 3);
+    expect(top).toBeCloseTo(836.2207, 3);
+    expect(right - left).toBeCloseTo(566.9335, 3);
+    expect(top - bottom).toBeGreaterThan(15);
+  }
   let countedRows = 0;
   for (const page of pages) {
     const starts = (page.match(/ — Beratung und/g) || []).length;
