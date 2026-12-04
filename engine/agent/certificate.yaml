@@ -1,0 +1,23 @@
+schemaVersion: 1
+name: Certificate of attendance
+filename: Attendance-{{person}}
+fields:
+  - { id: person, label: Name, type: text, required: true }
+  - id: course
+    label: Course
+    type: select
+    required: true
+    options:
+      - { label: Mathematics, value: maths }
+      - { label: Introduction to YAML, value: yaml }
+  - { id: date, label: Date, type: date, default: today }
+toggles:
+  showDate: { label: Show date, checked: false }
+layout:
+  header:
+    - { text: Certificate of attendance, style: heading }
+  body:
+    - '{{person}} attended the course {{course}}.'
+    - { text: 'Date: {{date}}', when: showDate }
+  footer:
+    - { text: Course administration, style: small }

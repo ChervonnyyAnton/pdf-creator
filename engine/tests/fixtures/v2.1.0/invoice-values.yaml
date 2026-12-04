@@ -1,0 +1,15 @@
+fields:
+  invNumber: LOCAL-CLI-001
+  invDate: 2026-12-04
+  fromName: Local PDF Demo
+  fromAddress: Testgasse 1, 1010 Wien
+  toName: Sample Recipient
+  toAddress: Testgasse 2, 8010 Graz
+  reference: '9007199254740993'
+  note: Generated locally through the package.
+toggles:
+  disclaimer: false
+  copyright: false
+rows:
+  - {desc: Design review, qty: '2', unit: h, price: '50', vat: '20'}
+  - {desc: Documentation, qty: '1', unit: Stk, price: '25', vat: '0'}

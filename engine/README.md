@@ -1,0 +1,75 @@
+# PDF Engine
+
+PDF Engine creates documents from YAML or JSON templates and edits existing PDFs. It provides a browser workspace, a Node.js library, a command line and a standard MCP server over stdio.
+
+- **Create** opens with an Austrian invoice. Import your own template, fill in its fields and download the result.
+- **Edit** opens a source PDF so you can add text or marks, rotate pages and control the page disclaimer.
+- **PDF preview** renders the PDF bytes the workspace downloads for the current form or edits.
+
+[Template and editing guide](HOWTO.md) · [Automation and MCP](agent/README.md) · [Hosting guide](docs/hosting.md)
+
+## Browser workspace
+
+Open the standalone `pdf-engine.html` in your browser when it is available from the release. The file includes the application, fonts and PDF viewer. It works offline and can be copied to another device. [Releases](../../releases)
+
+To build the workspace from a checkout, use Node.js 22 or later.
+
+```sh
+npm ci
+npm run build -- offline
+```
+
+Open `dist/offline/index.html` in a browser. Choose **Load template** in **Create** or **Choose PDF** in **Edit**.
+
+PDFs, entered values and edits stay on your device. Imported templates and form drafts stay in the current page session. A hosted deployment can offer **Private templates** through Supabase. Signing in lets you explicitly save template configurations, including their defaults, and load them in another session. [Vercel and Supabase setup](docs/hosting.md)
+
+## Command line
+
+Build and install an npm archive from this checkout.
+
+```sh
+npm ci
+npm pack
+npm install --global ./local-pdf-engine-3.0.0.tgz
+pdf-engine --version
+```
+
+The same `local-pdf-engine-<version>.tgz` will be installable from a release download when published. Use its local path with `npm install --global`. After installation, the CLI runs offline with Node.js. [Releases](../../releases)
+
+```sh
+pdf-engine generate --output invoice.pdf
+pdf-engine inspect invoice.pdf
+pdf-engine edit invoice.pdf invoice-copy.pdf --disclaimer off
+pdf-engine example template > template.yaml
+pdf-engine schema template > template-schema.json
+pdf-engine validate --template template.yaml
+```
+
+Write generated and edited PDFs to a fresh `.pdf` path in an existing directory. Work commands print JSON. The example command emits YAML by default and supports `--format json`. Run `pdf-engine --help` for options.
+
+## Node.js library and MCP
+
+Use `generatePdf({ template, values })`, `inspectPdf(bytes)`, and `editPdf({ input, operations, config, disclaimer })` from `local-pdf-engine`. Generation returns a suggested `filename` and PDF `bytes`. Editing returns PDF bytes and metadata including page count and whether signatures were removed.
+
+```js
+import { readFile, writeFile } from 'node:fs/promises';
+import { generatePdf, parseTemplate, parseValues } from 'local-pdf-engine';
+
+const template = parseTemplate(await readFile('agent/certificate.yaml', 'utf8'), 'yaml');
+const values = parseValues(await readFile('agent/values.json', 'utf8'), 'json');
+const { bytes } = generatePdf({ template, values });
+await writeFile('attendance.pdf', bytes, { flag: 'wx' });
+```
+
+Generation gives the same PDF bytes for the same engine version and effective document inputs. If a date field defaults to `today`, provide an explicit date value to reproduce the result later. When editing, reuse the same original PDF bytes, ordered operation list and settings to reproduce a result.
+
+Run `pdf-engine mcp` to connect a stdio-capable client. The tools expose generation, validation, inspection, editing, schemas and examples. [Example MCP configuration and tool inputs](agent/README.md)
+
+## Verify a checkout
+
+```sh
+npm test
+npm run build
+npx playwright install chromium firefox webkit
+npm run test:web
+```

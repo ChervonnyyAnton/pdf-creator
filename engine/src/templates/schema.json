@@ -1,0 +1,159 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PDF Creator document",
+  "description": "A document template for PDF Creator. Import either JSON or YAML with this structure.",
+  "type": "object",
+  "required": ["name", "layout"],
+  "not": { "required": ["fields", "sections"] },
+  "properties": {
+    "schemaVersion": { "const": 1, "default": 1, "description": "Template format version." },
+    "name": { "type": "string", "minLength": 1 },
+    "filename": { "type": "string", "description": "Optional download name. Field placeholders use {{id}}." },
+    "locale": { "type": "string", "description": "A language, optional script and optional region, such as de-AT or fr-CH. Uses pinned formatting for Gregorian dates and invoice amounts. Defaults to de-AT." },
+    "page": {
+      "type": "object",
+      "properties": {
+        "size": { "type": "string", "description": "jsPDF paper format, such as a4, a5 or letter." },
+        "orientation": { "enum": ["portrait", "landscape"] }
+      }
+    },
+    "margin": {
+      "type": "object",
+      "properties": {
+        "top": { "type": "number" },
+        "right": { "type": "number" },
+        "bottom": { "type": "number" },
+        "left": { "type": "number" }
+      }
+    },
+    "fields": { "$ref": "#/definitions/fields" },
+    "sections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "fields"],
+        "properties": {
+          "id": { "$ref": "#/definitions/id" },
+          "label": { "type": "string" },
+          "order": { "type": "number" },
+          "icon": { "type": "string" },
+          "fields": { "$ref": "#/definitions/fields" }
+        }
+      }
+    },
+    "toggles": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/definitions/id" },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label"],
+        "properties": {
+          "label": { "type": "string" },
+          "checked": { "type": "boolean", "default": true }
+        }
+      }
+    },
+    "table": {
+      "type": "object",
+      "required": ["columns"],
+      "properties": {
+        "label": { "type": "string" },
+        "invoice": { "type": "boolean", "default": false },
+        "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "Optional ISO currency with two decimal places. Defaults to EUR." },
+        "labels": {
+          "type": "object",
+          "description": "Optional invoice captions: position, lineTotal, subtotal, tax, total.",
+          "additionalProperties": { "type": "string" }
+        },
+        "columns": { "allOf": [{ "$ref": "#/definitions/fields" }, { "minItems": 1 }] },
+        "rows": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "customFields": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "sectionIds": { "type": "array", "items": { "$ref": "#/definitions/id" } },
+        "maxFields": { "type": "integer", "minimum": 1 },
+        "nameLabel": { "type": "string" },
+        "valueLabel": { "type": "string" }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "required": ["header", "body", "footer"],
+      "properties": {
+        "header": { "$ref": "#/definitions/nodes" },
+        "body": { "$ref": "#/definitions/nodes" },
+        "footer": { "$ref": "#/definitions/nodes" }
+      }
+    }
+  },
+  "definitions": {
+    "id": { "type": "string", "pattern": "^[a-zA-Z][\\w-]*$" },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "type"],
+        "properties": {
+          "id": { "$ref": "#/definitions/id" },
+          "label": { "type": "string" },
+          "heading": { "type": "string", "description": "Optional table column heading in the document." },
+          "type": { "enum": ["text", "textarea", "number", "date", "select", "email", "phone", "tel"] },
+          "required": { "type": "boolean" },
+          "default": { "type": ["string", "number"] },
+          "placeholder": { "type": "string" },
+          "validation": { "type": "string" },
+          "min": { "type": "number" },
+          "max": { "type": "number" },
+          "step": { "type": ["number", "string"] },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label", "value"],
+              "properties": {
+                "label": { "type": "string" },
+                "value": { "type": ["string", "number"] }
+              }
+            }
+          }
+        },
+        "if": { "properties": { "type": { "const": "select" } } },
+        "then": { "required": ["options"] }
+      }
+    },
+    "nodes": { "type": "array", "items": { "$ref": "#/definitions/node" } },
+    "node": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string" },
+        {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string" },
+            "link": { "type": "string", "pattern": "^https?://" },
+            "when": { "$ref": "#/definitions/id" },
+            "style": { "enum": ["heading", "label", "small", "notice"] },
+            "align": { "enum": ["left", "center", "right"] },
+            "sections": { "$ref": "#/definitions/nodes" },
+            "columns": { "allOf": [{ "$ref": "#/definitions/nodes" }, { "minItems": 1, "maxItems": 3 }] },
+            "table": { "const": true },
+            "totals": { "const": true },
+            "customFields": { "const": true }
+          },
+          "oneOf": [
+            { "required": ["text"] },
+            { "required": ["sections"] },
+            { "required": ["columns"] },
+            { "required": ["table"] },
+            { "required": ["totals"] },
+            { "required": ["customFields"] }
+          ]
+        }
+      ]
+    }
+  }
+}

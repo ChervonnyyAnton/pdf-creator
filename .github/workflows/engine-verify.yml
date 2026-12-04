@@ -1,0 +1,76 @@
+name: Verify unified PDF Engine
+
+on:
+  pull_request:
+    paths: ['engine/**', '.github/workflows/engine-verify.yml']
+  push:
+    branches: [main]
+    paths: ['engine/**', '.github/workflows/engine-verify.yml']
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: engine
+
+jobs:
+  package:
+    name: Installed package on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm pack
+      - name: Install release archive
+        run: npm install --prefix .package-smoke --ignore-scripts ./local-pdf-engine-3.0.0.tgz
+      - run: npm exec --prefix .package-smoke -- pdf-engine --version
+      - run: npm exec --prefix .package-smoke -- pdf-engine generate --output smoke.pdf
+      - run: npm exec --prefix .package-smoke -- pdf-engine inspect smoke.pdf
+
+  web:
+    name: Standalone HTML in Chromium, Firefox and WebKit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run build
+      - run: npm run test:web
+      - run: node --test tests/account-web.mjs
+      - run: sudo apt-get install -y poppler-utils
+      - run: npm run test:parity
+      - uses: actions/upload-artifact@v7
+        with:
+          name: standalone-pdf-engine
+          path: engine/dist/offline/index.html
+          if-no-files-found: error
+
+  database:
+    name: Template catalog isolation and concurrent quota
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: sudo apt-get install -y postgresql
+      - name: Run isolated PostgreSQL catalog tests
+        run: PATH="$(pg_config --bindir):$PATH" node --test tests/account-postgres.mjs

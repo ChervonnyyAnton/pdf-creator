@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { parse as yaml } from 'yaml';
+
+const bin = fileURLToPath(new URL('../bin/pdf-engine.mjs', import.meta.url));
+const execute = promisify(execFile);
+const cli = (...args) => execute(process.execPath, [bin, ...args]);
+const json = async (...args) => JSON.parse((await cli(...args)).stdout);
+const testTemplate = { name: 'Receipt', filename: '{{customer}}',
+    fields: [{ id: 'customer', label: 'Customer', type: 'text', required: true }],
+    layout: { header: ['Receipt'], body: ['{{customer}}'], footer: [] } };
+const testValues = { fields: { customer: 'Sample customer' } };
+
+async function temporary(t) {
+    const directory = await mkdtemp(join(tmpdir(), 'pdf-engine-cli-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    return name => join(directory, name);
+}
+
+test('CLI validates, generates, inspects and edits with portable YAML/JSON inputs', async t => {
+    const file = await temporary(t);
+    await writeFile(file('template.json'), JSON.stringify(testTemplate));
+    await writeFile(file('values.yml'), 'fields:\n  customer: Sample customer\n');
+    const inputs = ['--template', file('template.json'), '--values', file('values.yml')];
+    const valid = await json('validate', ...inputs);
+    assert.equal(valid.valid, true);
+    assert.equal(valid.filename, 'Sample customer.pdf');
+    assert.equal((await readdir(file(''))).length, 2);
+    const pdf = file('receipt.pdf');
+    const pos = await json('generate', ...inputs, '--output', pdf);
+    assert.equal(pos.output, pdf);
+    assert.equal(pos.byteLength, valid.byteLength);
+    const bytes = await readFile(pdf);
+    assert.equal(bytes.length, pos.byteLength);
+    assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
+    const source = await json('inspect', pdf);
+    assert.equal(source.pages, 1);
+    assert.equal(source.signed, false);
+    await writeFile(file('plan.yaml'), '- type: rotate\n  page: 1\n  degrees: 90\n');
+    await writeFile(file('config.json'), '{"schemaVersion":1,"editor":{},"disclaimer":{"text":"Sample banner","enabled":false}}');
+    const output = file('edited.pdf');
+    const changed = await json('edit', pdf, output, '--operations', file('plan.yaml'), '--config', file('config.json'));
+    assert.equal(changed.operations, 1);
+    assert.equal(changed.signaturesRemoved, false);
+    const result = await json('inspect', output);
+    assert.equal(result.pageSizes[0].rotation, 90);
+    assert.equal(result.pageSizes[0].widthPoints, source.pageSizes[0].heightPoints);
+    assert.deepEqual(await readFile(pdf), bytes);
+    const noEdits = file('unaltered.pdf');
+    await json('edit', pdf, noEdits, '--disclaimer', 'off');
+    assert.deepEqual(await readFile(noEdits), bytes);
+});
+
+test('CLI exposes examples and schemas, rejects bad inputs and protects existing destinations', async t => {
+    const file = await temporary(t);
+    assert.match((await cli('--version')).stdout, /^\d+\.\d+\.\d+\n$/);
+    assert.match((await cli('--help')).stdout, /pdf-engine mcp/);
+    const example = yaml((await cli('example')).stdout);
+    assert.equal(example.name, (await json('example', 'template', '--format', 'json')).name);
+    assert.equal((await json('schema')).type, 'object');
+    assert.equal((await json('schema', 'editor')).properties.editor.type, 'object');
+    assert.equal((await json('example', 'editor', '--format', 'json')).editor.text.enabled, true);
+    await assert.rejects(cli('does-not-exist'), error => error.code === 2 && !error.stdout && /Unknown command/.test(error.stderr));
+    await assert.rejects(cli('generate'), error => error.code === 2 && !error.stdout);
+    await writeFile(file('bad.json'), '{"name":"Missing layout"}');
+    await assert.rejects(cli('generate', '--template', file('bad.json'), '--output', file('bad.pdf')),
+        error => error.code === 1 && !error.stdout && /layout/i.test(error.stderr));
+    assert.deepEqual(await readdir(file('')), ['bad.json']);
+    const output = file('new.pdf');
+    const raced = await Promise.allSettled([cli('generate', '--output', output), cli('generate', '--output', output)]);
+    assert.equal(raced.filter(item => item.status === 'fulfilled').length, 1);
+    assert.match(raced.find(item => item.status === 'rejected').reason.stderr, /already exists/i);
+    assert.deepEqual((await readdir(file(''))).sort(), ['bad.json', 'new.pdf']);
+    const bytes = await readFile(output);
+    await assert.rejects(cli('edit', output, output, '--disclaimer', 'off'), /already exists/i);
+    assert.deepEqual(await readFile(output), bytes);
+});
+
+test('signed input remains intact and an edited copy requires explicit signature consent', async t => {
+    const file = await temporary(t);
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 240]);
+    const cert = doc.context.register(doc.context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] }));
+    doc.catalog.set(PDFName.of('Perms'), doc.context.obj({ DocMDP: cert }));
+    const original = Buffer.from(await doc.save());
+    const input = file('signed.pdf');
+    await writeFile(input, original);
+    assert.equal((await json('inspect', input)).signed, true);
+    await json('edit', input, file('signed-copy.pdf'), '--disclaimer', 'off');
+    assert.deepEqual(await readFile(file('signed-copy.pdf')), original);
+    const unsigned = file('unsigned.pdf');
+    await assert.rejects(cli('edit', input, unsigned, '--disclaimer', 'on'), /signature/i);
+    await assert.rejects(readFile(unsigned), { code: 'ENOENT' });
+    assert.equal((await json('edit', input, unsigned, '--disclaimer', 'on', '--allow-remove-signatures')).signaturesRemoved, true);
+    assert.equal((await json('inspect', unsigned)).signed, false);
+    assert.deepEqual(await readFile(input), original);
+});
+
+test('standard MCP client discovers and calls tools, cancels work and receives structured errors', async t => {
+    const file = await temporary(t);
+    const transport = new StdioClientTransport({ command: process.execPath, args: [bin, 'mcp'], stderr: 'pipe' });
+    const client = new Client({ name: 'independent-test-client', version: '1.0.0' });
+    t.after(() => client.close());
+    await client.connect(transport);
+    const list = (await client.listTools()).tools;
+    assert.deepEqual(list.map(tool => tool.name).sort(), ['pdf_edit', 'pdf_example', 'pdf_generate', 'pdf_inspect', 'pdf_schema', 'pdf_validate']);
+    assert.ok(list.every(tool => tool.inputSchema.type === 'object' && tool.outputSchema.type === 'object'));
+    assert.match(JSON.stringify(list.find(tool => tool.name === 'pdf_edit').inputSchema), /"rotation"|"rotate"/);
+    const call = (name, args, options) => client.callTool({ name, arguments: args }, undefined, options);
+    const aborted = new AbortController();
+    const revoked = file('cancelled.pdf');
+    const pending = call('pdf_generate', { output: revoked }, { signal: aborted.signal });
+    setTimeout(() => aborted.abort(), 20);
+    await assert.rejects(pending);
+    const example = (await call('pdf_example', { format: 'json' })).structuredContent;
+    assert.ok(JSON.parse(example.text).layout.body.length);
+    assert.ok((await call('pdf_schema', {})).structuredContent.properties.layout);
+    await assert.rejects(readFile(revoked), { code: 'ENOENT' });
+    const validated = await call('pdf_validate', { template: testTemplate, values: testValues });
+    assert.equal(validated.structuredContent.valid, true);
+    const pdf = file('mcp.pdf');
+    const generated = await call('pdf_generate', { output: pdf, template: testTemplate, values: testValues });
+    assert.equal(generated.structuredContent.output, pdf);
+    assert.equal(generated.structuredContent.byteLength, (await readFile(pdf)).length);
+    assert.equal((await call('pdf_inspect', { input: pdf })).structuredContent.pages, 1);
+    const args = { input: pdf, output: file('mcp-rotated.pdf'), operations: [{ type: 'rotate', degrees: 90 }], disclaimer: 'off' };
+    const edited = await call('pdf_edit', args);
+    assert.equal(edited.structuredContent.operations, 1);
+    const failed = await call('pdf_edit', args);
+    assert.equal(failed.isError, true);
+    assert.match(failed.content[0].text, /already exists/);
+    const ambiguous = await call('pdf_validate', { values: {}, valuesPath: file('values.yaml') });
+    assert.equal(ambiguous.isError, true);
+    assert.match(ambiguous.content[0].text, /either values or valuesPath/);
+});

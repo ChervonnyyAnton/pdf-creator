@@ -1,0 +1,30 @@
+name: Dispatch sheet
+filename: 'Dispatch-{{route}}'
+page: { size: a6, orientation: landscape }
+margin: { top: 9, right: 12, bottom: 8, left: 12 }
+fields:
+  - { id: route, type: text, label: Route, default: 'North', required: true }
+  - id: shift
+    type: select
+    label: Shift
+    options: [{value: am, label: Morning}, {value: pm, label: Afternoon}]
+    default: am
+  - { id: referenceDate, type: date, label: Date, default: '2026-03-16' }
+toggles:
+  showNote: { label: Include note, checked: false }
+table:
+  columns:
+    - { id: station, label: Station, type: text, required: true }
+    - { id: units, label: Units, type: number, required: true }
+layout:
+  header:
+    - { text: 'Dispatch {{route}}', style: heading }
+  body:
+    - columns:
+        - { sections: [{text: 'Assignment', style: label}, '{{shift}}'] }
+        - null
+        - { sections: ['{{referenceDate}}', {text: 'Station manifest', align: right}] }
+    - { table: true }
+    - { text: 'Pack fragile tools separately.', when: showNote }
+  footer:
+    - { text: 'Dispatch archive', style: small, align: right, link: 'https://example.org/dispatch' }

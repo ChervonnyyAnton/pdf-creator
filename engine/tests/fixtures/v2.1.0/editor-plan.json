@@ -1,0 +1,9 @@
+[
+  { "type": "text", "page": 1, "at": [0.64, 0.075], "text": "LOCAL EDIT", "size": 14, "color": "#006600" },
+  { "type": "highlight", "page": 1, "from": [0.12, 0.71], "to": [0.26, 0.74], "color": "#ffff00" },
+  { "type": "underline", "page": 1, "from": [0.12, 0.76], "to": [0.24, 0.76], "color": "#006600" },
+  { "type": "rectangle", "page": 1, "from": [0.30, 0.71], "to": [0.40, 0.75], "color": "#0000ff" },
+  { "type": "ellipse", "page": 1, "from": [0.42, 0.71], "to": [0.51, 0.76], "color": "#123456" },
+  { "type": "arrow", "page": 1, "from": [0.54, 0.72], "to": [0.62, 0.75], "color": "#990000" },
+  { "type": "rotate", "page": 1, "degrees": 90 }
+]

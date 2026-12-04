@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+    calcTotals, createTemplateCatalog, defaultDocumentValues, exportTemplate, invoiceDownloadName,
+    parseTemplate, parseValues, prepareDocument, starterTemplate, templateSchema, validateTemplate
+} from '../src/templates.mjs';
+
+const record = {
+    name: 'Course record',
+    filename: 'Record-{{serial}}',
+    sections: [{
+        id: 'course',
+        label: 'Course',
+        fields: [
+            { id: 'serial', label: 'Serial', type: 'text', required: true },
+            { id: 'date', label: 'Date', type: 'date', default: 'today' },
+            { id: 'email', label: 'Email', type: 'email' },
+            { id: 'score', label: 'Score', type: 'number', min: 0.1, max: 10, step: 0.5 },
+            { id: 'state', label: 'Status', type: 'select', options: [{ value: 'ready', label: 'Ready' }] }
+        ]
+    }],
+    toggles: { showRows: { label: 'Show rows', checked: false } },
+    table: {
+        label: 'Participants',
+        columns: [{ id: 'person', type: 'text', label: 'Person', required: true }]
+    },
+    customFields: { enabled: true, sectionIds: ['course'], maxFields: 1 },
+    layout: {
+        header: ['Course record'],
+        body: ['Serial {{serial}}', { table: true, when: 'showRows' }, { customFields: true }],
+        footer: [{ columns: [null, 'End', null] }]
+    }
+};
+
+test('JSON and YAML versioned template exports round-trip and retain the starter', () => {
+    assert.equal(starterTemplate.schemaVersion, templateSchema.properties.schemaVersion.const);
+    assert.deepEqual(parseTemplate(exportTemplate(starterTemplate)), starterTemplate);
+    assert.deepEqual(parseTemplate(exportTemplate(starterTemplate, 'yaml'), 'yml'), starterTemplate);
+    assert.deepEqual(parseTemplate(exportTemplate(record)), { ...record, schemaVersion: 1 });
+    assert.throws(() => validateTemplate({ ...record, schemaVersion: 2 }), /Unsupported template schema version/);
+    assert.throws(() => validateTemplate({ ...record, layout: { ...record.layout, body: [{ columns: ['A', 'B', 'C', 'D'] }] } }), /one to three columns/);
+    assert.throws(() => validateTemplate({ ...record, layout: { ...record.layout, body: ['{{missing}}'] } }), /Unknown field missing/);
+    assert.throws(() => validateTemplate({ ...record, page: { size: 'inexistent' } }), /Invalid paper format/);
+});
+
+test('YAML and JSON reject lossy numbers and preserve quoted identifiers', () => {
+    for (const unsafe of ['9007199254740993', '0.10000000000000001', '1e500']) {
+        assert.throws(() => parseValues('fields: { serial: ' + unsafe + ' }'), /Unrepresentable number/);
+        assert.throws(() => parseValues('{"fields":{"serial":' + unsafe + '}}'), /Unrepresentable number/);
+        assert.throws(() => parseTemplate(JSON.stringify(record).replace('"maxFields":1', '"maxFields":' + unsafe)), /supported numeric precision/);
+    }
+    const quoted = '0009007199254740993';
+    assert.deepEqual(parseValues(`fields: { serial: "${quoted}", score: 0.50 }`), {
+        fields: { serial: quoted, score: '0.50' }
+    });
+    assert.throws(() => parseValues('fields: { serial: false }'), /Invalid values at fields.serial/);
+    assert.throws(() => parseValues('toggles: { showRows: "true" }'), /Invalid values at toggles.showRows/);
+    assert.throws(() => parseValues('fields: &values { serial: Hello }\nrows: [*values]'), /alias/i);
+});
+
+test('document preparation follows field and row defaults, visibility, and custom entries', () => {
+    const date = new Date(2026, 8, 10);
+    const defaults = defaultDocumentValues(record, { date });
+    assert.equal(defaults.fields.date, '2026-09-10');
+    assert.equal(defaults.fields.state, 'ready');
+    assert.equal(defaults.toggles.showRows, false);
+
+    const fields = { serial: ' 00152020260240000001 ', score: '2.6', email: 'course@example.com' };
+    const customFields = { course: [{ name: ' Room ', value: 'Blue' }] };
+    const hidden = prepareDocument(record, { fields, rows: [], customFields }, { date });
+    assert.equal(hidden.data.fields.date, '2026-09-10');
+    assert.equal(hidden.data.fields.serial, '00152020260240000001');
+    assert.deepEqual(hidden.data.customFields, [{ name: 'Room', value: 'Blue' }]);
+    assert.deepEqual(hidden.data.items, []);
+    assert.equal(invoiceDownloadName(hidden.template, hidden.data), 'Record-00152020260240000001.pdf');
+
+    const toggles = { showRows: true };
+    const rows = [{ person: 'Ada' }, { person: 'Elliot' }];
+    const visible = prepareDocument(record, { fields, toggles, rows, customFields }, { date });
+    assert.deepEqual(visible.data.items, rows);
+    assert.throws(() => prepareDocument(record, { fields, toggles, rows: [] }), /Add at least one row/);
+    assert.throws(() => prepareDocument(record, { fields, toggles, rows: [{ person: null }] }), /Check row 1/);
+    assert.throws(() => prepareDocument(record, { fields, rows: [{ other: 'Ada' }] }), /Unknown column in row 1: other/);
+    assert.throws(() => prepareDocument(record, { fields: { ...fields, serial: null } }), /Check field: Serial/);
+    assert.throws(() => prepareDocument(record, { fields: { ...fields, score: '2.5' } }), /Check field: Score/);
+    assert.throws(() => prepareDocument(record, { fields: { ...fields, email: 'bad email' } }), /Check field: Email/);
+    assert.throws(() => prepareDocument(record, { fields: { ...fields, date: '2026-02-31' } }), /Check field: Date/);
+    assert.throws(() => prepareDocument(record, { fields, customFields: { course: [{}, {}] } }), /Custom field limit/);
+    assert.throws(() => prepareDocument(record, { fields, customFields: { other: [{}] } }), /Custom fields are unavailable/);
+});
+
+test('invoices preserve quantity and amount precision and reject invalid VAT', () => {
+    const initial = prepareDocument();
+    assert.equal(calcTotals(initial.data.items).total, 120);
+    const row = { desc: 'Service', qty: '5.01', price: '12.30', vat: '20' };
+    const prepared = prepareDocument(starterTemplate, { rows: [row] });
+    assert.equal(prepared.data.items[0].priceDecimal, '12.30');
+    assert.equal(prepared.data.items[0].quantityDecimal, '5.01');
+    assert.equal(calcTotals(prepared.data.items).subtotal, 61.62);
+    assert.equal(calcTotals(prepared.data.items).total, 73.94);
+    assert.throws(() => prepareDocument(starterTemplate, { rows: [{ ...row, vat: null }] }), /Check row 1/);
+    assert.throws(() => prepareDocument(starterTemplate, { rows: [{ ...row, price: '12.3001' }] }), /Check row 1|Invalid amount/);
+    assert.throws(() => prepareDocument(starterTemplate, { rows: [{ ...row, qty: '1e-9999' }] }), /Check row 1/);
+});
+
+test('catalog retains distinct session entries and isolates caller mutations', () => {
+    const catalog = createTemplateCatalog();
+    assert.deepEqual(catalog.list().map(entry => entry.id), ['starter']);
+    const first = catalog.add(record);
+    const second = catalog.add(exportTemplate(record, 'yaml'), 'yaml');
+    assert.equal(first.label, 'Course record');
+    assert.equal(second.label, 'Course record (2)');
+    first.template.sections[0].label = 'Changed outside storage';
+    assert.equal(catalog.get(first.id).template.sections[0].label, 'Course');
+    assert.equal(catalog.remove('starter'), false);
+    assert.equal(catalog.remove(first.id), true);
+    assert.equal(catalog.get(first.id), undefined);
+    assert.deepEqual(createTemplateCatalog().list().map(entry => entry.id), ['starter']);
+});
+
+test('JSON import detects duplicate keys including escaped and nested keys', () => {
+    const duplicateName = JSON.stringify(record).replace('"name":"Course record"', '"name":"first","name":"second"');
+    assert.throws(() => parseTemplate(duplicateName), /Duplicate JSON key: "name"/);
+    assert.throws(() => parseValues(String.raw`{"fields":{"serial":"1","\u0073erial":"2"}}`), /Duplicate JSON key: "serial"/);
+    assert.throws(() => parseValues(String.raw`{"customFields":{"course":[{"na\u006de":"first","name":"second"}]}}`), /Duplicate JSON key: "name"/);
+    assert.deepEqual(parseValues('{"rows":[{"serial":"1"},{"serial":"1"}]}'), {
+        rows: [{ serial: '1' }, { serial: '1' }]
+    });
+});

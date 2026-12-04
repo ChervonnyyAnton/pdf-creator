@@ -1,0 +1,20 @@
+# PDF Engine
+
+> Create PDFs with YAML or JSON templates, and edit existing PDFs, using an offline-capable browser workspace, a Node CLI or standard stdio MCP.
+
+- [Setup and commands](README.md)
+- [Template and edit-plan guide](HOWTO.md)
+- [Template schema](src/templates/schema.json)
+- [Starter invoice](src/templates/starter.json)
+- [MCP tools and sample inputs](agent/README.md)
+
+## Browser controls
+
+- Creation starts in **Create**. Use **Load template (YAML or JSON)** and **Selected template**. Match form labels to the template. The same template can be selected again during the page session.
+- Editing starts in **Edit**. Use **Choose PDF**, then select **Tool** and **Place on page**, or use **Enter position by percentage**. Use **Rotate 90°**, **Undo**, and **Page disclaimer** as needed.
+- **Update preview** renders the output PDF. Use **Previous page**, **Next page**, and **Preview zoom** to inspect it. **Download PDF** saves the current output.
+- A configured hosted workspace may include **Private templates**. **Save current template** explicitly stores that template's configuration and defaults. PDFs and entered document values stay on the device.
+
+## Automation
+
+Run `pdf-engine --help` for CLI arguments. Use `pdf-engine mcp` for stdio MCP. Discover current tool schemas with MCP `tools/list`. Provide fresh output paths, and inspect signature status before editing a signed PDF.

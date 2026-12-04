@@ -1,0 +1,10 @@
+{
+  "fields": {
+    "person": "Ada Example",
+    "course": "yaml",
+    "date": "2026-09-10"
+  },
+  "toggles": {
+    "showDate": true
+  }
+}

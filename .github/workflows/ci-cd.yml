@@ -53,6 +53,15 @@ jobs:
         with:
           name: test-results
           path: test-results/
+      - name: Build the unified engine HTML
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        working-directory: engine
+        run: |
+          npm ci
+          npm run build -- offline
+          npm run test:web
+          mkdir -p ../.pages/pdf-creator/engine
+          cp dist/offline/index.html ../.pages/pdf-creator/engine/index.html
       - name: Package the verified Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: tar --directory .pages/pdf-creator --create --file "$RUNNER_TEMP/artifact.tar" .
@@ -108,6 +117,14 @@ jobs:
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
         run: curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 5 --max-time 10 --retry-max-time 90 "$PAGE_URL" -o /dev/null
+      - name: Verify the public standalone engine route
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 4 \
+            "${PAGE_URL%/}/engine/" -o "$RUNNER_TEMP/engine.html"
+          test "$(wc -c < "$RUNNER_TEMP/engine.html")" -gt 1000000
+          node -e "if (!require('node:fs').readFileSync(process.argv[1], 'utf8').includes('<title>PDF Engine</title>')) process.exit(1)" "$RUNNER_TEMP/engine.html"
       - run: npm test
         timeout-minutes: 12
         env:

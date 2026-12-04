@@ -1,0 +1,19 @@
+fields: { route: 'West', shift: pm }
+toggles: { showNote: true }
+rows:
+  - {station: 'Packing desk', units: 7}
+  - {station: 'Lift A1', units: 1}
+  - {station: 'Café service counter', units: 2}
+  - {station: 'Clinic supply office', units: 5}
+  - {station: 'Depot station 2', units: 9}
+  - {station: 'West return desk', units: 4}
+  - {station: 'Würzburg loading bay', units: 3}
+  - {station: 'Map archive', units: 2}
+  - {station: 'River crossing office', units: 1}
+  - {station: 'Radio room', units: 8}
+  - {station: 'Transit point', units: 1}
+  - {station: 'München depot', units: 7}
+  - {station: 'Bridge office', units: 1}
+  - {station: 'West service center', units: 5}
+  - {station: 'Night depot', units: 2}
+  - {station: 'Final collection point', units: 3}

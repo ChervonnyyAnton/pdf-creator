@@ -1,0 +1,75 @@
+name: Publish unified PDF Engine
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unified-engine-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/engine-verify.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v7
+        with:
+          name: standalone-pdf-engine
+          path: engine/release
+      - name: Publish and download-verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          archive="local-pdf-engine-$version.tgz"
+          mv release/index.html release/pdf-engine.html
+          npm pack --pack-destination release
+          npm install --prefix release-smoke --ignore-scripts "release/$archive"
+          npm --prefix release-smoke exec -- pdf-engine generate --output release-smoke/invoice.pdf
+          cd release
+          sha256sum "$archive" pdf-engine.html > SHA256SUMS
+          {
+            echo 'PDF Engine combines template-based creation and PDF editing in one local engine.'
+            echo
+            echo 'Use Node.js 22 or later to install the local CLI and standard stdio MCP server.'
+            echo
+            echo '```sh'
+            echo "npm install -g https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$archive"
+            echo 'pdf-engine --help'
+            echo 'pdf-engine mcp'
+            echo '```'
+            echo
+            echo 'Download pdf-engine.html and open it locally for the offline workspace.'
+            echo
+            echo "[User and developer documentation](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/engine)"
+          } > release-notes.md
+          gh release create "v$version" "$archive" pdf-engine.html SHA256SUMS \
+            --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
+            --title "PDF Engine $version" --notes-file release-notes.md
+          mkdir downloaded
+          for file in "$archive" pdf-engine.html SHA256SUMS; do
+            curl --fail --silent --show-error --location --retry 4 --retry-all-errors \
+              "https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$file" --output "downloaded/$file"
+          done
+          cd downloaded
+          sha256sum -c SHA256SUMS

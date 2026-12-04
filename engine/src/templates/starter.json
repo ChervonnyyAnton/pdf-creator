@@ -1,0 +1,346 @@
+{
+  "schemaVersion": 1,
+  "name": "Austrian invoice",
+  "filename": "{{invNumber}}",
+  "page": {
+    "size": "a4"
+  },
+  "toggles": {
+    "disclaimer": {
+      "label": "Show disclaimer",
+      "checked": true
+    },
+    "copyright": {
+      "label": "Show author credit",
+      "checked": true
+    }
+  },
+  "sections": [
+    {
+      "id": "sender",
+      "label": "Sender",
+      "fields": [
+        {
+          "id": "fromName",
+          "label": "Company / name",
+          "type": "text",
+          "required": true,
+          "default": "Musterfirma GmbH"
+        },
+        {
+          "id": "fromAddress",
+          "label": "Address",
+          "type": "textarea",
+          "required": true,
+          "default": "Musterstraße 1, 1010 Wien"
+        },
+        {
+          "id": "fromTax",
+          "label": "VAT ID",
+          "type": "text"
+        },
+        {
+          "id": "fromBank",
+          "label": "Bank details",
+          "type": "textarea",
+          "default": "IBAN: AT00 0000 0000 0000 0000"
+        },
+        {
+          "id": "fromRegistration",
+          "label": "Company registration",
+          "type": "textarea",
+          "default": "FN 000000 A (Muster)"
+        }
+      ]
+    },
+    {
+      "id": "recipient",
+      "label": "Recipient",
+      "fields": [
+        {
+          "id": "toName",
+          "label": "Name / company",
+          "type": "text",
+          "required": true,
+          "default": "Musterkunde GmbH"
+        },
+        {
+          "id": "toAddress",
+          "label": "Address",
+          "type": "textarea",
+          "required": true,
+          "default": "Testgasse 2, 8010 Graz"
+        },
+        {
+          "id": "toTax",
+          "label": "VAT ID",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "id": "details",
+      "label": "Invoice details",
+      "fields": [
+        {
+          "id": "invNumber",
+          "label": "Invoice number",
+          "type": "text",
+          "required": true,
+          "default": "MUSTER-001"
+        },
+        {
+          "id": "invDate",
+          "label": "Invoice date",
+          "type": "date",
+          "required": true,
+          "default": "today"
+        },
+        {
+          "id": "dueDate",
+          "label": "Due date",
+          "type": "date"
+        },
+        {
+          "id": "reference",
+          "label": "Reference",
+          "type": "text"
+        },
+        {
+          "id": "note",
+          "label": "Additional information",
+          "type": "textarea"
+        }
+      ]
+    }
+  ],
+  "table": {
+    "label": "Services",
+    "invoice": true,
+    "labels": {
+      "position": "Pos.",
+      "lineTotal": "Gesamt",
+      "subtotal": "Zwischensumme",
+      "tax": "USt",
+      "total": "Gesamtbetrag"
+    },
+    "columns": [
+      {
+        "id": "desc",
+        "label": "Service",
+        "heading": "Leistung",
+        "type": "text",
+        "required": true
+      },
+      {
+        "id": "qty",
+        "label": "Quantity",
+        "heading": "Menge",
+        "type": "number",
+        "default": 1,
+        "required": true
+      },
+      {
+        "id": "unit",
+        "label": "Unit",
+        "heading": "ME",
+        "type": "select",
+        "required": true,
+        "options": [
+          {
+            "value": "Stk",
+            "label": "Pieces"
+          },
+          {
+            "value": "h",
+            "label": "Hours"
+          }
+        ]
+      },
+      {
+        "id": "price",
+        "label": "Net unit price",
+        "heading": "Einzelpreis",
+        "type": "number",
+        "required": true
+      },
+      {
+        "id": "vat",
+        "label": "VAT %",
+        "heading": "USt",
+        "type": "select",
+        "default": "20",
+        "options": [
+          {
+            "value": "20",
+            "label": "20%"
+          },
+          {
+            "value": "13",
+            "label": "13%"
+          },
+          {
+            "value": "10",
+            "label": "10%"
+          },
+          {
+            "value": "0",
+            "label": "0%"
+          }
+        ]
+      }
+    ],
+    "rows": [
+      {
+        "desc": "Beispiel-Leistung",
+        "qty": 1,
+        "unit": "Stk",
+        "price": 100,
+        "vat": "20"
+      }
+    ]
+  },
+  "layout": {
+    "header": [
+      {
+        "text": "TEST — Keine Zahlung veranlassen",
+        "when": "disclaimer",
+        "style": "notice",
+        "align": "center"
+      },
+      {
+        "text": "Rechnung",
+        "style": "heading"
+      }
+    ],
+    "body": [
+      {
+        "columns": [
+          null,
+          null,
+          {
+            "sections": [
+              {
+                "text": "Absender",
+                "style": "label"
+              },
+              "{{fromName}}",
+              "{{fromAddress}}",
+              {
+                "text": "UID: {{fromTax}}",
+                "when": "fromTax"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "columns": [
+          {
+            "sections": [
+              {
+                "text": "Empfänger",
+                "style": "label"
+              },
+              "{{toName}}",
+              "{{toAddress}}",
+              {
+                "text": "UID: {{toTax}}",
+                "when": "toTax"
+              }
+            ]
+          },
+          null,
+          null
+        ]
+      },
+      {
+        "columns": [
+          {
+            "sections": [
+              {
+                "text": "Rechnungsdaten",
+                "style": "label"
+              },
+              "Rechnungsnummer: {{invNumber}}",
+              "Datum: {{invDate}}",
+              {
+                "text": "Fällig am: {{dueDate}}",
+                "when": "dueDate"
+              },
+              {
+                "text": "Referenz: {{reference}}",
+                "when": "reference"
+              }
+            ]
+          },
+          null,
+          null
+        ]
+      },
+      {
+        "table": true
+      },
+      {
+        "columns": [
+          null,
+          null,
+          {
+            "totals": true,
+            "align": "right"
+          }
+        ]
+      },
+      {
+        "columns": [
+          {
+            "sections": [
+              {
+                "text": "Zusätzliche Informationen",
+                "style": "label"
+              },
+              "{{note}}"
+            ],
+            "when": "note"
+          },
+          null,
+          null
+        ]
+      }
+    ],
+    "footer": [
+      {
+        "columns": [
+          {
+            "when": "copyright",
+            "sections": [
+              {
+                "text": "© Anton Chervonnyy · PDF Creator",
+                "style": "small"
+              },
+              {
+                "text": "GitHub",
+                "link": "https://github.com/ChervonnyyAnton/pdf-creator",
+                "style": "small"
+              }
+            ]
+          },
+          {
+            "sections": [
+              {
+                "text": "Bankverbindung: {{fromBank}}",
+                "when": "fromBank",
+                "style": "small"
+              },
+              {
+                "text": "Firmenbuchdaten: {{fromRegistration}}",
+                "when": "fromRegistration",
+                "style": "small"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

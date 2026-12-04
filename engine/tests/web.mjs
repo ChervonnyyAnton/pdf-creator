@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { chromium, firefox, webkit } from 'playwright';
+import { editPdf, generatePdf, parseTemplate, starterTemplate } from '../src/index.mjs';
+
+const html = new URL('../dist/offline/index.html', import.meta.url);
+const fixture = fileURLToPath(new URL('./fixtures/v2.1.0/invoice.pdf', import.meta.url));
+const localizedInvoice = structuredClone(starterTemplate);
+localizedInvoice.name = 'Swiss formatting';
+localizedInvoice.locale = 'fr-CH';
+localizedInvoice.sections.find(section => section.id === 'details').fields.find(field => field.id === 'invDate').default = '2026-03-07';
+localizedInvoice.table.rows[0].price = 12789.37;
+const templateValue = {
+    schemaVersion: 1,
+    name: 'Release proof',
+    filename: 'Proof-{{recipient}}',
+    fields: [
+        { id: 'recipient', label: 'Recipient', type: 'text', required: true },
+        { id: 'remark', label: 'Remark', type: 'text' }
+    ],
+    toggles: { showRemark: { label: 'Show remark', checked: false } },
+    customFields: { enabled: true },
+    layout: {
+        header: [{ text: 'Portable PDF', style: 'heading' }],
+        body: ['For {{recipient}}', { text: '{{remark}}', when: 'showRemark' }, { customFields: true }],
+        footer: ['PDF Engine proof']
+    }
+};
+const rawTemplate = Buffer.from(JSON.stringify(templateValue));
+const values = {
+    fields: { recipient: 'Wien, Österreich', remark: 'A visible optional remark' },
+    toggles: { showRemark: true },
+    customFields: { documentFields: [{ name: 'Project', value: 'Offline' }] }
+};
+
+async function download(page) {
+    const event = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Download PDF' }).click();
+    const file = await event;
+    return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+}
+
+for (const [type, details] of [
+    [chromium, { viewport: { width: 1440, height: 900 } }],
+    [firefox, { viewport: { width: 1280, height: 850 } }],
+    [webkit, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]
+]) {
+    test(`standalone HTML works offline and matches Node in ${type.name()}`, { timeout: 90_000 }, async () => {
+        const browser = await type.launch();
+        try {
+            const page = await browser.newPage({ offline: true, ...details });
+            const network = [];
+            const errors = [];
+            page.on('request', request => { if (/^https?:/i.test(request.url())) network.push(request.url()); });
+            page.on('pageerror', error => errors.push(error.message));
+            await page.goto(html.href, { waitUntil: 'load' });
+            await page.getByRole('heading', { name: 'Create a PDF' }).waitFor();
+            assert.equal(await page.locator('#template-select option').count(), 1);
+            await page.locator('#template-file').setInputFiles({ name: 'proof.json', mimeType: 'application/json', buffer: rawTemplate });
+            await page.getByLabel('Recipient', { exact: true }).waitFor();
+            await page.locator('#refresh').click();
+            await page.getByText('Check field: Recipient', { exact: true }).waitFor();
+            await page.getByLabel('Recipient', { exact: true }).fill(values.fields.recipient);
+            await page.getByLabel('Remark', { exact: true }).fill(values.fields.remark);
+            await page.getByLabel('Show remark', { exact: true }).check();
+            await page.getByRole('button', { name: 'Add field' }).click();
+            await page.getByLabel('Name', { exact: true }).fill('Project');
+            await page.getByLabel('Value', { exact: true }).fill('Offline');
+            await page.locator('#refresh').click();
+            await page.locator('#canvas-wrap').waitFor();
+            const render = generatePdf({ template: parseTemplate(rawTemplate.toString(), 'json'), values });
+            const exported = await download(page);
+            assert.equal(exported.name.normalize('NFC').replaceAll(' ', '_'), render.filename.normalize('NFC').replaceAll(' ', '_'));
+            assert.deepEqual(exported.bytes, Buffer.from(render.bytes));
+
+            for (const [locale, name] of [['fr-CH', 'Swiss formatting'], ['az', 'Azerbaijani formatting']]) {
+                const template = { ...localizedInvoice, locale, name };
+                await page.locator('#template-file').setInputFiles({
+                    name: `invoice-${locale}.json`,
+                    mimeType: 'application/json',
+                    buffer: Buffer.from(JSON.stringify(template))
+                });
+                await page.getByText(`Loaded ${name}.`, { exact: true }).waitFor();
+                const localized = await download(page);
+                assert.deepEqual(localized.bytes, Buffer.from(generatePdf({ template }).bytes),
+                    `${locale} dates and currency must match Node on every browser`);
+            }
+
+            await page.getByRole('link', { name: 'Edit', exact: true }).click();
+            await page.locator('#source-file').setInputFiles(fixture);
+            await page.getByRole('heading', { name: 'Page tools' }).waitFor();
+            await page.locator('#canvas-wrap').waitFor();
+            await page.locator('#disclaimer').selectOption('off');
+            await page.getByRole('button', { name: 'Rotate 90°' }).click();
+            await page.getByText('1 staged change', { exact: false }).waitFor();
+            const edited = await download(page);
+            const expected = await editPdf({
+                input: await readFile(fixture),
+                operations: [{ type: 'rotate', page: 1, degrees: 90 }],
+                disclaimer: 'off'
+            });
+            assert.deepEqual(edited.bytes, Buffer.from(expected.bytes));
+            await page.getByRole('button', { name: 'Undo', exact: true }).click();
+            await page.getByText('No staged changes', { exact: false }).waitFor();
+            const original = await download(page);
+            assert.deepEqual(original.bytes, await readFile(fixture));
+
+            assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2));
+            assert.deepEqual(network, [], 'document operations must not request network resources');
+            assert.deepEqual(errors, [], 'application script must initialize without uncaught errors');
+            await page.reload();
+            await page.getByRole('link', { name: 'Create', exact: true }).click();
+            assert.equal(await page.locator('#template-select option').count(), 1, 'user templates are session scoped');
+        } finally {
+            await browser.close();
+        }
+    });
+}
