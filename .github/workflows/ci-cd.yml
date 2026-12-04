@@ -92,6 +92,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
+      engine_sha256: ${{ needs.test.outputs.engine_sha256 }}
     steps:
       - uses: actions/configure-pages@v5
       - id: deployment
@@ -99,7 +100,7 @@ jobs:
 
   smoke:
     name: Check PDF output on the public site
-    needs: [test, deploy]
+    needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -124,7 +125,7 @@ jobs:
       - name: Verify the public standalone engine route
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
-          ENGINE_SHA256: ${{ needs.test.outputs.engine_sha256 }}
+          ENGINE_SHA256: ${{ needs.deploy.outputs.engine_sha256 }}
         run: |
           for attempt in {1..9}; do
             if curl --fail --silent --show-error --max-time 10 \
