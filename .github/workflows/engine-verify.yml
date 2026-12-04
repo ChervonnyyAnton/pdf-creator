@@ -33,9 +33,12 @@ jobs:
           cache-dependency-path: engine/package-lock.json
       - run: npm ci
       - run: npm test
-      - run: npm pack
-      - name: Install release archive
-        run: npm install --prefix .package-smoke --ignore-scripts ./local-pdf-engine-3.0.0.tgz
+      - name: Pack and install the release archive
+        shell: bash
+        run: |
+          npm pack
+          archive="$(node -p 'const p = require("./package.json"); p.name + "-" + p.version + ".tgz"')"
+          npm install --prefix .package-smoke --ignore-scripts "./$archive"
       - run: npm exec --prefix .package-smoke -- pdf-engine gui --path
       - run: npm exec --prefix .package-smoke -- pdf-engine --version
       - run: npm exec --prefix .package-smoke -- pdf-engine generate --output smoke.pdf

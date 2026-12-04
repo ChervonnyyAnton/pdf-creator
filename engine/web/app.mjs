@@ -1,6 +1,7 @@
 import { createTemplateCatalog, defaultDocumentValues, editPdf, exportTemplate, generatePdf, inspectPdf } from '../src/index.mjs';
 import { openPdfPreview } from './pdf-viewer.mjs';
 import { normalizedConfig } from '../src/edit-config.mjs';
+import { validatePdfSize } from '../src/pdf-input.mjs';
 import { parseDocument } from 'yaml';
 
 const $ = id => document.getElementById(id);
@@ -598,6 +599,7 @@ sourceInput.addEventListener('change', async event => {
   const previous = edit.output;
   const previousPage = edit.page;
   try {
+    validatePdfSize(file.size);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const info = await inspectPdf(bytes);
     if (request !== sourceRequest) return;

@@ -16,6 +16,8 @@ jobs:
   test:
     name: Test the Pages artifact
     runs-on: ubuntu-latest
+    outputs:
+      engine_sha256: ${{ steps.engine-build.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -54,6 +56,7 @@ jobs:
           name: test-results
           path: test-results/
       - name: Build the unified engine HTML
+        id: engine-build
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         working-directory: engine
         run: |
@@ -62,6 +65,7 @@ jobs:
           npm run test:web
           mkdir -p ../.pages/pdf-creator/engine
           cp dist/offline/index.html ../.pages/pdf-creator/engine/index.html
+          printf 'sha256=%s\n' "$(sha256sum dist/offline/index.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Package the verified Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: tar --directory .pages/pdf-creator --create --file "$RUNNER_TEMP/artifact.tar" .
@@ -95,7 +99,7 @@ jobs:
 
   smoke:
     name: Check PDF output on the public site
-    needs: deploy
+    needs: [test, deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -120,10 +124,18 @@ jobs:
       - name: Verify the public standalone engine route
         env:
           PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+          ENGINE_SHA256: ${{ needs.test.outputs.engine_sha256 }}
         run: |
-          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 4 \
-            "${PAGE_URL%/}/engine/" -o "$RUNNER_TEMP/engine.html"
+          for attempt in {1..9}; do
+            if curl --fail --silent --show-error --max-time 10 \
+                "${PAGE_URL%/}/engine/?release=$GITHUB_SHA" -o "$RUNNER_TEMP/engine.html" &&
+                printf '%s  %s\n' "$ENGINE_SHA256" "$RUNNER_TEMP/engine.html" | sha256sum --check --status; then
+              break
+            fi
+            sleep 4
+          done
           test "$(wc -c < "$RUNNER_TEMP/engine.html")" -gt 1000000
+          printf '%s  %s\n' "$ENGINE_SHA256" "$RUNNER_TEMP/engine.html" | sha256sum --check
           node -e "if (!require('node:fs').readFileSync(process.argv[1], 'utf8').includes('<title>PDF Engine</title>')) process.exit(1)" "$RUNNER_TEMP/engine.html"
       - run: npm test
         timeout-minutes: 12

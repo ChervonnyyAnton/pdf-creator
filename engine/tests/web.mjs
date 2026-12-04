@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { chromium, firefox, webkit } from 'playwright';
@@ -58,7 +60,7 @@ for (const [type, details] of [
     [firefox, { viewport: { width: 1280, height: 850 } }],
     [webkit, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]
 ]) {
-    test(`standalone HTML works offline and matches Node in ${type.name()}`, { timeout: 90_000 }, async () => {
+    test(`standalone HTML works offline and matches Node in ${type.name()}`, { timeout: 90_000 }, async t => {
         const browser = await type.launch();
         try {
             const page = await browser.newPage({ offline: true, ...details });
@@ -117,6 +119,24 @@ for (const [type, details] of [
             await page.getByText('No staged changes', { exact: false }).waitFor();
             const original = await download(page);
             assert.deepEqual(original.bytes, await readFile(fixture));
+
+            const directory = await mkdtemp(join(tmpdir(), 'pdf-browser-limit-'));
+            t.after(() => rm(directory, { recursive: true, force: true }));
+            const tooLarge = join(directory, 'oversized.pdf');
+            await writeFile(tooLarge, '');
+            await truncate(tooLarge, 50 * 1024 ** 2 + 1);
+            await page.evaluate(() => {
+                window.sourceReads = [];
+                const read = File.prototype.arrayBuffer;
+                File.prototype.arrayBuffer = function () {
+                    window.sourceReads.push(this.name);
+                    return read.call(this);
+                };
+            });
+            await page.locator('#source-file').setInputFiles(tooLarge);
+            await page.locator('#source-status').getByText(/between 1 byte and 50 MiB/).waitFor();
+            assert.deepEqual(await page.evaluate(() => window.sourceReads), []);
+            assert.deepEqual((await download(page)).bytes, original.bytes);
 
             const viewerSelector = '#viewer';
             for (const width of [320, 740, 390]) {

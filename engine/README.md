@@ -30,7 +30,7 @@ Build and install an npm archive from this checkout.
 ```sh
 npm ci
 npm pack
-npm install --global ./local-pdf-engine-3.0.0.tgz
+npm install --global ./local-pdf-engine-3.0.1.tgz
 pdf-engine --version
 pdf-engine gui
 ```
