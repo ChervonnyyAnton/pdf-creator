@@ -129,7 +129,7 @@ test('all annotation operations preserve source data and deterministic PDF outpu
 
 test('configuration uses the published schema and honors disabled controls and selective styles', async () => {
     const compiled = await readFile(new URL('../src/edit-validator.mjs', import.meta.url), 'utf8');
-    assert.ok(compiled.includes(validator(editorConfigSchema, { includeErrors: true }).toModule()));
+    assert.ok(compiled.replaceAll('\r\n', '\n').includes(validator(editorConfigSchema, { includeErrors: true }).toModule()));
     const original = await sourcePdf();
     original.addPage([600, 760]);
     original.addPage([600, 760]);
