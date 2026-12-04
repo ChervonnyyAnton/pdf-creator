@@ -25,15 +25,15 @@ const virtual = {
         ';export const creatorFonts = () => [regular, bold];' +
         'export const editorFontBytes = () => Uint8Array.from(atob(regular), character => character.charCodeAt(0));'
 };
-function portableAssets(target) {
-    const setup = target === 'offline' ? `
+function portableAssets() {
+    const setup = `
         import { WorkerMessageHandler } from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
-        export function initializeWorker() {
-            globalThis.pdfjsWorker = { WorkerMessageHandler };
-        }
-    ` : `
         let workerUrl;
         export function initializeWorker(options) {
+            if (location.protocol === 'file:') {
+                globalThis.pdfjsWorker = { WorkerMessageHandler };
+                return;
+            }
             workerUrl ||= URL.createObjectURL(new Blob([${JSON.stringify(workerSource)}], { type: 'text/javascript' }));
             options.workerSrc = workerUrl;
         }
@@ -47,21 +47,6 @@ function portableAssets(target) {
             builder.onLoad({ filter: /.*/, namespace: 'embedded' }, args => ({ contents: args.path === 'preview' ? preview : virtual[args.path], loader: 'js', resolveDir: root }));
         }
     };
-}
-
-function accountSettings() {
-    const url = process.env.PDF_ENGINE_SUPABASE_URL;
-    const publishableKey = process.env.PDF_ENGINE_SUPABASE_PUBLISHABLE_KEY;
-    if (!url && !publishableKey) return null;
-    if (!url || !publishableKey || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey)) {
-        throw new Error('Set both Supabase public build variables with an sb_publishable_ key.');
-    }
-    const address = new URL(url);
-    if (address.protocol !== 'https:' || address.username || address.password ||
-        address.pathname !== '/' || address.search || address.hash) {
-        throw new Error('Use an HTTPS Supabase project origin for the hosted catalog.');
-    }
-    return { url: address.origin, publishableKey };
 }
 
 function escapeHtml(text) {
@@ -106,35 +91,28 @@ async function thirdPartyNotices() {
 }
 
 const targets = process.argv[2] ? [process.argv[2]] : ['offline', 'hosted'];
+if (targets.some(target => !['offline', 'hosted'].includes(target))) throw new Error('Build target must be offline or hosted.');
+const script = await build({
+    entryPoints: [join(root, 'web/main.mjs')],
+    bundle: true,
+    write: false,
+    minify: true,
+    legalComments: 'eof',
+    format: 'esm',
+    target: ['es2022'],
+    logLevel: 'silent',
+    plugins: [portableAssets()]
+});
+const policy = `default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; worker-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'`;
+const headers = '<meta http-equiv="Content-Security-Policy" content="' + policy + '">\n<style>' + css + '</style>';
+const javascript = script.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
+const notices = '<details class="third-party"><summary>Third-party notices</summary><pre>' +
+    escapeHtml(await thirdPartyNotices()) + '</pre></details>';
+const html = template
+    .replace('<link rel="stylesheet" href="./style.css">', () => headers)
+    .replace('<script type="module" src="./app.mjs"></script>', () => notices + '\n<script type="module">' + javascript + '</script>');
 for (const target of targets) {
-    if (!['offline', 'hosted'].includes(target)) throw new Error('Build target must be offline or hosted.');
-    const config = target === 'hosted' ? accountSettings() : null;
-    const entry = config
-        ? `import { accountCatalog } from './app.mjs';
-           import { mountAccountCatalog } from './account.mjs';
-           mountAccountCatalog(accountCatalog, ${JSON.stringify(config)});`
-        : "import './app.mjs';";
-    const script = await build({
-        stdin: { contents: entry, resolveDir: join(root, 'web'), sourcefile: 'entry.mjs' },
-        bundle: true,
-        write: false,
-        minify: true,
-        legalComments: 'eof',
-        format: 'esm',
-        target: ['es2022'],
-        logLevel: 'silent',
-        plugins: [portableAssets(target)]
-    });
     const output = resolve(root, 'dist', target, 'index.html');
-    const connect = config ? config.url : "'none'";
-    const policy = `default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; worker-src blob:; connect-src ${connect}; base-uri 'none'; form-action 'none'`;
-    const headers = '<meta http-equiv="Content-Security-Policy" content="' + policy + '">\n<style>' + css + '</style>';
-    const javascript = script.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-    const notices = '<details class="third-party"><summary>Third-party notices</summary><pre>' +
-        escapeHtml(await thirdPartyNotices()) + '</pre></details>';
-    const html = template
-        .replace('<link rel="stylesheet" href="./style.css">', () => headers)
-        .replace('<script type="module" src="./app.mjs"></script>', () => notices + '\n<script type="module">' + javascript + '</script>');
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, html);
     process.stdout.write(relative(root, output) + '\n');

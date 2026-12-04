@@ -12,6 +12,7 @@ const usage = `pdf-engine ${version}
                   [--disclaimer default|on|off] [--allow-remove-signatures]
   pdf-engine schema [template|editor]
   pdf-engine example [template|editor] [--format yaml|json]
+  pdf-engine gui [--path]
   pdf-engine mcp
   pdf-engine --version
 
@@ -19,7 +20,8 @@ Template, value, operation and settings files can be YAML or JSON.
 Generate and validate use the built-in invoice when no template is supplied.
 Validate builds the PDF in memory. Edit plans are ordered arrays of operations.
 New PDF outputs require an existing directory and a fresh filename.
-Work commands print JSON. The MCP server uses standard input and output.`;
+Work commands print JSON. The MCP server uses standard input and output.
+The GUI opens the bundled offline HTML. Use --path to print its location.`;
 
 const string = { type: 'string' };
 const flag = { type: 'boolean' };
@@ -29,7 +31,8 @@ const commands = {
     validate: { options: documentFlags, count: [0] },
     inspect: { count: [1] },
     edit: { options: { operations: string, config: string, disclaimer: string, 'allow-remove-signatures': flag }, count: [2] },
-    schema: { count: [0, 1] }, example: { options: { format: string }, count: [0, 1] }, mcp: { count: [0] }
+    schema: { count: [0, 1] }, example: { options: { format: string }, count: [0, 1] },
+    gui: { options: { path: flag }, count: [0] }, mcp: { count: [0] }
 };
 
 function argumentsFor(command, args) {
@@ -56,6 +59,7 @@ function argumentsFor(command, args) {
             if (first !== undefined && !['template', 'editor'].includes(first)) throw new Error('Choose template or editor');
             if (values.format !== undefined && !['yaml', 'json'].includes(values.format)) throw new Error('Use --format yaml or json');
             return { target: first ?? 'template', format: values.format ?? 'yaml' };
+        case 'gui': return { printPath: values.path };
         case 'mcp': return {};
     }
 }
@@ -80,6 +84,10 @@ async function main([command, ...args]) {
     if (!input) {
         console.log(usage);
         return;
+    }
+    if (command === 'gui') {
+        const { launchGui } = await import('./gui.mjs');
+        return launchGui(input);
     }
     const { runAction, serveMcp } = await import('./mcp.mjs');
     if (command === 'mcp') return serveMcp(version);

@@ -1,33 +1,17 @@
-import { templateSchema, validateTemplate } from '../src/templates.mjs';
+import { validateCatalogTemplate } from '../src/catalog-template.mjs';
 
 const catalogLimit = 5;
 
-function templateConfig(source) {
-    const config = validateTemplate(source);
-    if (Object.keys(config).some(key => !Object.hasOwn(templateSchema.properties, key))) {
-        throw new Error('Save only a template configuration using the documented template keys.');
-    }
-    return config;
-}
-
-/** Hosted-only client. Tokens live in this tab's memory and requests follow explicit account actions. */
-export function createAccountCatalog({ url, publishableKey, fetch: request = globalThis.fetch }) {
-    const project = new URL(url);
-    const local = ['127.0.0.1', 'localhost', '[::1]'].includes(project.hostname);
-    if ((project.protocol !== 'https:' && !(local && project.protocol === 'http:')) ||
-        project.username || project.password || project.pathname !== '/' || project.search || project.hash ||
-        !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey)) {
-        throw new Error('Configure a Supabase project URL and its public publishable key.');
-    }
+/** Tokens live in this tab's memory and requests follow explicit account actions. */
+export function createAccountCatalog({ endpoint, fetch: request = globalThis.fetch }) {
     let session;
     let pendingRefresh;
 
-    async function send(path, { method = 'GET', body, token } = {}) {
-        const headers = { apikey: publishableKey };
+    async function send(action, { body = {}, token } = {}) {
+        const headers = { 'Content-Type': 'application/json' };
         if (token) headers.Authorization = 'Bearer ' + token;
-        if (body !== undefined) headers['Content-Type'] = 'application/json';
-        const response = await request(new URL(path, project.origin), {
-            method, headers, body: JSON.stringify(body), credentials: 'omit',
+        const response = await request(endpoint, {
+            method: 'POST', headers, body: JSON.stringify({ action, ...body }), credentials: 'omit',
             cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer'
         });
         if (!response.ok) {
@@ -54,8 +38,8 @@ export function createAccountCatalog({ url, publishableKey, fetch: request = glo
         const previous = session;
         if (!previous) throw new Error('Sign in to use your private templates.');
         if (previous.expires > Date.now() + 30000) return previous.access;
-        pendingRefresh ??= send('/auth/v1/token?grant_type=refresh_token', {
-            method: 'POST', body: { refresh_token: previous.refresh }
+        pendingRefresh ??= send('refresh', {
+            body: { refresh_token: previous.refresh }
         }).then(data => {
             if (session !== previous) throw new Error('Sign in again to continue.');
             acceptSession(data);
@@ -67,38 +51,37 @@ export function createAccountCatalog({ url, publishableKey, fetch: request = glo
         return pendingRefresh;
     }
 
-    const record = id => '/rest/v1/saved_templates?' + new URLSearchParams({ id: 'eq.' + id });
     return {
         get signedIn() { return Boolean(session); },
         requestCode(email) {
-            return send('/auth/v1/otp', { method: 'POST', body: { email, create_user: true } });
+            return send('requestCode', { body: { email } });
         },
         async signIn(email, token) {
-            acceptSession(await send('/auth/v1/verify', { method: 'POST', body: { type: 'email', email, token } }));
+            acceptSession(await send('signIn', { body: { email, token } }));
         },
         async signOut() {
             if (!session) return;
             try {
                 const token = await accessToken();
-                await send('/auth/v1/logout?scope=local', { method: 'POST', token });
+                await send('signOut', { token });
             } finally { session = undefined; }
         },
         async list() {
-            return send('/rest/v1/saved_templates?select=id,name&order=name.asc,id.asc', { token: await accessToken() });
+            return send('list', { token: await accessToken() });
         },
         async save(source) {
-            const config = templateConfig(source);
-            return send('/rest/v1/rpc/save_template', {
-                method: 'POST', token: await accessToken(), body: { template_config: config }
+            const config = validateCatalogTemplate(source);
+            return send('save', {
+                token: await accessToken(), body: { template_config: config }
             });
         },
         async load(id) {
-            const rows = await send(record(id) + '&select=config', { token: await accessToken() });
+            const rows = await send('load', { token: await accessToken(), body: { id } });
             if (!rows.length) throw new Error('That template is no longer in your catalog.');
-            return templateConfig(rows[0].config);
+            return validateCatalogTemplate(rows[0].config);
         },
         async remove(id) {
-            await send(record(id), { method: 'DELETE', token: await accessToken() });
+            await send('remove', { token: await accessToken(), body: { id } });
         }
     };
 }

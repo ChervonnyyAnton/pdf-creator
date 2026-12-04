@@ -10,7 +10,7 @@ PDF Engine creates documents from YAML or JSON templates and edits existing PDFs
 
 ## Browser workspace
 
-Open the standalone `pdf-engine.html` in your browser when it is available from the release. The file includes the application, fonts and PDF viewer. It works offline and can be copied to another device. [Releases](../../releases)
+Run `pdf-engine gui` after installing the npm package, or open the release file `pdf-engine.html` directly in your browser. The file includes the application, fonts and PDF viewer. It works offline and can be copied to another device. Use `pdf-engine gui --path` to locate the packaged HTML on a headless machine. [Releases](../../releases)
 
 To build the workspace from a checkout, use Node.js 22 or later.
 
@@ -21,7 +21,7 @@ npm run build -- offline
 
 Open `dist/offline/index.html` in a browser. Choose **Load template** in **Create** or **Choose PDF** in **Edit**.
 
-PDFs, entered values and edits stay on your device. Imported templates and form drafts stay in the current page session. A hosted deployment can offer **Private templates** through Supabase. Signing in lets you explicitly save template configurations, including their defaults, and load them in another session. [Vercel and Supabase setup](docs/hosting.md)
+PDFs, entered values and edits stay on your device. Imported templates and form drafts stay in the current page session. The same HTML detects a compatible same-origin catalog backend when served over HTTP or HTTPS. If available, it offers **Private templates** through Supabase. Signing in lets you explicitly save template configurations, including their defaults, and load them in another session. [Vercel and Supabase setup](docs/hosting.md)
 
 ## Command line
 
@@ -32,6 +32,7 @@ npm ci
 npm pack
 npm install --global ./local-pdf-engine-3.0.0.tgz
 pdf-engine --version
+pdf-engine gui
 ```
 
 The same `local-pdf-engine-<version>.tgz` will be installable from a release download when published. Use its local path with `npm install --global`. After installation, the CLI runs offline with Node.js. [Releases](../../releases)

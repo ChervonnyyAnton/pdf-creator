@@ -44,18 +44,20 @@ jobs:
           archive="local-pdf-engine-$version.tgz"
           mv release/index.html release/pdf-engine.html
           npm pack --pack-destination release
+          cmp release/pdf-engine.html dist/offline/index.html
           npm install --prefix release-smoke --ignore-scripts "release/$archive"
+          npm --prefix release-smoke exec -- pdf-engine gui --path
           npm --prefix release-smoke exec -- pdf-engine generate --output release-smoke/invoice.pdf
           cd release
           sha256sum "$archive" pdf-engine.html > SHA256SUMS
           {
             echo 'PDF Engine combines template-based creation and PDF editing in one local engine.'
             echo
-            echo 'Use Node.js 22 or later to install the local CLI and standard stdio MCP server.'
+            echo 'Use Node.js 22 or later to install the local GUI, CLI and standard stdio MCP server.'
             echo
             echo '```sh'
             echo "npm install -g https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/$archive"
-            echo 'pdf-engine --help'
+            echo 'pdf-engine gui'
             echo 'pdf-engine mcp'
             echo '```'
             echo
