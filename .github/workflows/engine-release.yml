@@ -45,7 +45,7 @@ jobs:
           mv release/index.html release/pdf-engine.html
           npm pack --pack-destination release
           cmp release/pdf-engine.html dist/offline/index.html
-          npm install --prefix release-smoke --ignore-scripts "release/$archive"
+          npm install --prefix release-smoke --ignore-scripts "./release/$archive"
           npm --prefix release-smoke exec -- pdf-engine gui --path
           npm --prefix release-smoke exec -- pdf-engine generate --output release-smoke/invoice.pdf
           cd release
