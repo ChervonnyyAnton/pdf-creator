@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import instrument from 'istanbul-lib-instrument';
 
 const root = new URL('../', import.meta.url);
-export const appName = JSON.parse(readFileSync(new URL('package.json', root), 'utf8')).name;
+export const appName = 'pdf-creator';
 export const appSource = appName === 'pdf-editor' ? 'editor.mjs' : 'index.html';
 const scripts = /(<script\b([^>]*)>)([\s\S]*?)(<\/script\s*>)/gi;
 const vendorScripts = appName === 'pdf-editor'

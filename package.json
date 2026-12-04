@@ -1,15 +1,17 @@
 {
-  "name": "pdf-creator",
-  "version": "2.0.0",
-  "description": "Config-driven PDF document generator",
-  "main": "index.js",
+  "name": "pdf-creator-local",
+  "version": "2.1.0",
+  "description": "Local PDF generation from YAML and JSON templates through a command line or MCP.",
   "scripts": {
     "lint": "node lint.js",
     "perf": "bash run-perf.sh",
     "build": "node build.mjs",
     "test": "playwright test",
     "serve": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory .pages",
-    "verify:evidence": "node tests/verify-evidence.mjs"
+    "verify:evidence": "node tests/verify-evidence.mjs",
+    "prepack": "npm run build",
+    "test:local": "npm run build && node --test tests/local.test.mjs",
+    "test:package": "node --test tests/local-package.test.mjs"
   },
   "type": "module",
   "devDependencies": {
@@ -17,14 +19,34 @@
     "@playwright/test": "^1.65.1",
     "axe-core": "^4.14.1",
     "axe-playwright": "^2.2.2",
-    "istanbul-lib-coverage": "3.2.2",
-    "istanbul-lib-instrument": "6.0.3"
-  },
-  "dependencies": {
     "dejavu-fonts-ttf": "2.37.3",
+    "istanbul-lib-coverage": "3.2.2",
+    "istanbul-lib-instrument": "6.0.3",
     "jspdf": "4.2.1",
     "jspdf-autotable": "5.0.9",
-    "pdfjs-dist": "6.5.438",
-    "yaml": "2.9.1"
+    "pdfjs-dist": "6.5.438"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "playwright": "1.65.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "pdf-creator": "./local/cli.mjs"
+  },
+  "files": [
+    "local/",
+    ".pages/pdf-creator/",
+    "HOWTO.md",
+    "agent/certificate.yaml",
+    "agent/values.json"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ChervonnyyAnton/pdf-creator.git"
   }
 }

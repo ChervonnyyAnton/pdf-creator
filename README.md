@@ -13,7 +13,11 @@ Templates and entered values stay in the current browser tab. Reloading clears t
 
 Browser agents can follow the same workflow using the UI labels in the browser instructions or the runnable Playwright example. [Browser instructions](llms.txt) · [Agent example](agent/README.md)
 
-## Run locally
+## Local CLI and MCP
+
+Create and validate PDFs from a terminal or a local MCP client. The package uses the same templates, form validation and rendering as the browser. After installing the package and Chromium, document generation works offline. [Installation, values files and OpenCode setup](local/README.md)
+
+## Run the browser app locally
 
 Install Node.js 24 and Python 3, then run these commands from the repository root.
 
@@ -24,6 +28,6 @@ npm run serve
 
 Open `http://127.0.0.1:4173/pdf-creator/`. To build the static site without starting a server, run `npm run build`. The output is in `.pages/pdf-creator/`.
 
-Run `npm run lint` and `npm test` to check the project. The PDF tests require Poppler. To run the three-browser matrix, install the Playwright browsers with `npx playwright install chromium firefox webkit`, then run `PDF_BROWSER_MATRIX=1 npm test`.
+Run `npm run lint` and `npm test` to check the browser app. Run `npm run test:package` to verify installation, the CLI and MCP over stdio. Run `npm run test:local` to compare local output with a browser export. The PDF comparison tests require Poppler. To run the three-browser matrix, install the Playwright browsers with `npx playwright install chromium firefox webkit`, then run `PDF_BROWSER_MATRIX=1 npm test`.
 
 [Test evidence](docs/test-evidence.md) · [Specification](docs/specification.md)

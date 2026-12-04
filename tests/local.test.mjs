@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { promisify } from 'node:util';
+import { stringify } from 'yaml';
+import { createDocument } from '../local/create.mjs';
+import { readValues } from '../local/inputs.mjs';
+import { withLocalPage } from '../local/site.mjs';
+
+const exec = promisify(execFile);
+const field = (id, label, type, options = {}) => ({ id, label, type, ...options });
+const template = {
+    name: 'Lab record',
+    filename: 'Record-{{serial}}',
+    sections: [{
+        id: 'details',
+        label: 'Details',
+        fields: [
+            field('serial', 'Serial number', 'text', { required: true }),
+            field('notes', 'Notes', 'textarea'),
+            field('count', 'Count', 'number'),
+            field('recordDate', 'Date', 'date'),
+            field('status', 'Status', 'select', { options: [{ value: 'ready', label: 'Ready to file' }] }),
+            field('email', 'Email', 'email'),
+            field('phone', 'Phone', 'phone'),
+            field('mobile', 'Mobile', 'tel')
+        ]
+    }],
+    toggles: {
+        showNotes: { label: 'Show notes', checked: false },
+        showTable: { label: 'Show samples', checked: true }
+    },
+    customFields: { enabled: true, sectionIds: ['details'], maxFields: 1 },
+    table: {
+        label: 'Samples',
+        columns: [
+            field('sample', 'Sample', 'text', { required: true }),
+            field('amount', 'Amount', 'number'),
+            field('quality', 'Quality', 'select', { options: [{ value: 'high', label: 'High' }] })
+        ],
+        rows: [{ sample: 'Starter row', amount: '1' }]
+    },
+    layout: {
+        header: [{ text: 'Laboratory record', style: 'heading' }],
+        body: [
+            'Serial {{serial}}',
+            { text: '{{notes}}', when: 'showNotes' },
+            'Count {{count}} | Date {{recordDate}} | {{status}}',
+            '{{email}} | {{phone}} | {{mobile}}',
+            { table: true, when: 'showTable' },
+            { customFields: true }
+        ],
+        footer: ['End of record']
+    }
+};
+const values = {
+    fields: {
+        serial: '00152020260240000001',
+        notes: 'Optional multiline note\nSecond line',
+        count: '15',
+        recordDate: '2026-10-24',
+        status: 'ready',
+        email: 'lab@example.com',
+        phone: '+43123456789',
+        mobile: '+436501234567'
+    },
+    toggles: { showNotes: true },
+    rows: [
+        { sample: 'Specimen A', amount: '1', quality: 'high' },
+        { sample: 'Specimen B', amount: '2', quality: 'high' }
+    ],
+    customFields: { details: [{ name: 'Origin', value: 'North lab' }] }
+};
+
+test('JSON and YAML value readers preserve text and reject inexact numbers', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-input-'));
+    t.after(() => rm(dir, { force: true, recursive: true }));
+    const json = join(dir, 'values.json');
+    const yaml = join(dir, 'values.yaml');
+    await writeFile(json, '{"fields":{"n":1.20,"note":"00152020260240000001"}}');
+    await writeFile(yaml, 'fields: { n: 1.20, note: "00152020260240000001" }');
+    assert.deepEqual(await readValues({ valuesPath: json }), await readValues({ valuesPath: yaml }));
+    for (const raw of ['9007199254740993', '1.0000000000000001', '1e500']) {
+        await writeFile(json, '{"fields":{"n":' + raw + '}}');
+        await writeFile(yaml, 'fields: { n: ' + raw + ' }');
+        await assert.rejects(readValues({ valuesPath: json }), /Unrepresentable number/);
+        await assert.rejects(readValues({ valuesPath: yaml }), /Unrepresentable number/);
+    }
+    await assert.rejects(readValues({ values: { fields: { n: 3 } } }), /Invalid values at fields.n/);
+    await assert.rejects(readValues({ values: {}, valuesPath: json }), /either values or valuesPath/);
+});
+
+test('local output matches a manually completed browser form, including custom values and rows', { timeout: 60_000 }, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-parity-'));
+    t.after(() => rm(dir, { force: true, recursive: true }));
+    const templatePath = join(dir, 'record.json');
+    const valuesPath = join(dir, 'values.yaml');
+    const outputPath = join(dir, 'local.pdf');
+    const browserPath = join(dir, 'browser.pdf');
+    await writeFile(templatePath, JSON.stringify(template));
+    await writeFile(valuesPath, stringify(values));
+
+    const output = await createDocument({ templatePath, valuesPath, outputPath });
+    assert.equal(output.filename, 'Record-00152020260240000001.pdf');
+    await withLocalPage(async page => {
+        await page.locator('#patternSelect option').first().waitFor({ state: 'attached' });
+        await page.getByLabel('Load template (YAML or JSON)', { exact: true }).setInputFiles(templatePath);
+        await page.locator('#patternSelect option:checked').filter({ hasText: 'Lab record' }).waitFor({ state: 'attached' });
+        await page.getByRole('button', { name: 'Show optional fields' }).click();
+        for (const definition of template.sections[0].fields) {
+            const control = page.getByLabel(definition.label, { exact: true });
+            if (definition.type === 'select') await control.selectOption(values.fields[definition.id]);
+            else await control.fill(values.fields[definition.id]);
+        }
+        await page.getByRole('checkbox', { name: 'Show notes' }).check();
+        await page.getByRole('button', { name: 'Remove row' }).click();
+        for (const [index, row] of values.rows.entries()) {
+            await page.getByRole('button', { name: 'Add row' }).click();
+            const editor = page.getByRole('group', { name: 'Row ' + (index + 1), exact: true });
+            await editor.getByLabel('Sample', { exact: true }).fill(row.sample);
+            await editor.getByLabel('Amount', { exact: true }).fill(row.amount);
+            await editor.getByLabel('Quality', { exact: true }).selectOption(row.quality);
+        }
+        await page.getByRole('button', { name: 'Add field' }).click();
+        await page.getByLabel('Field name', { exact: true }).fill('Origin');
+        await page.getByLabel('Field value', { exact: true }).fill('North lab');
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+        ]);
+        assert.equal(download.suggestedFilename(), output.filename);
+        await download.saveAs(browserPath);
+    });
+
+    const text = async path => (await exec('pdftotext', ['-layout', path, '-'])).stdout;
+    const rendered = await text(outputPath);
+    assert.equal(rendered, await text(browserPath));
+    const raster = async path => (await exec('pdftoppm', [
+        '-r', '90', '-png', '-singlefile', path
+    ], { encoding: 'buffer', maxBuffer: 8 * 1024 * 1024 })).stdout;
+    const pixels = await raster(outputPath);
+    assert.ok(pixels.length > 1000);
+    assert.deepEqual(pixels, await raster(browserPath));
+    for (const visible of [
+        values.fields.serial, 'Optional multiline note', 'Second line', 'Ready to file',
+        values.fields.email, values.fields.phone, values.fields.mobile, 'Specimen A', 'Specimen B', 'North lab'
+    ]) assert.ok(rendered.includes(visible), 'Missing PDF text: ' + visible);
+    assert.doesNotMatch(rendered, /Starter row/);
+    const hidden = join(dir, 'hidden.pdf');
+    const hiddenValues = { ...values, rows: [], toggles: { showNotes: false, showTable: false } };
+    await createDocument({ templatePath, values: hiddenValues, outputPath: hidden });
+    assert.doesNotMatch(await text(hidden), /Optional multiline note|Starter row|Specimen A|Specimen B/);
+});
+
+test('invalid template bytes and form input fail before the output file is created', { timeout: 60_000 }, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-invalid-'));
+    t.after(() => rm(dir, { force: true, recursive: true }));
+    const templatePath = join(dir, 'record.json');
+    const invalidTemplate = join(dir, 'invalid.json');
+    const outputPath = join(dir, 'invalid.pdf');
+    await writeFile(templatePath, JSON.stringify(template));
+    await writeFile(invalidTemplate, JSON.stringify(template).replace('"maxFields":1', '"maxFields":9007199254740993'));
+    await assert.rejects(createDocument({ templatePath: invalidTemplate, values, outputPath }), /supported numeric precision/);
+
+    const fail = (patch, pattern) => assert.rejects(createDocument({ templatePath, values: { ...values, ...patch }, outputPath }), pattern);
+    await fail({ fields: { ...values.fields, serial: null } }, /Check field: Serial number/);
+    await fail({ fields: { ...values.fields, email: 'invalid' } }, /Check field: Email/);
+    await fail({ fields: { ...values.fields, status: 'unknown' } }, /Invalid value for field status/);
+    await fail({ fields: { unknown: 'unknown' } }, /Unknown field: unknown/);
+    await fail({ toggles: { unknown: false } }, /Unknown toggle: unknown/);
+    await fail({ rows: [{ unknown: 'unknown' }] }, /Unknown column unknown in row 1/);
+    await fail({ rows: [] }, /Add at least one row/);
+    await fail({ customFields: { details: [values.customFields.details[0], {}] } }, /Custom field limit reached/);
+    await assert.rejects(access(outputPath), { code: 'ENOENT' });
+});
