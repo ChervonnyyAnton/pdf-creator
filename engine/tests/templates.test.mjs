@@ -89,6 +89,46 @@ test('document preparation follows field and row defaults, visibility, and custo
     assert.throws(() => prepareDocument(record, { fields, customFields: { other: [{}] } }), /Custom fields are unavailable/);
 });
 
+test('download names remain valid across filesystems and preserve complete Unicode characters', () => {
+    const template = { name: 'Report', layout: { header: [], body: ['Document'], footer: [] } };
+    const filenameFor = filename => {
+        const { template: compiled, data } = prepareDocument({ ...template, filename });
+        return invoiceDownloadName(compiled, data);
+    };
+    assert.equal(filenameFor('CON.pdf'), '_CON.pdf');
+    assert.equal(filenameFor('LPT¹.example.pdf'), '_LPT¹.example.pdf');
+    assert.equal(filenameFor('AUX Draft.pdf'), 'AUX Draft.pdf');
+    assert.equal(filenameFor('.pdf'), 'document.pdf');
+    assert.equal(filenameFor('Report. .pdf'), 'Report.pdf');
+    const unicode = filenameFor('a'.repeat(99) + '😀');
+    assert.equal(unicode, 'a'.repeat(99) + '😀.pdf');
+    const multibyte = filenameFor('😀'.repeat(100));
+    assert.equal(multibyte, '😀'.repeat(62) + '.pdf');
+    assert.ok(new TextEncoder().encode(multibyte).length <= 255);
+});
+
+test('select values and starting rows reject ambiguous or invalid template data', () => {
+    const template = structuredClone(record);
+    const state = template.sections[0].fields.at(-1);
+    state.options = [{ value: 1, label: 'Number' }, { value: '1', label: 'String' }];
+    delete state.default;
+    assert.throws(() => validateTemplate(template), /Duplicate choice value for Status/);
+    for (const [row, message] of [
+        [{ misspelled: 'Ada' }, /Unknown column in starting row 1/],
+        [{ person: { name: 'Ada' } }, /Invalid value for person in starting row 1/],
+    ]) {
+        assert.throws(() => validateTemplate({ ...record, table: { ...record.table, rows: [row] } }), message);
+    }
+    const table = {
+        ...record.table,
+        columns: [{ ...record.table.columns[0], default: 'Ada' }, {
+            id: 'attendance', type: 'select', label: 'Attendance', options: [{ value: 'ready', label: 'Ready' }]
+        }],
+        rows: [{ person: null, attendance: null }]
+    };
+    assert.deepEqual(defaultDocumentValues({ ...record, table }).rows, [{ person: 'Ada', attendance: 'ready' }]);
+});
+
 test('invoices preserve quantity and amount precision and reject invalid VAT', () => {
     const initial = prepareDocument();
     assert.equal(calcTotals(initial.data.items).total, 120);

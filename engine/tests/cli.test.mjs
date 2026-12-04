@@ -83,6 +83,15 @@ test('CLI exposes examples and schemas, rejects bad inputs and protects existing
     const bytes = await readFile(output);
     await assert.rejects(cli('edit', output, output, '--disclaimer', 'off'), /already exists/i);
     assert.deepEqual(await readFile(output), bytes);
+    const config = file('duplicate-settings.json');
+    await writeFile(config, '{"schemaVersion":1,"disclaimer":{"text":"Notice"},"editor":{},"ed\\u0069tor":{}}');
+    const plan = file('duplicate-plan.json');
+    await writeFile(plan, '[{"type":"rotate","page":2,"page":1,"degrees":90}]');
+    const edited = file('edited.pdf');
+    for (const [option, path] of [['--config', config], ['--operations', plan]]) {
+        await assert.rejects(cli('edit', output, edited, option, path, '--disclaimer', 'off'), /Duplicate JSON key/);
+        await assert.rejects(readFile(edited), { code: 'ENOENT' });
+    }
 });
 
 test('signed input remains intact and an edited copy requires explicit signature consent', async t => {

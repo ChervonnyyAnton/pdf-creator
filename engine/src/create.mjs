@@ -41,7 +41,7 @@ function resolveDocumentLayout(template, data, toggles) {
     function resolve(value) {
         if (value === null) return null;
         const node = typeof value === 'string' ? { text: value } : value;
-        if (node.when && !(toggles.get(node.when) ?? values[node.when])) return null;
+        if (node.when && !(toggles.get(node.when) ?? data.fields[node.when])) return null;
         if (node.columns) {
             const cells = node.columns.map(resolve);
             return cells.some(Boolean) ? { columns: cells } : null;

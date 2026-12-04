@@ -127,6 +127,17 @@ test('all annotation operations preserve source data and deterministic PDF outpu
     assert.equal(output.getPage(1).getRotation().angle, 180);
 });
 
+test('only closed shapes accept a six-digit fill color', async () => {
+    const document = await sourcePdf();
+    document.addPage([300, 240]);
+    const input = await document.save();
+    const mark = { from: [0.2, 0.3], to: [0.8, 0.7] };
+    for (const type of ['rectangle', 'ellipse']) {
+        await assert.rejects(overlay(input, [{ type, ...mark, fillColor: 'red' }]), /fillColor/);
+    }
+    await assert.rejects(overlay(input, [{ type: 'arrow', ...mark, fillColor: '#ff0000' }]), /fillColor/);
+});
+
 test('configuration uses the published schema and honors disabled controls and selective styles', async () => {
     const compiled = await readFile(new URL('../src/edit-validator.mjs', import.meta.url), 'utf8');
     assert.ok(compiled.replaceAll('\r\n', '\n').includes(validator(editorConfigSchema, { includeErrors: true }).toModule()));

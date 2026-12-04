@@ -138,6 +138,33 @@ for (const [type, details] of [
             assert.deepEqual(await page.evaluate(() => window.sourceReads), []);
             assert.deepEqual((await download(page)).bytes, original.bytes);
 
+            await page.evaluate(() => {
+                const read = File.prototype.arrayBuffer;
+                File.prototype.arrayBuffer = async function () {
+                    if (this.name === 'pending.pdf') await new Promise(resolve => { window.resumeSourceRead = resolve; });
+                    return read.call(this);
+                };
+            });
+            await page.locator('#source-file').setInputFiles({
+                name: 'pending.pdf', mimeType: 'application/pdf', buffer: await readFile(fixture)
+            });
+            await page.waitForFunction(() => typeof window.resumeSourceRead === 'function');
+            await page.getByRole('link', { name: 'Create', exact: true }).click();
+            assert.equal(await page.getByRole('button', { name: 'Download PDF' }).isEnabled(), true);
+            await page.getByRole('link', { name: 'Edit', exact: true }).click();
+            assert.equal(await page.getByRole('button', { name: 'Download PDF' }).isDisabled(), true);
+            await page.evaluate(() => window.resumeSourceRead());
+            await page.locator('#source-name').getByText(/pending\.pdf/).waitFor();
+            await page.locator('#canvas-wrap').waitFor();
+            assert.equal(await page.getByRole('button', { name: 'Download PDF' }).isEnabled(), true);
+            await page.locator('#editor-config-file').setInputFiles({
+                name: 'duplicate.json',
+                mimeType: 'application/json',
+                buffer: Buffer.from('{"schemaVersion":1,"disclaimer":{"text":"Notice"},"editor":{},"editor":{}}')
+            });
+            await page.locator('#editor-config-status').getByText(/Duplicate JSON key/).waitFor();
+            await page.locator('#editor-config-name').getByText('Using default settings.').waitFor();
+
             const viewerSelector = '#viewer';
             for (const width of [320, 740, 390]) {
                 await page.setViewportSize({ width, height: 844 });

@@ -13,6 +13,7 @@ const coordinate = z.number().check(z.minimum(0), z.maximum(1));
 const point = z.tuple([coordinate, coordinate]);
 const page = z._default(z.int().check(z.positive()), 1);
 const mark = { page, from: point, to: point, color: z.optional(color) };
+const closedShape = { ...mark, fillColor: z.optional(color) };
 
 const operation = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('text'), page, at: point, text: z.string().check(z.refine(value => value.trim().length > 0)),
@@ -20,8 +21,8 @@ const operation = z.discriminatedUnion('type', [
         size: z.optional(z.int().check(z.minimum(1), z.maximum(99))), color: z.optional(color) }),
     z.strictObject({ type: z.literal('highlight'), ...mark }),
     z.strictObject({ type: z.literal('underline'), ...mark }),
-    z.strictObject({ type: z.literal('rectangle'), ...mark }),
-    z.strictObject({ type: z.literal('ellipse'), ...mark }),
+    z.strictObject({ type: z.literal('rectangle'), ...closedShape }),
+    z.strictObject({ type: z.literal('ellipse'), ...closedShape }),
     z.strictObject({ type: z.literal('arrow'), ...mark }),
     z.strictObject({ type: z.literal('rotate'), page, degrees: z.union([z.literal(90), z.literal(180), z.literal(270)]) }),
     z.strictObject({ type: z.literal('undo') }),
@@ -190,6 +191,7 @@ function markEdit(op, viewport, areas, settings) {
     return {
         type: tool, shape, page: op.page - 1, unit: viewport.unit,
         color: op.color ?? colorValue(settings[tool].defaultColor, '#000000'),
+        fillColor: op.fillColor,
         opacity: typeof settings.highlight.opacity === 'number' ? clamp(settings.highlight.opacity) : 0.4,
         start: pdfPoint(viewport, start.x, start.y), end: pdfPoint(viewport, end.x, end.y),
     };

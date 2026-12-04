@@ -2,7 +2,7 @@ import { createTemplateCatalog, defaultDocumentValues, editPdf, exportTemplate, 
 import { openPdfPreview } from './pdf-viewer.mjs';
 import { normalizedConfig } from '../src/edit-config.mjs';
 import { validatePdfSize } from '../src/pdf-input.mjs';
-import { parseDocument } from 'yaml';
+import { parseConfigInput } from '../src/config-input.mjs';
 
 const $ = id => document.getElementById(id);
 const select = $('template-select');
@@ -19,6 +19,8 @@ const sourceInput = $('source-file');
 const editTool = $('edit-tool');
 const placementHelp = $('placement-help');
 const color = $('edit-color');
+const fillShape = $('fill-shape');
+const fillColor = $('fill-color');
 
 function node(tag, properties = {}, children = []) {
   const element = document.createElement(tag);
@@ -54,6 +56,7 @@ let canvasReady = false;
 let renderRevision = 0;
 let documentCount = 0;
 let busy = false;
+let loadingSource = false;
 let armed = false;
 let drag = null;
 let lastViewerWidth = 0;
@@ -283,34 +286,38 @@ function invalidate(state) {
   updateActions();
 }
 
+function workPending() { return busy || (mode === 'edit' && loadingSource); }
+
 function updateActions() {
   const editing = mode === 'edit';
-  refresh.disabled = busy || (editing && !edit.source);
-  $('editor-config-file').disabled = editing && busy;
-  $('reset-editor-config').disabled = editing && busy;
-  $('disclaimer').disabled = editing && busy;
-  $('signature-consent').disabled = editing && busy;
-  download.disabled = busy || (editing && !edit.source);
-  $('undo').disabled = busy || !edit.source?.operations.length;
-  $('place').disabled = busy || !canvasReady || !editTool.value;
-  $('rotate').disabled = busy || !canvasReady || edit.settings.editor.page.rotation === false;
-  $('coordinate-form').querySelector('button').disabled = busy || !canvasReady || !editTool.value;
+  const pending = workPending();
+  viewer.setAttribute('aria-busy', String(pending));
+  refresh.disabled = pending || (editing && !edit.source);
+  $('editor-config-file').disabled = editing && pending;
+  $('reset-editor-config').disabled = editing && pending;
+  $('disclaimer').disabled = editing && pending;
+  $('signature-consent').disabled = editing && pending;
+  download.disabled = pending || (editing && !edit.source);
+  $('undo').disabled = pending || !edit.source?.operations.length;
+  $('place').disabled = pending || !canvasReady || !editTool.value;
+  $('rotate').disabled = pending || !canvasReady || edit.settings.editor.page.rotation === false;
+  $('coordinate-form').querySelector('button').disabled = pending || !canvasReady || !editTool.value;
   pageControls();
   $('canvas-wrap').classList.toggle('placing', armed);
 }
 
 function setBusy(next) {
   busy = next;
-  viewer.setAttribute('aria-busy', String(busy));
   updateActions();
 }
 
 function pageControls() {
   $('page-controls').hidden = !documentCount;
   const navigationDisabled = mode === 'edit' && edit.settings.editor.page.navigation === false;
-  $('previous').disabled = busy || navigationDisabled || viewState().page <= 1;
-  $('next').disabled = busy || navigationDisabled || viewState().page >= documentCount;
-  zoom.disabled = busy || (mode === 'edit' && edit.settings.editor.page.zoom === false);
+  const pending = workPending();
+  $('previous').disabled = pending || navigationDisabled || viewState().page <= 1;
+  $('next').disabled = pending || navigationDisabled || viewState().page >= documentCount;
+  zoom.disabled = pending || (mode === 'edit' && edit.settings.editor.page.zoom === false);
   $('page-count').textContent = documentCount ? `Page ${viewState().page} of ${documentCount}` : '';
 }
 
@@ -442,7 +449,7 @@ function markFieldError(message) {
 let actionRequest = 0;
 
 async function perform({ downloadFile = false, operations, silent = false, scrollOnReady = false } = {}) {
-  if (busy) return;
+  if (workPending()) return;
   const request = ++actionRequest;
   const state = viewState();
   const currentMode = mode;
@@ -591,10 +598,11 @@ sourceInput.addEventListener('change', async event => {
   event.currentTarget.value = '';
   if (!file) return;
   const request = ++sourceRequest;
-  const action = ++actionRequest;
+  ++actionRequest;
+  loadingSource = true;
   const notice = $('source-status');
   clearPlacement();
-  setBusy(true);
+  setBusy(false);
   status(notice, `Opening ${file.name}…`);
   const previous = edit.output;
   const previousPage = edit.page;
@@ -605,17 +613,17 @@ sourceInput.addEventListener('change', async event => {
     if (request !== sourceRequest) return;
     const name = file.name.replace(/\.pdf$/i, '') || 'document';
     const output = { bytes, filename: file.name, original: true };
-    if (mode === 'edit') {
+    while (mode === 'edit') {
+      const currentAction = actionRequest;
       edit.page = 1;
       status(previewStatus);
-      if (!await showView(output)) {
-        if (request !== sourceRequest) return;
-        if (mode === 'edit') {
-          edit.page = previousPage;
-          await showView(previous);
-          throw new Error('This PDF could not be displayed. Choose another PDF.');
-        }
-      }
+      const shown = await showView(output);
+      if (request !== sourceRequest) return;
+      if (currentAction !== actionRequest) continue;
+      if (shown) break;
+      edit.page = previousPage;
+      await showView(previous);
+      throw new Error('This PDF could not be displayed. Choose another PDF.');
     }
     if (request !== sourceRequest) return;
     edit.source = { bytes, info, operations: [], outputName: `${name}-edited.pdf` };
@@ -633,16 +641,24 @@ sourceInput.addEventListener('change', async event => {
   } catch (error) {
     if (request === sourceRequest) status(notice, messageFor(error), 'error');
   } finally {
-    if (action === actionRequest) setBusy(false);
+    if (request === sourceRequest) {
+      loadingSource = false;
+      updateActions();
+    }
   }
 });
 
 let colorByTool = {};
+const canFill = type => type === 'rectangle' || type === 'ellipse';
+const updateFillControl = () => { fillColor.disabled = !canFill(editTool.value) || !fillShape.checked; };
 color.addEventListener('input', () => { colorByTool[editTool.value] = color.value; });
+fillShape.addEventListener('change', updateFillControl);
 function updateToolFields() {
   clearPlacement();
   const text = editTool.value === 'text';
   $('text-options').hidden = !text;
+  $('shape-options').hidden = !canFill(editTool.value);
+  updateFillControl();
   $('end-coordinates').hidden = text;
   $('position-end-x').disabled = text;
   $('position-end-y').disabled = text;
@@ -654,7 +670,7 @@ function updateToolFields() {
 editTool.addEventListener('change', updateToolFields);
 
 function canEdit() {
-  if (busy || !edit.source || !canvasReady) return false;
+  if (workPending() || !edit.source || !canvasReady) return false;
   if (edit.source.info.signed && !$('signature-consent').checked) {
     status(placementHelp, 'Allow signature removal in Output options before placing edits.', 'error');
     return false;
@@ -673,7 +689,7 @@ function canEdit() {
 function draftOperation() {
   const type = editTool.value;
   const base = { type, page: edit.page, color: color.value };
-  if (type !== 'text') return base;
+  if (type !== 'text') return canFill(type) && fillShape.checked ? { ...base, fillColor: fillColor.value } : base;
   const text = $('edit-text').value;
   const size = Number($('edit-size').value);
   if (!text.trim()) throw new Error('Enter the text you want to add.');
@@ -723,7 +739,7 @@ function placedOperation(draft, from, to) {
 }
 
 canvas.addEventListener('pointerdown', event => {
-  if (!armed || busy || drag || event.button !== 0 || !event.isPrimary) return;
+  if (!armed || workPending() || drag || event.button !== 0 || !event.isPrimary) return;
   const draft = checkDraft();
   if (!draft) return;
   event.preventDefault();
@@ -776,7 +792,7 @@ $('undo').addEventListener('click', () => {
 $('disclaimer').addEventListener('change', () => {
   clearPlacement();
   invalidate(edit);
-  if (mode === 'edit' && !busy) void perform();
+  if (mode === 'edit') void perform();
 });
 $('signature-consent').addEventListener('change', () => {
   clearPlacement();
@@ -859,16 +875,9 @@ $('editor-config-file').addEventListener('change', async event => {
   setBusy(true);
   status(notice, `Reading ${file.name}…`);
   try {
-    const text = (await file.text()).replace(/^\uFEFF/, '');
+    const text = await file.text();
     if (request !== actionRequest) return;
-    let config;
-    if (/\.json$/i.test(file.name)) {
-      config = JSON.parse(text);
-    } else {
-      const parsed = parseDocument(text, { version: '1.2' });
-      if (parsed.errors.length) throw parsed.errors[0];
-      config = parsed.toJS({ maxAliasCount: 0 });
-    }
+    const config = parseConfigInput(text, /\.json$/i.test(file.name) ? 'json' : 'yaml');
     if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Editor settings must be an object.');
     await installEditorSettings(config, file.name);
   } catch (error) {

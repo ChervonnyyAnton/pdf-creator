@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
-import { parseDocument, stringify, visit } from 'yaml';
+import { stringify } from 'yaml';
+import { decimalRateKey, exactDecimalNumber, parseConfigInput, serializationFormat } from './config-input.mjs';
 import initialTemplate from './templates/starter.json' with { type: 'json' };
 import schema from './templates/schema.json' with { type: 'json' };
 import { formatCurrency, formatDate, supportsCurrency, supportsLocale } from './templates-locale.mjs';
@@ -17,7 +18,12 @@ function validateForm(template) {
     const validField = field => {
         if (!field || !validId(field.id) || typeof field.label !== 'string' ||
             !['text', 'textarea', 'number', 'date', 'select', 'email', 'phone', 'tel'].includes(field.type)) return false;
-        if ((field.type === 'select' || field.options !== undefined) && !validOptions(field.options)) return false;
+        if (field.type === 'select' || field.options !== undefined) {
+            if (!validOptions(field.options)) return false;
+            if (new Set(field.options.map(option => String(option.value))).size !== field.options.length) {
+                throw new Error('Duplicate choice value for ' + field.label + '.');
+            }
+        }
         if (field.type === 'select' && field.default !== undefined &&
             !field.options.some(option => String(option.value) === String(field.default))) {
             throw new Error('Unknown choice for ' + field.label + '.');
@@ -81,7 +87,7 @@ function validateForm(template) {
         new Set(table.columns.map(column => column.id)).size !== table.columns.length ||
         table.invoice && !['desc', 'qty', 'unit', 'price', 'vat'].every(key => table.columns.some(column => column.id === key)) ||
         table.defaultItems !== undefined && (!Array.isArray(table.defaultItems) ||
-            !table.defaultItems.every(item => item && typeof item === 'object' && !Array.isArray(item))))) {
+            !table.defaultItems.every(isRecord)))) {
         throw new Error('Invalid table columns or rows.');
     }
     if (table.labels !== undefined && (!table.labels || typeof table.labels !== 'object' ||
@@ -89,10 +95,16 @@ function validateForm(template) {
         throw new Error('Invalid invoice labels.');
     }
     if (table.enabled) {
+        const columns = new Map(table.columns.map(column => [column.id, column]));
         for (const [index, row] of (table.defaultItems ?? []).entries()) {
-            for (const column of table.columns) {
-                if (column.type === 'select' && Object.hasOwn(row, column.id) &&
-                    !column.options.some(option => String(option.value) === String(row[column.id]))) {
+            for (const [id, value] of Object.entries(row)) {
+                const column = columns.get(id);
+                if (!column) throw new Error('Unknown column in starting row ' + (index + 1) + ': ' + id);
+                if (value === null) continue;
+                if (typeof value !== 'string' && !Number.isFinite(value)) {
+                    throw new Error('Invalid value for ' + id + ' in starting row ' + (index + 1) + '.');
+                }
+                if (column.type === 'select' && !column.options.some(option => String(option.value) === String(value))) {
                     throw new Error('Unknown choice for ' + column.label + ' in row ' + (index + 1) + '.');
                 }
             }
@@ -196,20 +208,6 @@ function validateDocument(source, template) {
     for (const region of documentRegions) checkNodes(source.layout?.[region], 'layout.' + region);
 }
 
-function decimalRateKey(value) {
-    const [mantissa, exponent = 0] = String(value).trim().toLowerCase().split('e');
-    const [whole, fraction = ''] = mantissa.split('.');
-    const digits = (whole + fraction).replace(/^[+-]?0*/, '');
-    const significant = digits.replace(/0+$/, '');
-    // Omit insignificant zeros so equivalent spellings such as 0.500 and 5e-1 agree.
-    return significant ? significant + 'e' + (Number(exponent) - fraction.length + digits.length - significant.length) : '0';
-}
-
-export function exactDecimalNumber(value) {
-    const rate = Number(value);
-    return decimalRateKey(value) === decimalRateKey(rate) ? rate : NaN;
-}
-
 function roundDecimalProduct(left, right, places) {
     const [leftDigits, leftExponent = 0] = decimalRateKey(left).split('e');
     const [rightDigits, rightExponent = 0] = decimalRateKey(right).split('e');
@@ -300,75 +298,12 @@ function freeze(value) {
 export const starterTemplate = freeze(initialTemplate);
 export const templateSchema = freeze(schema);
 
-function serializationFormat(format, fallback) {
-    const variant = format?.toLowerCase().replace(/^\./, '') ?? fallback;
-    if (variant === 'yml') return 'yaml';
-    if (variant !== 'json' && variant !== 'yaml') throw new Error('Use YAML or JSON.');
-    return variant;
-}
-
-function readNumber(value, source, kind) {
-    const numeric = Number(value);
-    if (!Number.isFinite(exactDecimalNumber(source)) || !Number.isFinite(numeric) ||
-        (Number.isInteger(numeric) && !Number.isSafeInteger(numeric))) {
-        const description = kind === 'values' ? 'Unrepresentable number in values.' :
-            'The value ' + source + ' exceeds supported numeric precision.';
-        throw new Error(description + ' Quote exact decimals and identifiers as strings.');
-    }
-    return kind === 'values' ? source : numeric;
-}
-
-function parseJsonInput(raw, kind) {
-    JSON.parse(raw);
-    const scopes = [];
-    // Walk the tokens after strict syntax validation. Decode keys so escaped and
-    // literal spellings use the same duplicate check, while preserving numeric spelling.
-    const normalized = raw.replace(/"(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|[{}\[\]]/gi, (token, offset) => {
-        switch (token) {
-            case '{': scopes.push(new Set()); return token;
-            case '[': scopes.push(null); return token;
-            case '}':
-            case ']': scopes.pop(); return token;
-        }
-        if (!token.startsWith('"')) return JSON.stringify(readNumber(Number(token), token, kind));
-        const keys = scopes.at(-1);
-        if (!keys) return token;
-        let next = offset + token.length;
-        while (/\s/.test(raw[next] ?? '')) next++;
-        if (raw[next] === ':') {
-            const key = JSON.parse(token);
-            if (keys.has(key)) throw new Error('Duplicate JSON key: ' + JSON.stringify(key));
-            keys.add(key);
-        }
-        return token;
-    });
-    return JSON.parse(normalized);
-}
-
-function parseInput(text, format, kind) {
-    if (typeof text !== 'string') throw new TypeError('Expected YAML or JSON text.');
-    const raw = text.replace(/^\uFEFF/, '');
-    const selected = serializationFormat(format, /^\s*(?:\{|\[)/.test(raw) ? 'json' : 'yaml');
-    if (selected === 'json') return parseJsonInput(raw, kind);
-
-    const document = parseDocument(raw, { version: '1.2', intAsBigInt: true });
-    if (document.errors.length) throw document.errors[0];
-    visit(document, {
-        Scalar(_key, scalar) {
-            const { value } = scalar;
-            if (typeof value === 'bigint') scalar.value = readNumber(value, String(value), kind);
-            else if (typeof value === 'number') scalar.value = readNumber(value, scalar.source, kind);
-        }
-    });
-    return document.toJS({ maxAliasCount: 0 });
-}
-
 export function parseTemplate(text, format) {
-    return validateTemplate(parseInput(text, format, 'template'));
+    return validateTemplate(parseConfigInput(text, format, 'template'));
 }
 
 export function parseValues(text, format) {
-    return normalizeValues(parseInput(text, format, 'values'));
+    return normalizeValues(parseConfigInput(text, format, 'values'));
 }
 
 export function validateTemplate(source) {
@@ -518,12 +453,18 @@ export function rowHasInvalidMoney(item) {
 export function invoiceDownloadName(template, data) {
     const name = template.source.name;
     const title = interpolate(template.source.filename ?? name, documentValues(template, data)).trim() || name;
-    return title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100) + '.pdf';
+    const safeTitle = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').toWellFormed();
+    const limit = [...safeTitle].slice(0, 100).join('');
+    // Leave room for the extension and possible device-name prefix under the 255-byte limit.
+    const { read } = new TextEncoder().encodeInto(limit, new Uint8Array(250));
+    const filename = limit.slice(0, read).replace(/[. ]+$/, '') || 'document';
+    const deviceName = /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i;
+    return (deviceName.test(filename) ? '_' : '') + filename + '.pdf';
 }
 
-function activeTableBlock(layout, values, toggles) {
+function activeTableBlock(layout, fields, toggles) {
     return documentRegions.some(region => layout[region].some(function visible(node) {
-        if (!isRecord(node) || node.when && !(toggles.get(node.when) ?? values[node.when])) return false;
+        if (!isRecord(node) || node.when && !(toggles.get(node.when) ?? fields[node.when])) return false;
         return Boolean(node.table || node.totals || (node.columns ?? node.sections ?? []).some(visible));
     }));
 }
@@ -564,7 +505,7 @@ export function prepareDocument(rawTemplate = starterTemplate, input = {}, { dat
     const selectedToggles = new Map(Object.entries({ ...defaults.toggles, ...toggles }));
     const table = template.lineItems;
     if (rows !== undefined && !table.enabled) throw new Error('The template has no table for rows.');
-    const requireRows = activeTableBlock(template.source.layout, documentValues(template, data), selectedToggles);
+    const requireRows = activeTableBlock(template.source.layout, data.fields, selectedToggles);
     const rawRows = rows ?? table.defaultItems ?? [];
     if (requireRows && !rawRows.length) throw new Error('Add at least one row.');
     if (table.enabled) {

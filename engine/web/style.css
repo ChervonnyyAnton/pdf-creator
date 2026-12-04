@@ -176,7 +176,7 @@ button:disabled { opacity: .53; cursor: default; }
 .custom-area { margin-top: 1rem; padding-top: .85rem; border-top: 1px solid var(--line); }
 .custom-area .card-heading { margin: 0; }
 .tool-actions { display: flex; gap: .55rem; flex-wrap: wrap; margin-top: .85rem; }
-#text-options, #text-options .fields, #edit-summary:not(:empty) { margin-top: .7rem; }
+#shape-options, #text-options, #text-options .fields, #edit-summary:not(:empty) { margin-top: .7rem; }
 #edit-summary:not(:empty) { margin-bottom: .7rem; }
 .coordinates { margin-top: .8rem; border-top: 1px solid var(--line); padding-top: .7rem; }
 .coordinates summary { color: var(--brand); font-weight: 650; }

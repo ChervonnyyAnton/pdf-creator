@@ -2,7 +2,8 @@ import { constants, copyFileSync, linkSync } from 'node:fs';
 import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { stringify as stringifyYaml } from 'yaml';
+import { parseConfigInput } from '../src/config-input.mjs';
 import { validatePdfSize } from '../src/pdf-input.mjs';
 
 async function readInput(filename, pdf = false) {
@@ -50,10 +51,6 @@ async function readOption(args, key, parser) {
     }
 }
 
-function parseSettings(text, format) {
-    return format === 'json' ? JSON.parse(text.replace(/^\uFEFF/, '')) : parseYaml(text, { maxAliasCount: 0 });
-}
-
 async function compute(action, args) {
     const engine = await import('../src/index.mjs');
     if (action === 'schema') return args.target === 'editor' ? engine.editorConfigSchema : engine.templateSchema;
@@ -75,8 +72,8 @@ async function compute(action, args) {
     const input = resolve(args.input);
     const bytes = await readInput(input, true);
     if (action === 'inspect') return { input, ...await engine.inspectPdf(bytes) };
-    const operations = await readOption(args, 'operations', parseSettings);
-    const config = await readOption(args, 'config', parseSettings);
+    const operations = await readOption(args, 'operations', parseConfigInput);
+    const config = await readOption(args, 'config', parseConfigInput);
     const result = await engine.editPdf({ input: bytes, operations, config,
         disclaimer: args.disclaimer, allowRemoveSignatures: args.allowRemoveSignatures === true });
     return { ...result, byteLength: result.bytes.byteLength };
@@ -206,7 +203,7 @@ export async function serveMcp(version) {
     register('inspect', 'Read page count, rotated page dimensions in points, rotations and signature presence.', { input: path });
     register('edit', 'Apply ordered edits and save a new PDF. Coordinates are fractions from the visible page’s upper-left in its current rotation. Omit operations for a copy with the configured disclaimer.',
         { input: path, output: path, operationsPath: path.optional(),
-          operations: z.array(editOperationSchema).optional().describe('Ordered text, highlight, underline, rectangle, ellipse, arrow, rotate or undo operations. Use page numbers starting at one.'),
+          operations: z.array(editOperationSchema).optional().describe('Ordered text, highlight, underline, rectangle, ellipse, arrow, rotate or undo operations. Rectangles and ellipses accept an optional hex fillColor. Use page numbers starting at one.'),
           configPath: path.optional(), config: object.optional(), disclaimer: z.enum(['default','on','off']).default('default'),
           allowRemoveSignatures: z.boolean().default(false).describe('Approve signature removal only with explicit consent.') }, true);
     register('schema', 'Read the JSON Schema for generation templates or editor settings.', { target });

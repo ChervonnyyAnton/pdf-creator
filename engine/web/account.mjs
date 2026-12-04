@@ -16,7 +16,7 @@ export function createAccountCatalog({ endpoint, fetch: request = globalThis.fet
         });
         if (!response.ok) {
             const detail = await response.json().catch(() => ({}));
-            const error = new Error(detail.msg || detail.message || detail.error_description || 'Account request failed (' + response.status + ').');
+            const error = new Error(detail?.msg || detail?.message || detail?.error_description || 'Account request failed (' + response.status + ').');
             error.status = response.status;
             throw error;
         }
@@ -25,12 +25,15 @@ export function createAccountCatalog({ endpoint, fetch: request = globalThis.fet
     }
 
     function acceptSession(data) {
-        if (!data?.access_token || !data.refresh_token || !Number(data.expires_in)) {
+        const lifetime = Number(data?.expires_in) * 1000;
+        if (typeof data?.access_token !== 'string' || !data.access_token ||
+            typeof data.refresh_token !== 'string' || !data.refresh_token ||
+            !Number.isFinite(lifetime) || lifetime <= 0) {
             throw new Error('The sign-in service returned an incomplete session.');
         }
         session = {
             access: data.access_token, refresh: data.refresh_token,
-            expires: Date.now() + Number(data.expires_in) * 1000
+            expires: Date.now() + lifetime
         };
     }
 

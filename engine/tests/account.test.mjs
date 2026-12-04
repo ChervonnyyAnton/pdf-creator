@@ -22,7 +22,7 @@ function fixture(answers) {
         assert.equal(method, 'POST');
         assert.ok(answers.length, 'Unexpected network request');
         const [status, response] = answers.shift();
-        return new Response(response == null ? null : JSON.stringify(response), { status });
+        return new Response(response === undefined ? null : JSON.stringify(response), { status });
     } });
     return { calls, catalog };
 }
@@ -63,6 +63,15 @@ test('near-expiry concurrent requests share one token refresh and rejected refre
     await expired.signIn('a@example.test', '12345678');
     await assert.rejects(expired.list(), /Expired refresh token/);
     assert.equal(expired.signedIn, false);
+    const emptyError = fixture([[200, soon], [401, null]]).catalog;
+    await emptyError.signIn('a@example.test', '12345678');
+    await assert.rejects(emptyError.list(), /Account request failed \(401\)/);
+    assert.equal(emptyError.signedIn, false);
+    for (const expires_in of [-1, 0, 'Infinity']) {
+        const invalid = fixture([[200, { ...signedIn, expires_in }]]).catalog;
+        await assert.rejects(invalid.signIn('a@example.test', '12345678'), /incomplete session/);
+        assert.equal(invalid.signedIn, false);
+    }
 });
 
 test('account errors preserve useful recovery paths', async () => {

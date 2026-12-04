@@ -193,10 +193,17 @@ async function drawEdit(document, page, cache, edit) {
     const height = Math.abs(start.y - end.y);
     if (edit.type === 'highlight') {
         page.drawRectangle({ x, y, width, height, color, opacity: edit.opacity });
-    } else if (edit.shape === 'circle') {
-        page.drawEllipse({ x: x + width / 2, y: y + height / 2, xScale: width / 2, yScale: height / 2, borderColor: color, borderWidth: 2 / edit.unit });
+        return;
+    }
+
+    const paint = {
+        color: edit.fillColor ? pdfColor(edit.fillColor) : undefined,
+        borderColor: color, borderWidth: 2 / edit.unit,
+    };
+    if (edit.shape === 'circle') {
+        page.drawEllipse({ x: x + width / 2, y: y + height / 2, xScale: width / 2, yScale: height / 2, ...paint });
     } else {
-        page.drawRectangle({ x, y, width, height, borderColor: color, borderWidth: 2 / edit.unit });
+        page.drawRectangle({ x, y, width, height, ...paint });
     }
 }
 

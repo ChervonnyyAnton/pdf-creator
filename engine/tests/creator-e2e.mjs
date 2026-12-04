@@ -109,6 +109,26 @@ test('dispatch workflow renders every document field, layout switch and link fro
     assert.match(defaults.text, /Ready for collection/);
 });
 
+test('a condition uses the selected value even when its display label is empty', async () => {
+    const template = {
+        name: 'Conditional table',
+        fields: [{ id: 'choice', type: 'select', label: 'Choice', options: [
+            { value: 'ready', label: '' },
+            { value: '', label: 'No table' },
+        ] }],
+        table: { columns: [{ id: 'item', type: 'text', label: 'Item' }] },
+        layout: {
+            header: [], body: ['Report', { text: 'Selected section', when: 'choice' }, { table: true, when: 'choice' }], footer: []
+        }
+    };
+    assert.throws(() => generatePdf({ template, values: { rows: [] } }), /Add at least one row/);
+    const visible = await render('conditional-value', template, { rows: [{ item: 'Visible item' }] });
+    assert.match(visible.text, /Selected section/);
+    assert.match(visible.text, /Visible item/);
+    const hidden = await render('conditional-empty', template, { fields: { choice: '' }, rows: [] });
+    assert.doesNotMatch(hidden.text, /Selected section|Item/);
+});
+
 test('visible form errors reject requests before emitting a PDF', () => {
     for (const [field, invalid, label] of [
         ['serial', null, 'Serial'], ['serial', '100', 'Serial'], ['count', '0', 'Quantity'],

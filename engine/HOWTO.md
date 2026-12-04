@@ -31,9 +31,9 @@ Use one or more blocks in each layout region, or `[]` for an empty region. Each 
 | Area | Available settings |
 | --- | --- |
 | Form | Top-level `fields` or grouped `sections`. Field types are `text`, `textarea`, `number`, `date`, `select`, `email`, `phone` and `tel`. |
-| Fields | `id`, `label`, `type`, `default`, `required`, `placeholder`, `validation` and numeric `min`, `max`, `step`. Select options have a `label` and `value`. |
+| Fields | `id`, `label`, `type`, `default`, `required`, `placeholder`, `validation` and numeric `min`, `max`, `step`. Select options have a `label` and a unique `value`. |
 | Text | Use `{{fieldId}}` in text and filenames. Set `style` to `heading`, `label`, `small` or `notice`. Use `align` and optional HTTP(S) `link`. |
-| Tables | Define editable `table.columns` and optional starting `table.rows`. Use `heading` for a PDF column caption distinct from the form label. Place `{ table: true }` in the layout. |
+| Tables | Define editable `table.columns` and optional starting `table.rows`. Each starting row maps column IDs to strings, numbers, or `null` to use the column default. Use `heading` for a PDF column caption distinct from the form label. Place `{ table: true }` in the layout. |
 | Invoices | Set `table.invoice: true`, define `desc`, `qty`, `unit`, `price` and `vat`, then place `{ totals: true }` where the summary should appear. Use `table.currency` for a two-decimal ISO currency. |
 | Extra fields | Set `customFields.enabled: true`. Optionally restrict `sectionIds` or set `maxFields`, then place `{ customFields: true }` in the layout. |
 | Page | Set `page.size`, `page.orientation`, `margin` in millimeters, and `locale` for dates and amounts. |
@@ -73,6 +73,8 @@ An explicit `rows` list replaces the template's starting rows. Add a `customFiel
 
 Choose **Edit** and **Choose PDF** in the browser. Use **Page tools** to place text, highlights, underlines, rectangles, ellipses or arrows. **Enter position by percentage** provides a keyboard path for placement. Choose **Rotate 90°**, **Undo**, or **Page disclaimer** as needed, then inspect the preview before downloading.
 
+For a rectangle or ellipse, enable **Fill shape** and choose a **Fill color** before placing it. The **Color** control sets the outline.
+
 A CLI edit plan is an ordered YAML or JSON list. Page numbers start at 1. Coordinates are fractions between 0 and 1 from the visible page's upper-left after previous rotations.
 
 ```yaml
@@ -85,10 +87,13 @@ A CLI edit plan is an ordered YAML or JSON list. Page numbers start at 1. Coordi
   page: 1
   from: [0.10, 0.82]
   to: [0.32, 0.92]
+  fillColor: "#e5ecff"
 - type: rotate
   page: 1
   degrees: 90
 ```
+
+In CLI and MCP edit plans, omit `fillColor` for an outline-only rectangle or ellipse.
 
 ```sh
 pdf-engine inspect source.pdf
