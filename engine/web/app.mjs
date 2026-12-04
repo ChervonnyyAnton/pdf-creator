@@ -774,9 +774,9 @@ $('disclaimer').addEventListener('change', () => {
 });
 $('signature-consent').addEventListener('change', () => {
   clearPlacement();
-  invalidate(edit);
   const source = edit.source;
-  if (!$('signature-consent').checked && source && !edit.output?.original) {
+  if (!$('signature-consent').checked && source && edit.output?.signaturesRemoved) {
+    invalidate(edit);
     edit.output = { bytes: source.bytes, filename: source.outputName, original: true };
     status(previewStatus, 'Showing the original signed PDF. Allow signature removal to preview staged changes.');
     if (mode === 'edit') void showView(edit.output);

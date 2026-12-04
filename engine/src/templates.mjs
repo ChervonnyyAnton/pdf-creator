@@ -26,6 +26,16 @@ function validateForm(template) {
         if (field.default !== undefined && typeof field.default !== 'string' && !Number.isFinite(field.default)) return false;
         if (field.placeholder !== undefined && typeof field.placeholder !== 'string') return false;
         if (field.heading !== undefined && typeof field.heading !== 'string') return false;
+        if (field.min !== undefined && !Number.isFinite(field.min) ||
+            field.max !== undefined && !Number.isFinite(field.max) ||
+            field.min !== undefined && field.max !== undefined && field.min > field.max) {
+            throw new Error('Invalid numeric range for ' + field.label + '.');
+        }
+        if (field.step !== undefined && field.step !== 'any' &&
+            (!(Number.isFinite(field.step) || typeof field.step === 'string' && htmlNumber.test(field.step)) ||
+                !Number.isFinite(Number(field.step)) || Number(field.step) <= 0)) {
+            throw new Error('Invalid numeric step for ' + field.label + '.');
+        }
         if (field.validation !== undefined) {
             if (typeof field.validation !== 'string') return false;
             new RegExp(field.validation);

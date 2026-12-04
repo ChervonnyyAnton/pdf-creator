@@ -73,3 +73,13 @@ npm run build
 npx playwright install chromium firefox webkit
 npm run test:web
 ```
+
+With Poppler installed, run the extended local release checks.
+
+```sh
+npm run test:parity
+node --test tests/creator-e2e.mjs tests/transport-e2e.mjs
+```
+
+The transport check can use a separately installed package and a specific HTML file via
+`PDF_E2E_CLI` and `PDF_E2E_HTML`. Use a fresh directory for `PDF_E2E_OUTPUT` to retain the PDFs and checksum evidence.

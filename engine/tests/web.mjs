@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { chromium, firefox, webkit } from 'playwright';
-import { editPdf, generatePdf, parseTemplate, starterTemplate } from '../src/index.mjs';
+import { PDFDocument, PDFName } from 'pdf-lib';
+import { editPdf, generatePdf, inspectPdf, parseTemplate, starterTemplate } from '../src/index.mjs';
 
 const html = new URL('../dist/offline/index.html', import.meta.url);
 const fixture = fileURLToPath(new URL('./fixtures/v2.1.0/invoice.pdf', import.meta.url));
@@ -34,6 +35,16 @@ const values = {
     toggles: { showRemark: true },
     customFields: { documentFields: [{ name: 'Project', value: 'Offline' }] }
 };
+
+async function signedSource() {
+    const document = await PDFDocument.create({ updateMetadata: false });
+    document.addPage([320, 480]);
+    const { context } = document;
+    const signature = context.register(context.obj({ Type: 'Sig', ByteRange: [0, 1, 2, 3] }));
+    const field = context.register(context.obj({ FT: 'Sig', V: signature }));
+    document.catalog.set(PDFName.of('AcroForm'), context.obj({ Fields: [field] }));
+    return Buffer.from(await document.save());
+}
 
 async function download(page) {
     const event = page.waitForEvent('download');
@@ -106,6 +117,27 @@ for (const [type, details] of [
             await page.getByText('No staged changes', { exact: false }).waitFor();
             const original = await download(page);
             assert.deepEqual(original.bytes, await readFile(fixture));
+
+            const signed = await signedSource();
+            await page.locator('#source-file').setInputFiles({ name: 'signed.pdf', mimeType: 'application/pdf', buffer: signed });
+            const consent = page.getByLabel('Allow signature removal for this document');
+            await consent.waitFor();
+            assert.equal(await consent.isChecked(), false);
+            await page.locator('#disclaimer').selectOption('off');
+            assert.deepEqual((await download(page)).bytes, signed);
+            await consent.check();
+            await page.getByRole('button', { name: 'Rotate 90°' }).click();
+            await page.getByText('1 staged change', { exact: true }).waitFor();
+            assert.equal((await inspectPdf((await download(page)).bytes)).signed, false);
+            await consent.uncheck();
+            await page.getByText('Showing the original signed PDF. Allow signature removal to preview staged changes.').waitFor();
+            let forbiddenDownloads = 0;
+            const countDownload = () => { forbiddenDownloads++; };
+            page.on('download', countDownload);
+            await page.getByRole('button', { name: 'Download PDF' }).click();
+            await page.getByText(/Signature removal requires/).waitFor();
+            page.off('download', countDownload);
+            assert.equal(forbiddenDownloads, 0, 'revoking consent must prevent downloading the previous unsigned preview');
 
             assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2));
             assert.deepEqual(network, [], 'document operations must not request network resources');

@@ -1,3 +1,4 @@
+import { validatePdfSize } from './pdf-input.mjs';
 import { PDFArray, PDFDict, PDFDocument, PDFName, degrees } from 'pdf-lib';
 import { z } from 'zod/mini';
 import { clamp, colorValue, disclaimerSettings, normalizedConfig } from './edit-config.mjs';
@@ -78,14 +79,17 @@ const signatureNotice = 'Editing invalidates the digital signature. Signature re
 
 async function openPdf(input) {
     if (!(input instanceof Uint8Array)) throw new TypeError('Expected PDF data as Uint8Array.');
-    if (!input.length || input.length > 50 * 1024 ** 2) throw new Error('The input PDF must be between 1 byte and 50 MiB.');
+    validatePdfSize(input.length);
     let document;
-    try { document = await PDFDocument.load(input, { updateMetadata: false }); }
+    let pages;
+    try {
+        document = await PDFDocument.load(input, { updateMetadata: false });
+        pages = document.getPages();
+    }
     catch (error) {
         if (/encrypt|password/i.test(error.message)) throw new Error('Password-protected PDFs are unsupported.', { cause: error });
-        throw new Error('Could not open the PDF: ' + error.message, { cause: error });
+        throw new Error('Could not open the PDF because it is malformed or incomplete.', { cause: error });
     }
-    const pages = document.getPages();
     if (!pages.length) throw new Error('The PDF has no pages.');
     const { fields, keys } = documentSignatures(document);
     return { document, pages, signed: Boolean(fields.length + keys.length) };
@@ -227,7 +231,7 @@ async function applyOperations(operations, pages, { text, annotations, page: pag
             }
             const source = pages[pageIndex];
             const viewport = pageViewport(source, turn);
-            if (!coverage.has(pageIndex)) coverage.set(pageIndex, pageOpaqueAreas(source));
+            if (!coverage.has(pageIndex)) coverage.set(pageIndex, await pageOpaqueAreas(source));
             const areas = coverage.get(pageIndex);
             if (op.type === 'text') {
                 if (text.enabled === false) throw new Error('The text tool is disabled by the configuration.');

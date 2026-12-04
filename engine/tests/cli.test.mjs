@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -141,4 +141,33 @@ test('standard MCP client discovers and calls tools, cancels work and receives s
     const ambiguous = await call('pdf_validate', { values: {}, valuesPath: file('values.yaml') });
     assert.equal(ambiguous.isError, true);
     assert.match(ambiguous.content[0].text, /either values or valuesPath/);
+});
+
+test('file inputs reject special files promptly and preserve regular-file aliases', {
+    skip: process.platform === 'win32' && 'POSIX named pipes'
+}, async t => {
+    const file = await temporary(t);
+    const pdf = file('input.pdf');
+    await json('generate', '--output', pdf);
+    await symlink(pdf, file('alias.pdf'));
+    assert.equal((await json('inspect', file('alias.pdf'))).pages, 1);
+    const pipe = file('waiting.json');
+    await execute('mkfifo', [pipe]);
+    for (const args of [
+        ['inspect', pipe], ['edit', pdf, file('edited.pdf'), '--operations', pipe],
+        ['edit', pdf, file('edited.pdf'), '--config', pipe],
+        ['validate', '--template', pipe], ['validate', '--values', pipe]
+    ]) {
+        await assert.rejects(execute(process.execPath, [bin, ...args], { timeout: 5000, killSignal: 'SIGKILL' }),
+            error => error.code === 1 && /regular file/i.test(error.stderr));
+    }
+    await assert.rejects(readFile(file('edited.pdf')), { code: 'ENOENT' });
+});
+
+test('rejects oversized regular PDF inputs before editing', async t => {
+    const file = await temporary(t);
+    await writeFile(file('oversized.pdf'), '');
+    await truncate(file('oversized.pdf'), 50 * 1024 ** 2 + 1);
+    await assert.rejects(cli('edit', file('oversized.pdf'), file('edited.pdf')), /50 MiB/);
+    await assert.rejects(readFile(file('edited.pdf')), { code: 'ENOENT' });
 });

@@ -1,8 +1,35 @@
 import { constants, copyFileSync, linkSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import { validatePdfSize } from '../src/pdf-input.mjs';
+
+async function readInput(filename, pdf = false) {
+    // O_NONBLOCK allows the descriptor check to reject FIFOs without waiting for a writer.
+    // Opening before fstat also keeps symlinks to regular files usable without a path race.
+    const handle = await open(filename, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+    try {
+        const info = await handle.stat();
+        if (!info.isFile()) throw new Error('Expected a regular file: ' + filename);
+        if (!pdf) return await handle.readFile('utf8');
+        validatePdfSize(info.size);
+        const bytes = Buffer.allocUnsafe(info.size);
+        let offset = 0;
+        while (offset < bytes.length) {
+            const { bytesRead } = await handle.read(bytes, offset, bytes.length - offset, offset);
+            if (!bytesRead) break;
+            offset += bytesRead;
+        }
+        // Never allocate or read beyond the checked size, including a file growing during I/O.
+        if (offset !== bytes.length || (await handle.stat()).size !== bytes.length) {
+            throw new Error('The input PDF changed while being read. Retry: ' + filename);
+        }
+        return bytes;
+    } finally {
+        await handle.close();
+    }
+}
 
 function extension(filename) {
     const suffix = extname(filename).toLowerCase();
@@ -17,7 +44,7 @@ async function readOption(args, key, parser) {
     if (args[key] !== undefined) throw new Error('Supply either ' + key + ' or ' + key + 'Path.');
     const format = extension(filename);
     try {
-        return parser(await readFile(filename, 'utf8'), format);
+        return parser(await readInput(filename), format);
     } catch (error) {
         throw new Error(filename + ': ' + error.message);
     }
@@ -46,7 +73,7 @@ async function compute(action, args) {
         return action === 'validate' ? { valid: true, ...info } : { ...info, bytes };
     }
     const input = resolve(args.input);
-    const bytes = await readFile(input);
+    const bytes = await readInput(input, true);
     if (action === 'inspect') return { input, ...await engine.inspectPdf(bytes) };
     const operations = await readOption(args, 'operations', parseSettings);
     const config = await readOption(args, 'config', parseSettings);

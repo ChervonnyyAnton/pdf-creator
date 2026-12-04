@@ -84,14 +84,27 @@ export function creatorBannerRectangle(page, legacyCreator) {
 const identity = [1, 0, 0, 1, 0, 0];
 const axisAligned = ([a, b, c, d]) => (b === 0 && c === 0) || (a === 0 && d === 0);
 const transform = ([a, b, c, d, e, f], x, y) => [a * x + c * y + e, b * x + d * y + f];
-const transformBounds = (matrix, [x1, y1, x2, y2]) => normalized([...transform(matrix, x1, y1), ...transform(matrix, x2, y2)]);
+const pointsBounds = points => points.reduce(([x1, y1, x2, y2], [x, y]) =>
+    [Math.min(x1, x), Math.min(y1, y), Math.max(x2, x), Math.max(y2, y)], [Infinity, Infinity, -Infinity, -Infinity]);
+const transformBounds = (matrix, [x1, y1, x2, y2]) => pointsBounds([
+    transform(matrix, x1, y1), transform(matrix, x2, y1), transform(matrix, x1, y2), transform(matrix, x2, y2),
+]);
 const product = ([a, b, c, d, e, f], [g, h, i, j, k, l]) => [
     a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f,
 ];
+function inverse([a, b, c, d, e, f]) {
+    const determinant = a * d - b * c;
+    if (!Number.isFinite(determinant) || determinant === 0) return;
+    const values = [d, -b, -c, a, c * f - d * e, b * e - a * f].map(value => value / determinant);
+    if (values.every(Number.isFinite)) return values;
+}
+
 const fontsOrMarkedContent = /%[^\r\n]*|<[^<>]*>|\((?:\\.|[^\\()])*\)|\[[^\]]*\]/gs;
-const rectangleOperators = new Set(['f', 'F', 'f*', 'B', 'B*', 'b', 'b*']);
-const pathOperators = new Set(['S', 's', 'n', ...rectangleOperators]);
+const fillOperators = new Set(['f', 'F', 'f*', 'B', 'B*', 'b', 'b*']);
+const pathOperators = new Set(['S', 's', 'n', ...fillOperators]);
 const normalBlend = new Set(['/Normal', '/Compatible']);
+const pointEquals = ([x, y], [a, b]) => x === a && y === b;
+const maximumSubdivision = 18;
 
 function lineRectangle(points) {
     if (points.length !== 4) return;
@@ -101,9 +114,81 @@ function lineRectangle(points) {
     if (verticalFirst || horizontalFirst) return normalized([...a, ...c]);
 }
 
+function rectanglePath(bounds) {
+    return { bounds, rectangle: true, covers: target => contains(bounds, target) };
+}
+
+function transformedArea(area, matrix, clip) {
+    const reverse = inverse(matrix);
+    if (!reverse) return;
+    const bounds = intersection(clip, transformBounds(matrix, area.bounds));
+    if (!hasArea(bounds)) return;
+    if (area.rectangle && axisAligned(matrix)) return rectanglePath(bounds);
+    // For skewed transforms, checking the enclosing box of the inverse image is conservative.
+    return { bounds, covers: target => contains(bounds, target) && area.covers(transformBounds(reverse, target)) };
+}
+
+function splitSegment(segment) {
+    const first = [segment[0]];
+    const last = [segment.at(-1)];
+    for (let level = segment; level.length > 1;) {
+        level = level.slice(1).map(([x, y], index) => [(level[index][0] + x) / 2, (level[index][1] + y) / 2]);
+        first.push(level[0]);
+        last.push(level.at(-1));
+    }
+    return [first, last.reverse()];
+}
+
+function touches(segment, [x1, y1, x2, y2], depth = 0) {
+    const [left, bottom, right, top] = pointsBounds(segment);
+    if (right < x1 || top < y1 || left > x2 || bottom > y2) return false;
+    if ([segment[0], segment.at(-1)].some(([x, y]) => x >= x1 && x <= x2 && y >= y1 && y <= y2)) return true;
+    // A Bézier stays inside the convex hull of its control points. If subdivision
+    // cannot exclude the boundary, do not claim that every point is painted.
+    if (depth === maximumSubdivision) return true;
+    return splitSegment(segment).some(half => touches(half, [x1, y1, x2, y2], depth + 1));
+}
+
+function rayCrossing(segment, x, y, depth = 0) {
+    const [left, bottom, right, top] = pointsBounds(segment);
+    if (right < x || y < bottom || y >= top) return 0;
+    if (left > x) return Number(segment[0][1] <= y) - Number(segment.at(-1)[1] <= y);
+    if (depth === maximumSubdivision) return NaN;
+    const [first, last] = splitSegment(segment);
+    return rayCrossing(first, x, y, depth + 1) + rayCrossing(last, x, y, depth + 1);
+}
+
+function filledPath(subpaths, evenOdd) {
+    // Filling also closes open subpaths, unlike painting a stroke.
+    for (const path of subpaths) closePath(path);
+    const segments = subpaths.flatMap(path => path.segments);
+    if (!segments.length) return;
+    const bounds = pointsBounds(segments.flat());
+    if (!hasArea(bounds)) return;
+    return { bounds, covers(target) {
+        if (!contains(bounds, target) || segments.some(segment => touches(segment, target))) return false;
+        const [x1, y1, x2, y2] = target;
+        const winding = segments.reduce((count, segment) => count + rayCrossing(segment, (x1 + x2) / 2, (y1 + y2) / 2), 0);
+        return Number.isFinite(winding) && (evenOdd ? Math.abs(winding) % 2 === 1 : winding !== 0);
+    } };
+}
+
+function pathRectangle(subpaths) {
+    if (subpaths.length !== 1) return;
+    const [{ start, segments }] = subpaths;
+    if (segments.length < 3 || segments.length > 4 || segments.some(segment => segment.length !== 2)) return;
+    if (segments.length === 4 && !pointEquals(segments[3][1], start)) return;
+    return lineRectangle([start, ...segments.slice(0, 3).map(segment => segment[1])]);
+}
+
 function resource(resources, type, key) {
     const category = resources?.lookup(name(type));
     return category instanceof PDFDict && key ? category.lookup(key) : undefined;
+}
+
+function usesPattern(resources, key) {
+    const colorSpace = resource(resources, 'ColorSpace', key) ?? key;
+    return String(colorSpace instanceof PDFArray ? colorSpace.lookup(0) : colorSpace) === '/Pattern';
 }
 
 function graphicsState(state, definition) {
@@ -120,20 +205,71 @@ function graphicsState(state, definition) {
 }
 
 function canPaint(state) {
-    return Boolean(state.clip && hasArea(state.clip) && state.alpha && state.blend && state.mask && axisAligned(state.matrix));
+    return Boolean(state.clip && hasArea(state.clip) && state.alpha && state.blend && state.mask);
 }
 
-// Prove rectangular coverage for forms whose paint, transform, and clipping are known.
-function appearanceFills(stream, sourceBounds, inheritedResources, active = new Set()) {
+function closePath(path) {
+    if (path && !pointEquals(path.start, path.end)) {
+        path.segments.push([path.end, path.start]);
+        path.end = path.start;
+    }
+}
+
+async function flateMatchesSize(data, expected) {
+    if (typeof DecompressionStream !== 'function') return false;
+    let offset = 0;
+    const source = new ReadableStream({ pull(controller) {
+        if (offset >= data.length) controller.close();
+        else {
+            const chunk = data.subarray(offset, offset + 4096);
+            offset += chunk.length;
+            controller.enqueue(chunk);
+        }
+    } });
+    const reader = source.pipeThrough(new DecompressionStream('deflate')).getReader();
+    let size = 0;
+    try {
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) return size === expected;
+            size += value.byteLength;
+            if (size > expected) {
+                await reader.cancel();
+                return false;
+            }
+        }
+    } catch { return false; }
+    finally { reader.releaseLock(); }
+}
+
+async function imageArea(image) {
+    const dict = image.dict;
+    const filter = dict.lookup(name('Filter'));
+    if ((filter && String(filter) !== '/FlateDecode') || dict.has(name('DecodeParms')) || dict.has(name('Mask')) ||
+        dict.has(name('SMask')) || String(dict.lookup(name('ImageMask'))) === 'true' || numeric(dict.lookup(name('SMaskInData')))) return;
+    const width = numeric(dict.lookup(name('Width')));
+    const height = numeric(dict.lookup(name('Height')));
+    const bits = numeric(dict.lookup(name('BitsPerComponent')));
+    const channels = { '/DeviceGray': 1, '/DeviceRGB': 3, '/DeviceCMYK': 4 }[String(dict.lookup(name('ColorSpace')))];
+    if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1 ||
+        ![1, 2, 4, 8, 16].includes(bits) || !channels) return;
+    const length = Math.ceil(width * channels * bits / 8) * height;
+    // Unknown, malformed, or oversized image samples cannot prove occlusion.
+    if (length > 16 * 1024 ** 2) return;
+    const data = image.getContents();
+    if (filter ? await flateMatchesSize(data, length) : data.length === length) return rectanglePath([0, 0, 1, 1]);
+}
+
+// Prove coverage for appearances whose paint, transform, and clipping are known.
+async function appearanceFills(stream, sourceBounds, inheritedResources, active = new Set()) {
     if (active.has(stream) || active.size >= 48 || stream.dict.has(name('Group'))) return [];
     active.add(stream);
     const ownResources = stream.dict.lookup(name('Resources'));
     const resources = ownResources instanceof PDFDict ? ownResources : inheritedResources;
     const result = [];
     const stack = [];
-    let state = { matrix: identity, clip: sourceBounds, alpha: true, blend: true, mask: true };
-    let points = [];
-    let rectangle;
+    let state = { matrix: identity, clip: sourceBounds, alpha: true, blend: true, mask: true, pattern: false };
+    let subpaths = [];
     let unsuitable = false;
     let clipping = false;
     let key;
@@ -149,44 +285,71 @@ function appearanceFills(stream, sourceBounds, inheritedResources, active = new 
             continue;
         }
         if (op === 'q') stack.push(state);
-        else if (op === 'Q') state = stack.pop() ?? { ...state, clip: undefined };
+        else if (op === 'Q') {
+            const restored = stack.pop() ?? { ...state, clip: undefined };
+            if (subpaths.length && restored.matrix !== state.matrix) unsuitable = true;
+            state = restored;
+        }
         else if (op === 'cm' && args.length === 6) {
-            if (rectangle || points.length) unsuitable = true;
+            if (subpaths.length) unsuitable = true;
             state = { ...state, matrix: product(state.matrix, args) };
         } else if (op === 'gs') state = graphicsState(state, resource(resources, 'ExtGState', key));
+        else if (op === 'cs') state = { ...state, pattern: usesPattern(resources, key) };
+        else if (op === 'g' || op === 'rg' || op === 'k') state = { ...state, pattern: false };
         else if (op === 'W' || op === 'W*') clipping = true;
         else if (op === 'Do' && canPaint(state)) {
             const child = resource(resources, 'XObject', key);
-            if (child instanceof PDFRawStream && String(child.dict.lookup(name('Subtype'))) === '/Form') {
-                const box = tuple(child.dict.lookup(name('BBox')), 4);
-                const matrix = product(state.matrix, tuple(child.dict.lookup(name('Matrix')), 6) ?? identity);
-                if (box && axisAligned(matrix)) {
-                    for (const fill of appearanceFills(child, normalized(box), resources, active)) {
-                        const painted = intersection(state.clip, transformBounds(matrix, fill));
-                        if (hasArea(painted)) result.push(painted);
+            if (child instanceof PDFRawStream) {
+                const subtype = String(child.dict.lookup(name('Subtype')));
+                if (subtype === '/Form') {
+                    const box = tuple(child.dict.lookup(name('BBox')), 4);
+                    const matrix = product(state.matrix, tuple(child.dict.lookup(name('Matrix')), 6) ?? identity);
+                    if (box) for (const fill of await appearanceFills(child, normalized(box), resources, active)) {
+                        const painted = transformedArea(fill, matrix, state.clip);
+                        if (painted) result.push(painted);
                     }
+                } else if (subtype === '/Image') {
+                    const pixels = await imageArea(child);
+                    const painted = pixels && transformedArea(pixels, state.matrix, state.clip);
+                    if (painted) result.push(painted);
                 }
             }
-        }
-        else if (op === 'BI') break;
-        else if (op === 're' && args.length === 4) {
-            if (rectangle || points.length) unsuitable = true;
+        } else if (op === 'BI') break;
+        else if (op === 're' && args.length === 4 && args.every(Number.isFinite)) {
             const [x, y, w, h] = args;
-            rectangle = normalized([x, y, x + w, y + h]);
-        } else if ((op === 'm' || op === 'l') && args.length === 2) {
-            if (rectangle || (op === 'm' && points.length)) unsuitable = true;
-            points.push(args);
-        } else if (['c', 'v', 'y'].includes(op)) unsuitable = true;
+            const start = [x, y];
+            const vertices = [start, [x + w, y], [x + w, y + h], [x, y + h], start];
+            subpaths.push({ start, end: start, segments: vertices.slice(1).map((vertex, index) => [vertices[index], vertex]) });
+        } else if (op === 'm' && args.length === 2 && args.every(Number.isFinite)) {
+            subpaths.push({ start: args, end: args, segments: [] });
+        } else if (op === 'h') closePath(subpaths.at(-1));
+        else if (['l', 'c', 'v', 'y'].includes(op)) {
+            const path = subpaths.at(-1);
+            const length = { l: 2, c: 6, v: 4, y: 4 }[op];
+            if (!path || args.length !== length || !args.every(Number.isFinite)) unsuitable = true;
+            else {
+                const end = args.slice(-2);
+                const segment = op === 'l' ? [path.end, end] : [path.end,
+                    op === 'v' ? path.end : args.slice(0, 2), op === 'y' ? end : args.slice(-4, -2), end];
+                path.segments.push(segment);
+                path.end = end;
+            }
+        } else if (op === 'm' || op === 're') unsuitable = true;
         else if (pathOperators.has(op)) {
-            const region = !unsuitable && axisAligned(state.matrix) ? rectangle ?? lineRectangle(points) : undefined;
-            const bounded = region && state.clip ? intersection(state.clip, transformBounds(state.matrix, region)) : undefined;
-            if (bounded && canPaint(state) && rectangleOperators.has(op) && hasArea(bounded)) result.push(bounded);
+            if (op === 'b' || op === 'b*') closePath(subpaths.at(-1));
+            const rectangle = !unsuitable ? pathRectangle(subpaths) : undefined;
+            if (!unsuitable && !state.pattern && canPaint(state) && fillOperators.has(op)) {
+                const fill = rectangle ? rectanglePath(rectangle) : filledPath(subpaths, op.endsWith('*'));
+                const painted = fill && transformedArea(fill, state.matrix, state.clip);
+                if (painted) result.push(painted);
+            }
             if (clipping) {
+                const bounded = rectangle && state.clip && axisAligned(state.matrix)
+                    ? intersection(state.clip, transformBounds(state.matrix, rectangle)) : undefined;
                 state = { ...state, clip: bounded };
                 clipping = false;
             }
-            points = [];
-            rectangle = undefined;
+            subpaths = [];
             unsuitable = false;
         }
         args = [];
@@ -196,7 +359,7 @@ function appearanceFills(stream, sourceBounds, inheritedResources, active = new 
     return result;
 }
 
-function pageAppearance(annotation) {
+async function pageAppearance(annotation) {
     if (!(annotation instanceof PDFDict)) return [];
     const flags = numeric(annotation.lookup(name('F'))) ?? 0;
     const opacity = numeric(annotation.lookup(name('CA'))) ?? 1;
@@ -207,24 +370,42 @@ function pageAppearance(annotation) {
     if (!rectValues || !(appearance instanceof PDFRawStream) || appearance.dict.has(name('Group'))) return [];
     const sourceBounds = tuple(appearance.dict.lookup(name('BBox')), 4);
     const matrix = tuple(appearance.dict.lookup(name('Matrix')), 6) ?? identity;
-    if (!sourceBounds || !axisAligned(matrix)) return [];
+    if (!sourceBounds || !inverse(matrix)) return [];
     const box = normalized(sourceBounds);
     const full = transformBounds(matrix, box);
     const rect = normalized(rectValues);
     if (!hasArea(full) || !hasArea(rect)) return [];
     const xScale = (rect[2] - rect[0]) / (full[2] - full[0]);
     const yScale = (rect[3] - rect[1]) / (full[3] - full[1]);
-    return appearanceFills(appearance, box).map(fill => {
-        const [left, bottom, right, top] = transformBounds(matrix, fill);
-        return [rect[0] + (left - full[0]) * xScale, rect[1] + (bottom - full[1]) * yScale,
-            rect[0] + (right - full[0]) * xScale, rect[1] + (top - full[1]) * yScale];
-    });
+    const placement = product([xScale, 0, 0, yScale, rect[0] - full[0] * xScale, rect[1] - full[1] * yScale], matrix);
+    return (await appearanceFills(appearance, box)).map(fill => transformedArea(fill, placement, rect)).filter(Boolean);
 }
 
-export function pageOpaqueAreas(page) {
+export async function pageOpaqueAreas(page) {
     const annotations = page.node.Annots();
     if (!(annotations instanceof PDFArray)) return [];
-    return Array.from({ length: annotations.size() }, (_, index) => annotations.lookup(index)).flatMap(pageAppearance);
+    const areas = [];
+    for (const [index] of annotations.asArray().entries()) areas.push(...await pageAppearance(annotations.lookup(index)));
+    return areas;
+}
+
+function rectanglesCover(areas, [left, bottom, right, top]) {
+    const rectangles = areas.filter(area => area.rectangle)
+        .map(area => intersection(area.bounds, [left, bottom, right, top])).filter(hasArea);
+    if (rectangles.length < 2) return false;
+    const edges = [...new Set([left, right, ...rectangles.flatMap(rectangle => [rectangle[0], rectangle[2]])])].sort((a, b) => a - b);
+    rectangles.sort((a, b) => a[1] - b[1]);
+    // Inside each horizontal interval the participating rectangles stay constant.
+    for (let index = 1; index < edges.length; index++) {
+        let filledTo = bottom;
+        for (const [x1, y1, x2, y2] of rectangles) {
+            if (y1 > filledTo) break;
+            if (x1 <= edges[index - 1] && x2 >= edges[index]) filledTo = Math.max(filledTo, y2);
+            if (filledTo >= top) break;
+        }
+        if (filledTo < top) return false;
+    }
+    return true;
 }
 
 export function obscured(viewport, areas, [left, top, right, bottom]) {
@@ -232,5 +413,5 @@ export function obscured(viewport, areas, [left, top, right, bottom]) {
     if (!hasArea(clipped)) return false;
     const [x, y, x2, y2] = clipped;
     const target = normalized([...viewport.convertToPdfPoint(x, y), ...viewport.convertToPdfPoint(x2, y2)]);
-    return areas.some(area => contains(area, target));
+    return areas.some(area => area.covers(target)) || rectanglesCover(areas, target);
 }
