@@ -118,6 +118,18 @@ for (const [type, details] of [
             const original = await download(page);
             assert.deepEqual(original.bytes, await readFile(fixture));
 
+            const viewerSelector = '#viewer';
+            for (const width of [320, 740, 390]) {
+                await page.setViewportSize({ width, height: 844 });
+                await page.waitForFunction(selector => {
+                    const viewer = document.querySelector(selector);
+                    const canvas = viewer.querySelector('canvas');
+                    const { paddingLeft, paddingRight } = getComputedStyle(viewer);
+                    const expected = viewer.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - 2;
+                    return !canvas.parentElement.hidden && Math.abs(canvas.getBoundingClientRect().width - expected) < 1;
+                }, viewerSelector);
+            }
+
             const signed = await signedSource();
             await page.locator('#source-file').setInputFiles({ name: 'signed.pdf', mimeType: 'application/pdf', buffer: signed });
             const consent = page.getByLabel('Allow signature removal for this document');

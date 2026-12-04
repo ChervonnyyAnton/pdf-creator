@@ -569,10 +569,14 @@ zoom.addEventListener('change', () => {
   viewer.scrollTo(0, 0);
   void renderPage();
 });
+let resizeFrame;
 new ResizeObserver(() => {
-  if (lastViewerWidth === viewer.clientWidth) return;
-  lastViewerWidth = viewer.clientWidth;
-  if (pdf) void renderPage();
+  if (resizeFrame !== undefined || !pdf || lastViewerWidth === viewer.clientWidth) return;
+  // Rendering changes the observed layout, so defer it until the next frame.
+  resizeFrame = requestAnimationFrame(() => {
+    resizeFrame = undefined;
+    if (pdf && lastViewerWidth !== viewer.clientWidth) void renderPage();
+  });
 }).observe(viewer);
 
 function updateEditSummary() {
