@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { access, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,6 +98,11 @@ test('standalone npm tarball provides an installed CLI and MCP server', { timeou
             await assert.rejects(access(join(directory, 'invalid.pdf')), { code: 'ENOENT' });
         } finally {
             await client.close();
+        }
+        const packageDestination = process.env.PDF_CREATOR_PACKAGE_DESTINATION;
+        if (packageDestination) {
+            await mkdir(packageDestination, { recursive: true });
+            await copyFile(join(directory, filename), join(packageDestination, filename));
         }
     } finally {
         await rm(directory, { force: true, recursive: true, maxRetries: 3 });
