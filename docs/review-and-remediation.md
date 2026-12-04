@@ -1,26 +1,26 @@
-# Review & Remediation Rules. PDF Creator
+# PDF Creator review and remediation rules
 
 ## Review
 
-1. Установите границы задачи и базовую ревизию. Изучите diff, вызывающие функции, данные на входе и наблюдаемый результат. Найдите ID требований в спецификации и их сценарии в реестрах тестов. [Карта функций](function-map.md) · [Спецификация](specification.md)
-2. Сначала ищите ошибки результата, потерю данных, утечки через сеть, сбои загрузки и регрессии экспорта. Проверяйте штатный путь, граничные значения, отказ зависимости и повторное действие.
-3. Для каждой находки укажите `file:line`, ID требования, условия воспроизведения, ожидаемый и фактический результат, влияние и доказательство. Отмечайте гипотезу, если воспроизведение ещё не выполнено.
-4. Приоритет отражает влияние. P0 — потеря данных, раскрытие документа или недоступность приложения для большинства пользователей. P1 — сбой основного пути или недостоверный PDF. P2 — воспроизводимый дефект ограниченного пути. P3 — конкретное упрощение сопровождения. Сортируйте находки по приоритету. При ревью без запроса на исправление верните находки и доказательства.
+1. Establish the scope and baseline revision. Inspect the diff, callers, inputs, and observable results. Find the requirement IDs in the specification and their scenarios in the test registries. [Function map](function-map.md) · [Specification](specification.md)
+2. Prioritize incorrect results, data loss, network disclosure, loading failures, and export regressions. Exercise the normal path, boundaries, dependency failures, and retries.
+3. For each finding, include `file:line`, the requirement ID, reproduction conditions, expected and actual results, impact, and evidence. Mark findings as hypotheses while reproduction is pending.
+4. Prioritize by impact. P0 covers data loss, document disclosure, or app unavailability for most users. P1 covers a broken main flow or an inaccurate PDF. P2 covers a reproducible defect in a limited flow. P3 covers a concrete maintenance improvement. Sort findings by priority. For review-only requests, return the findings and evidence.
 
 ## Review checks for PDF Creator
 
-- Проверьте три типа выхода — счёт, отчёт и пустой шаблон. Для образцов проследите выбор шаблона, восстановление полей, строк, пользовательских пар и частичных настроек. Сверьте предпросмотр и экспорт.
-- Для сумм проверьте округление в центах, группировку НДС, нулевую ставку, валидацию количества и цены, переполнение и позицию первой неверной строки.
-- Для PDF проверьте формат и поля страницы, высоту и прозрачность баннера, перенос текста и строк таблицы, подписи колонок и читабельность Unicode. Характеристики страницы видны в скачанном файле.
-- Для ошибок проверьте отказ jsPDF, загрузки шрифта и FileReader, недоступность хранилища и неполное событие браузера. После сбоя пользователь должен получить понятное сообщение и сохранить возможность повторить действие.
-- Изменения конфигурации прослеживайте от валидатора через построение формы и сбор полей до предпросмотра и PDF. Перепроверяйте значения по умолчанию, когда конфигурация не содержит необязательных полей.
+- Check the starter invoice and import two different YAML and JSON documents. Follow the template selection and the state of fields, rows, toggles, and pairs in tab memory. Compare preview and export.
+- Check cent rounding, VAT grouping, zero rates, quantity and unit-price validation, overflow, and the position of the first invalid row.
+- Inspect page format and margins, disclaimer placement, columns and footer, text and table row wrapping, column labels, and Unicode legibility in the downloaded PDF.
+- Exercise failure of jsPDF, font loading, or FileReader, an unavailable Storage API, and an incomplete browser event. After a failure, verify a clear message and a working retry.
+- Trace configuration changes through validation, form generation, field collection, preview, and PDF output. Recheck defaults when optional settings are absent.
 
 ## Remediation
 
-1. Для воспроизводимого дефекта зафиксируйте ошибку тестом через штатный вход или достижимую границу зависимости. Сохраните результат на базовой ревизии и подтвердите, что тест падает по ожидаемой причине.
-2. Исправляйте причину в месте, которое обслуживает существующих вызывающих. Сохраняйте совместимость прежней конфигурации и файлов. Воспроизведите частичный отказ, повтор или конкурирующее действие, когда они затронуты.
-3. Для недостижимой ветви сначала подтвердите инвариант вызовами, валидатором или контрактом закреплённой версии зависимости. Если дублирующая ветвь удалена, опишите причину и изменение знаменателя Istanbul. Проверяйте условия ошибки на той границе, которая их действительно принимает.
-4. Для имитации отказов подменяйте сеть, время, File API или библиотечный вызов в тесте. Основной обработчик выполняйте целиком. У асинхронной операции дождитесь завершения по явному событию или промису, затем проверьте пользовательское состояние и PDF.
-5. Синхронизируйте спецификацию, карту функций и реестр требований при изменении контракта или расположения определений. Сохраняйте содержательные утверждения тестов. Комментарии исключения покрытия и изменение сырых счётчиков запрещены.
+1. Capture each reproducible defect in a test through a normal entry point or reachable dependency boundary. Save the baseline outcome and confirm the test fails for the expected reason.
+2. Fix the cause at the boundary that serves existing callers. Preserve compatibility with existing configurations and files. Reproduce relevant partial failures, retries, or concurrent actions.
+3. For an unreachable branch, first verify the invariant through callers, the validator, or the pinned dependency contract. When removing a redundant branch, explain the reason and the change to the Istanbul denominator. Test failures at the boundary that accepts the input.
+4. Inject failures by replacing the network, clock, File API, or library call in the test. Exercise the full handler. Use an explicit signal or promise to observe asynchronous completion, then verify the app state and the PDF.
+5. Update the specification, function map, and requirement registry when a contract or definition location changes. Keep meaningful test assertions. Coverage exclusion comments and changes to raw counters are prohibited.
 
-После исправления подтвердите сценарий, запустите связанные регрессии и примените [Validation & Verification Rules](validation-and-verification.md). В отчёте привяжите каждый исправленный дефект к проверке и перечислите открытые находки.
+After remediation, verify the scenario, run the related regressions, and follow the [Validation & Verification Rules](validation-and-verification.md). Link each fix to a check and list remaining findings.

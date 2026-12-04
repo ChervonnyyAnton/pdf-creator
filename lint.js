@@ -2,6 +2,8 @@
 // Lightweight HTML lint for standalone SPAs
 // Checks: DOCTYPE, meta charset, viewport, lang, title, closed tags, alt text
 import fs from 'fs';
+import assert from 'node:assert/strict';
+import { parse as parseYaml } from 'yaml';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -64,6 +66,18 @@ for (const jf of jsonFiles) {
       report('error', 'JSON001', `${jf}: ${e.message}`);
     }
   }
+}
+
+try {
+  const example = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
+  const yaml = parseYaml(fs.readFileSync(path.join(__dirname, 'config.yaml'), 'utf8'));
+  const embedded = /^const DEFAULT_DOCUMENT = (.+);$/m.exec(html);
+  assert(embedded, 'The built-in document configuration is missing');
+  assert.deepEqual(yaml, example, 'YAML and JSON examples differ');
+  assert.deepEqual(JSON.parse(embedded[1]), example, 'The built-in document differs from the downloads');
+  console.log('✓ YAML, JSON and the built-in document match');
+} catch (error) {
+  report('error', 'CONFIG001', error.message);
 }
 
 console.log(`\n=== Summary ===`);

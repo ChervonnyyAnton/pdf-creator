@@ -1,203 +1,182 @@
-# Функции браузерного кода
+# Browser function map
 
-Карта содержит 153 определений в `index.html`. Строка и столбец соответствуют статическому списку Istanbul. Критерии приёмки приведены в [спецификации приложения](specification.md).
+Istanbul identifies 176 functions in `index.html`. This table records their source coordinates. The [specification](specification.md) describes the user-visible contract. The evidence command creates `reports/function-coverage.json` with execution witnesses.
 
-Результат проверки публикуется в `reports/function-coverage.json` с именем и координатами определения, числом вызовов и списком прошедших тестов. Схема воспроизведения приведена в [протоколе тестов](test-evidence.md).
-
-## Запуск и образцы
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 1011:10 | activeTemplate | Возвращает текущий макет с секциями и флагами выбранного образца. | C-F05 |
-| 1016:44 | Фильтр секций | Оставляет секции, разрешённые активному образцу. | C-F05 |
-| 1387:10 | rememberDraft | Сохраняет изменённые поля, позиции, пары и развёрнутые секции текущего образца. | C-F05, C-F06 |
-| 1391:17 | Фильтр ручных изменений | Проверяет отличие текущего значения от исходного. | C-F06 |
-| 1392:14 | Пара ID и изменения | Сохраняет идентификатор поля и его новое значение. | C-F05, C-F06 |
-| 1393:73 | Группировка черновых пар | Запоминает пары отдельно по контейнеру секции. | C-F05, C-F10 |
-| 1394:54 | Черновая строка пары | Собирает обе стороны пары в порядке элементов. | C-F05, C-F10 |
-| 1394:103 | Черновое значение пары | Читает конкретный элемент ввода пары. | C-F05, C-F10 |
-| 1396:88 | Запоминание раскрытия | Сохраняет ID раскрытой панели. | C-F05, C-F07 |
-| 1405:10 | onPatternChange | Сохраняет старый и открывает новый черновик, обновляет просмотр. | C-F05, C-F11 |
-| 1421:10 | populatePatternSelector | Строит селектор и выбирает допустимый начальный образец. | C-F01, C-F05 |
-| 1425:35 | Строка селектора образцов | Создаёт опцию с ID и подписью образца. | C-F01, C-F05 |
-| 1921:10 | resetForm | Очищает прежние черновики и восстанавливает действующие значения по умолчанию. | C-F06 |
-| 1950:11 | init | Инициализирует настройки, документ, предпросмотр и привязки интерфейса. | C-F01, C-F11, C-F23 |
-| 1956:68 | Вызов команды интерфейса | Выполняет привязанное действие кнопок просмотра, экспорта, сброса, настроек и диагностики. | C-F02, C-F03, C-F06, C-F11, C-F22, C-F23 |
-
-## Конфигурация
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 878:10 | parseConfig | Разбирает JSON и передаёт исходные десятичные записи для проверки НДС. | C-F03, C-F04, C-F13 |
-| 883:9 | Сохранение записи числа | Сохраняет числовой токен как десятичный текст для проверки и пропускает JSON-строки без изменений. | C-F04, C-F13 |
-| 887:10 | validateConfig | Разрешает только структурно и семантически допустимую конфигурацию. | C-F03, C-F04, C-F18 |
-| 888:21 | validId | Проверяет формат сохраняемого идентификатора. | C-F04 |
-| 889:26 | validOptions | Требует массив допустимых опций select. | C-F04 |
-| 889:77 | Проверка опции | Проверяет наличие текстовой подписи и числового либо текстового значения. | C-F04 |
-| 891:24 | validField | Проверяет вид, подпись, ID, опции и синтаксис ограничения поля. | C-F04 |
-| 907:41 | Проверка ссылки на секцию | Требует существующую секцию для каждого ID образца. | C-F04 |
-| 907:100 | Поиск секции | Сопоставляет ID секции с выбранной ссылкой. | C-F04 |
-| 913:38 | Проверка структуры секции | Требует описанный ID и массив валидных полей секции. | C-F04 |
-| 927:48 | Список ID секций | Извлекает ID секции для контроля уникальности. | C-F04 |
-| 928:47 | Список полей секций | Собирает идентификаторы полей по всем секциям шаблона. | C-F04 |
-| 928:77 | ID отдельного поля | Извлекает ID поля для проверки конфликтов. | C-F04 |
-| 930:22 | Конфликт с DOM | Отклоняет зарезервированные и уже используемые идентификаторы. | C-F04 |
-| 936:43 | ID колонок | Извлекает идентификаторы колонок для проверки уникальности. | C-F04 |
-| 937:60 | Обязательные колонки | Проверяет наличие desc, qty, unit, price и vat. | C-F04 |
-| 937:90 | Поиск колонки | Определяет, соответствует ли колонка обязательному ID. | C-F04 |
-| 939:47 | Исходная строка | Проверяет объект в массиве строк по умолчанию. | C-F04 |
-| 944:57 | Поля для наследования ставки | Собирает поля секций шаблона. | C-F04, C-F13 |
-| 944:91 | Поиск унаследованной ставки | Оставляет поле fromVat, из которого наследуются ставки новых позиций. | C-F04, C-F13 |
-| 945:60 | Поиск колонки ставки | Находит колонку НДС для проверки исходных десятичных записей. | C-F04, C-F13 |
-| 946:45 | Ставки из описания поля | Собирает исходное значение и значения выпадающего списка. | C-F04, C-F13 |
-| 947:65 | Ставка из опции | Читает исходную запись значения опции. | C-F04, C-F13 |
-| 948:69 | Ставка из позиции | Читает исходную ставку строки по умолчанию. | C-F04, C-F13 |
-| 949:28 | Проверка точности ставки | Обнаруживает ставку, десятичная запись которой потеряла бы значащие цифры. | C-F04, C-F13 |
-| 954:52 | Текст баннера | Проверяет, что каждое значение словаря баннера — строка. | C-F04, C-F17 |
-| 961:10 | loadConfig | Восстанавливает валидные настройки из localStorage или встроенную копию. | C-F01, C-F03 |
-| 977:10 | saveConfig | Проверяет и сохраняет JSON, применяет его к форме и предпросмотру. | C-F03, C-F06 |
-| 996:10 | reloadConfigEditor | Показывает форматированный JSON действующей конфигурации. | C-F02 |
-| 1000:10 | renderConfigEditor | Обновляет видимость редактора и перечитывает действующие настройки. | C-F02 |
-| 1004:10 | toggleConfigEditor | Переключает панель конфигурации. | C-F02 |
-
-## Поля и секции формы
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 793:21 | getTodayISO | Собирает ISO-дату из локальных года, месяца и числа. | C-F07 |
-| 1021:10 | generateForm | Собирает форму и восстанавливает совместимые поля, видимость и строки. | C-F05, C-F06, C-F07 |
-| 1028:19 | Сортировка секций | Упорядочивает секции по order. | C-F05 |
-| 1030:22 | Построение секции | Создаёт карточку, обязательные и сворачиваемые поля, пары. | C-F05, C-F07, C-F10 |
-| 1035:31 | Фильтр обязательных полей | Оставляет обязательные конфигурационные поля. | C-F07 |
-| 1035:75 | Добавление обязательного поля | Монтирует видимое подписанное поле в карточку. | C-F07 |
-| 1040:52 | Фильтр необязательных полей | Определяет, какие поля можно свернуть. | C-F07 |
-| 1044:36 | Добавление необязательного поля | Монтирует поле в управляемую группу. | C-F07 |
-| 1105:82 | Совместимость select | Восстанавливает сохранённое значение, когда опция ещё доступна. | C-F06 |
-| 1126:10 | createCard | Создаёт карточку секции с заданным заголовком. | C-F05 |
-| 1139:10 | createField | Создаёт поле подходящего типа с подписью, значением и ограничениями. | C-F07, C-F09, C-F15 |
-| 1155:41 | Добавление option | Создаёт DOM-опцию из значения и подписи. | C-F07, C-F09 |
-| 1185:83 | Выбор действующего значения | Находит настроенный вариант колонки, если значение черновика больше недоступно. | C-F06, C-F08 |
-| 1198:10 | createOptionalToggle | Создаёт кнопку сворачивания с доступной связью с панелью. | C-F07, C-N03 |
-| 1201:40 | Клик сворачивания | Передаёт управление toggleOptional для данной секции. | C-F07 |
-| 1219:10 | toggleOptional | Меняет видимость панели, подпись и aria-expanded. | C-F07, C-N03 |
-
-## Строки счёта и пользовательские пары
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 1058:46 | Кнопка добавления пары | Добавляет пару в контейнер выбранной секции. | C-F10 |
-| 1075:25 | Заголовок колонки | Создаёт отображаемую подпись колонки таблицы. | C-F09 |
-| 1090:26 | Восстановление исходных строк | Добавляет строки из текущих настроек. | C-F01, C-F08 |
-| 1094:33 | Восстановление черновых строк | Добавляет строки из сохранённого черновика образца. | C-F05 |
-| 1235:10 | addLineItem | Формирует строку из конфигурации с исходными значениями или наследуемой ставкой. | C-F08, C-F09 |
-| 1261:38 | Клик удаления строки | Удаляет указанную строку счёта. | C-F08 |
-| 1267:10 | removeItem | Удаляет строку и обновляет просмотр. | C-F08, C-F11 |
-| 1276:10 | addCustomField | Добавляет пару имя/значение в разрешённую секцию с проверкой лимита. | C-F10 |
-| 1306:46 | Клик удаления пары | Вызывает удаление выбранной пары под обработкой ошибок. | C-F10 |
-| 1322:10 | removeCustomField | Удаляет пару и обновляет просмотр. | C-F10, C-F11 |
-| 1328:10 | getCustomFields | Собирает заполненные пары выбранной секции. | C-F10 |
-| 1331:18 | Нормализация пары | Пропускает пустую пару, заменяет пустую сторону активной пары тире. | C-F10 |
-
-## Сбор значений
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 1345:10 | collectFormData | Собирает нормализованный снимок текущего образца для просмотра или экспорта. | C-F09, C-F11, C-F15 |
-| 1350:31 | Обход секций текущего образца | Собирает значения только из активных секций. | C-F05, C-F09 |
-| 1351:32 | Чтение поля | Считывает значение и применяет заданную нормализацию формы. | C-F07, C-F09, C-F15 |
-| 1359:92 | Обход встроенных секций | Собирает ID полей встроенного макета. | C-F09 |
-| 1359:122 | Извлечение встроенного ID | Добавляет идентификатор поля во множество известных полей. | C-F09 |
-| 1360:51 | Обход дополнительных секций | Формирует результат для новых полей каждого раздела. | C-F09 |
-| 1361:17 | Фильтр новых значений | Оставляет только заполненные и дополнительные поля. | C-F09 |
-| 1362:14 | Формирование дополнительного поля | Возвращает подпись и человекочитаемое значение. | C-F09 |
-| 1362:72 | Поиск выбранной опции | Разрешает подпись по сохранённому значению select. | C-F09 |
-| 1363:51 | Объединение пар секций | Собирает пары из контейнеров текущего макета. | C-F10 |
-| 1364:39 | Чтение чисел таблицы | Преобразует количество, цену и ставку для расчёта, сохраняет дополнительные ячейки. | C-F08, C-F13, C-F15 |
-| 1382:10 | readLineItems | Считывает строки текущей DOM-таблицы в порядке формы. | C-F08, C-F09 |
-| 1383:64 | Построение записи строки | Преобразует ячейки строки в объект по ID колонок. | C-F08, C-F09 |
-| 1384:59 | Чтение ячейки | Возвращает ID колонки и нормализованный ввод. | C-F09 |
-
-## Реквизиты счёта, календарь и арифметика
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 773:18 | fmtMoney | Форматирует конечное денежное значение в EUR с локалью de-AT. | C-F13 |
-| 779:17 | fmtDate | Показывает календарную дату в de-AT без часового сдвига. | C-F14 |
-| 785:20 | dueDateFor | Прибавляет заданное число календарных дней к дате счёта. | C-F14 |
-| 1504:10 | invoiceHeader | Формирует видимые блоки реквизитов и оплаты согласно настройкам. | C-F12, C-F14 |
-| 1528:10 | invoiceTable | Формирует упорядоченные колонки, строки и итоговый столбец, общие для HTML и PDF. | C-F08, C-F09, C-F13, C-F20 |
-| 1530:45 | Имена колонок | Разрешает отображаемое имя каждой настроенной колонки. | C-F09 |
-| 1531:28 | Формирование строки счёта | Собирает номер, ячейки и итог текущей позиции. | C-F08, C-F13 |
-| 1533:35 | Отображение ячейки | Форматирует денежное значение, процент или текст по ID. | C-F09, C-F13 |
-| 1595:10 | paymentLabel | Возвращает подпись указанного способа оплаты. | C-F12 |
-| 1596:73 | Секции способа оплаты | Собирает список доступных полей макета. | C-F12 |
-| 1597:15 | Поиск поля оплаты | Выбирает определение paymentMethod. | C-F12 |
-| 1598:33 | Поиск подписи оплаты | Сопоставляет введённую опцию со значением настройки. | C-F12 |
-| 1615:10 | calcTotals | Округляет значения до центов по строкам, проверяет диапазон и рассчитывает итог. | C-F13, C-F15 |
-| 1601:10 | decimalRateKey | Приводит десятичную запись к значащим цифрам и степени десяти для точного сравнения. | C-F13 |
-| 1610:10 | exactTaxRate | Проверяет, сохраняются ли значащие цифры в отображаемой ставке НДС. | C-F04, C-F13, C-F15 |
-| 1620:29 | Расчёт позиции | Вычисляет нетто и налог строки в центах и обновляет суммы. | C-F13 |
-| 1646:34 | Сумма одной ставки | Переводит накопленные центы в денежное значение. | C-F13 |
-| 1646:79 | Сортировка ставок | Сортирует группы НДС численно. | C-F13 |
-
-## Изолированный HTML-предпросмотр
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 768:13 | esc | Экранирует пользовательское значение перед включением в HTML. | C-N02 |
-| 1438:10 | showPreview | Принудительно обновляет просмотр и переводит фокус к нему на узком экране. | C-F11, C-N03 |
-| 1444:10 | schedulePreview | Объединяет повторные вызовы перестройки просмотра в ближайшем кадре. | C-F11, C-N05 |
-| 1448:10 | updatePreview | Готовит конечный iframe и рисует документ с текущими данными, стилем и размерами. | C-F11, C-F17–19 |
-| 1543:10 | renderInvoicePreview | Выводит видимые реквизиты, таблицу и итоги счёта в HTML. | C-F12, C-F13 |
-| 1548:19 | lines | Собирает HTML-строки реквизитов. | C-F12, C-N02 |
-| 1548:40 | Одна строка реквизита | Экранирует значение и создаёт строку реквизита. | C-F12, C-N02 |
-| 1551:51 | Ячейка заголовка HTML | Экранирует и выводит имя колонки. | C-F09, C-N02 |
-| 1552:25 | Строка HTML-таблицы | Оборачивает рассчитанные ячейки в строку. | C-F09, C-F13 |
-| 1552:53 | Ячейка HTML-таблицы | Экранирует пользовательское содержимое ячейки. | C-F09, C-N02 |
-| 1556:28 | Группа налога в HTML | Отображает ставку и сумму её налога. | C-F13 |
-| 1567:10 | renderReportPreview | Выводит документ отчёта с датой, автором и заполненными разделами. | C-F16, C-N02 |
-| 1581:10 | renderBlankPreview | Выводит содержание пустого макета с переносами. | C-F16, C-N02 |
-| 1587:10 | renderCustomFieldsHTML | Выводит разрешённые дополнительные поля и пары. | C-F09, C-F10 |
-| 1591:22 | Дополнительное поле HTML | Экранирует подпись и значение пары. | C-F09, C-F10, C-N02 |
-
-## Обратная связь и ошибки
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 801:10 | logDebug | Добавляет датированное событие и ограничивает обычный журнал. | C-F23 |
-| 815:10 | logError | Записывает контекст исключения и вызывает сообщение об ошибке. | C-F23 |
-| 835:10 | showToast | Создаёт уведомление указанного вида в живой области. | C-F23, C-N03 |
-| 841:27 | Кадр появления | Показывает созданное уведомление в очередном кадре. | C-F23 |
-| 842:16 | Начало закрытия | Снимает класс видимости по первому таймеру. | C-F23 |
-| 844:20 | Удаление уведомления | Удаляет закрытое уведомление из DOM после анимации. | C-F23 |
-| 851:10 | safe | Оборачивает обработчик действием с контролем синхронного и асинхронного отказа. | C-F23 |
-| 852:12 | Обёртка вызова | Передаёт аргументы обработчику и перехватывает его исключение. | C-F23 |
-| 855:64 | Отклонённое обещание | Передаёт ошибку асинхронного действия в logError. | C-F23 |
-| 865:34 | window.error | Показывает и журналирует необработанное исключение окна. | C-F23 |
-| 870:47 | window.unhandledrejection | Показывает и журналирует отклонение глобального обещания. | C-F23 |
-| 1934:10 | toggleDebug | Синхронизирует переключатель и видимость журнала. | C-F23 |
-
-## Шрифты, PDF и баннер
-
-| Координаты | Функция или колбэк | Контракт | Требования |
-|---|---|---|---|
-| 1651:10 | disclaimerText | Выбирает текст баннера текущего макета с запасным значением. | C-F17 |
-| 1655:10 | readBannerStyle | Проверяет и нормализует цвет, прозрачность и физический отступ. | C-F04, C-F18 |
-| 1686:10 | loadPDFFonts | Загружает обе гарнитуры и переиспользует общий результат. | C-F21, C-F22, C-N01, C-N05 |
-| 1687:76 | Запрос гарнитуры | Запрашивает локальный шрифт, проверяет статус, передаёт Blob на чтение. | C-F21, C-F22, C-N01 |
-| 1691:28 | Запуск FileReader | Подключает события чтения и запускает преобразование шрифта. | C-F21, C-F22 |
-| 1693:29 | FileReader.load | Возвращает Base64 без префикса Data URL. | C-F21 |
-| 1694:30 | FileReader.error | Отклоняет загрузку с исходной ошибкой чтения. | C-F22 |
-| 1697:15 | Очистка неудачной загрузки | Сбрасывает ошибочный кэш и допускает повторный экспорт. | C-F22, C-N05 |
-| 1704:16 | generatePDF | Валидирует форму, собирает физические страницы, таблицу, баннер и скачивание PDF. | C-F15–22 |
-| 1713:51 | Поля активных секций | Собирает ограничения полей для проверки перед экспортом. | C-F15 |
-| 1728:47 | Поиск неверной строки | Останавливает экспорт при недопустимых обязательных ячейках. | C-F15 |
-| 1730:45 | Дополнительная проверка колонки | Проверяет конфигурационное регулярное выражение для ячейки. | C-F15 |
-| 1760:14 | pdfText | Нормализует PDF-текст, проверяет поддерживаемые знаки и сообщает отсутствующие глифы. | C-F21 |
-| 1794:14 | write | Пишет текст с выбором шрифта и переносом на следующий лист. | C-F16, C-F19, C-F21 |
-| 1831:29 | Стиль PDF-колонки | Устанавливает требуемое выравнивание и ширину стандартной колонки. | C-F09, C-F20 |
-| 1838:41 | Заголовки таблицы PDF | Преобразует заголовки в проверенный полужирный текст. | C-F09, C-F20, C-F21 |
-| 1842:37 | Строки таблицы PDF | Преобразует все строки в массивы проверенных значений. | C-F08, C-F20 |
-| 1842:52 | Ячейка таблицы PDF | Передаёт одно значение через проверку PDF-текста. | C-F20, C-F21 |
-| 1891:50 | Координаты баннера страницы | Записывает занятый прямоугольник в словарь соответствующей страницы при сохранении PDF. | C-F17, C-F18 |
-| 1907:33 | Строка баннера PDF | Рисует одну строку по центру отведённой области на листе. | C-F17, C-F18 |
+| Coordinate | Definition | Responsibility | Requirements |
+| --- | --- | --- | --- |
+| 599:13 | Callback in `browser events` | `const esc = function(s) {` | C-F01, C-F10 |
+| 604:18 | Callback in `browser events` | `const fmtMoney = function(n, { source, lineItems }) {` | C-F01, C-F10 |
+| 610:17 | Callback in `browser events` | `const fmtDate = function(dateStr, locale) {` | C-F01, C-F10 |
+| 616:21 | Callback in `browser events` | `const getTodayISO = function() {` | C-F01, C-F10 |
+| 624:10 | logDebug | Appends a timestamped event and bounds the normal log. | C-F10 |
+| 638:10 | logError | Logs exception context and shows an error message. | C-F10 |
+| 658:10 | showToast | Creates a notification of the requested type in the live region. | C-F10, C-N03 |
+| 664:27 | Callback in `showToast` | `requestAnimationFrame(function() { el.classList.add('show'); });` | C-F10, C-N03 |
+| 665:16 | Callback in `showToast` | `setTimeout(function() {` | C-F10, C-N03 |
+| 667:20 | Callback in `showToast` | `setTimeout(function() { el.remove(); }, 300);` | C-F10, C-N03 |
+| 674:10 | safe | Wraps a handler to catch synchronous and asynchronous failures. | C-F10 |
+| 675:12 | Callback in `safe` | `return function() {` | C-F10 |
+| 678:64 | Callback in `safe` | `if (result instanceof Promise) return result.catch(err => logError(err, nam…` | C-F10 |
+| 688:34 | Callback in `browser events` | `window.addEventListener('error', function(e) {` | C-F01, C-F10 |
+| 693:47 | Callback in `browser events` | `window.addEventListener('unhandledrejection', function(e) {` | C-F01, C-F10 |
+| 701:10 | parseConfig | Parses JSON and passes original decimal literals to VAT validation. | C-F03, C-F04, C-F13 |
+| 710:9 | Callback in `parseConfig` | `token => {` | C-F03, C-F04, C-F13 |
+| 723:10 | validateForm | Checks field definitions, reserved IDs, page settings, and table input. | C-F04, C-F05, C-F08 |
+| 724:21 | Callback in `validateForm` | `const validId = id => typeof id === 'string' && /^[a-zA-Z][\w-]*$/.test(id);` | C-F04, C-F05, C-F08 |
+| 725:26 | Callback in `validateForm` | `const validOptions = options => Array.isArray(options) && options.length > …` | C-F04, C-F05, C-F08 |
+| 725:99 | Callback in `validateForm` | `const validOptions = options => Array.isArray(options) && options.length > …` | C-F04, C-F05, C-F08 |
+| 727:24 | Callback in `validateForm` | `const validField = field => {` | C-F04, C-F05, C-F08 |
+| 732:33 | Callback in `validateForm` | `!field.options.some(option => String(option.value) === String(field.default…` | C-F04, C-F05, C-F08 |
+| 745:71 | Callback in `validateForm` | `if (!Array.isArray(template.sections) &#124;&#124; !template.sections.every…` | C-F04, C-F05, C-F08 |
+| 760:80 | Callback in `validateForm` | `Array.isArray(template.margin) &#124;&#124; Object.entries(template.margin)…` | C-F04, C-F05, C-F08 |
+| 764:44 | Callback in `validateForm` | `const sections = template.sections.map(section => section.id);` | C-F04, C-F05, C-F08 |
+| 765:43 | Callback in `validateForm` | `const ids = template.sections.flatMap(section => section.fields.map(field =…` | C-F04, C-F05, C-F08 |
+| 765:73 | Callback in `validateForm` | `const ids = template.sections.flatMap(section => section.fields.map(field =…` | C-F04, C-F05, C-F08 |
+| 767:18 | Callback in `validateForm` | `ids.some(key => /^(?:item&#124;card&#124;opt&#124;custom)-/.test(key) &#124…` | C-F04, C-F05, C-F08 |
+| 778:35 | Callback in `validateForm` | `new Set(table.columns.map(column => column.id)).size !== table.columns.leng…` | C-F04, C-F05, C-F08 |
+| 779:73 | Callback in `validateForm` | `table.invoice && !['desc', 'qty', 'unit', 'price', 'vat'].every(key => tabl…` | C-F04, C-F05, C-F08 |
+| 779:99 | Callback in `validateForm` | `table.invoice && !['desc', 'qty', 'unit', 'price', 'vat'].every(key => tabl…` | C-F04, C-F05, C-F08 |
+| 781:39 | Callback in `validateForm` | `!table.defaultItems.every(item => item && typeof item === 'object' && !Arra…` | C-F04, C-F05, C-F08 |
+| 785:73 | Callback in `validateForm` | `Array.isArray(table.labels) &#124;&#124; Object.values(table.labels).some(l…` | C-F04, C-F05, C-F08 |
+| 792:42 | Callback in `validateForm` | `!column.options.some(option => String(option.value) === String(row[column.i…` | C-F04, C-F05, C-F08 |
+| 800:55 | Callback in `validateForm` | `const column = originalTable.columns.find(column => column.id === id);` | C-F04, C-F05, C-F08 |
+| 801:75 | Callback in `validateForm` | `const values = [column.default, ...(column.options ?? []).map(option => opt…` | C-F04, C-F05, C-F08 |
+| 802:51 | Callback in `validateForm` | `...(originalTable.rows ?? []).map(row => row[id])];` | C-F04, C-F05, C-F08 |
+| 803:29 | Callback in `validateForm` | `if (values.some(value => value != null && !Number.isFinite(exactDecimalNumb…` | C-F04, C-F05, C-F08 |
+| 813:10 | registerConfiguration | Registers validated templates for the current tab and disambiguates duplicate names. | C-F01, C-F02, C-F03, C-F04, C-F05, C-F06 |
+| 814:68 | Callback in `registerConfiguration` | `const usedLabels = new Set(Array.from(loadedPatterns.values(), entry => ent…` | C-F01, C-F02, C-F03, C-F04, C-F05, C-F06 |
+| 820:10 | activeTemplate | Gets the selected in-memory template. | C-F02, C-F06 |
+| 824:10 | generateForm | Builds the form and restores compatible values, visibility, and rows. | C-F05, C-F06, C-F07 |
+| 832:19 | Callback in `generateForm` | `sections.sort(function(a, b) { return (a.order &#124;&#124; 0) - (b.order &…` | C-F05, C-F06, C-F07 |
+| 834:22 | Callback in `generateForm` | `sections.forEach(function(section) {` | C-F05, C-F06, C-F07 |
+| 840:31 | Callback in `generateForm` | `section.fields.filter(function(f) { return f.required; }).forEach(function(…` | C-F05, C-F06, C-F07 |
+| 840:75 | Callback in `generateForm` | `section.fields.filter(function(f) { return f.required; }).forEach(function(…` | C-F05, C-F06, C-F07 |
+| 845:52 | Callback in `generateForm` | `var optionalFields = section.fields.filter(function(f) { return !f.required…` | C-F05, C-F06, C-F07 |
+| 849:36 | Callback in `generateForm` | `optionalFields.forEach(function(field) {` | C-F05, C-F06, C-F07 |
+| 862:46 | Callback in `generateForm` | `addBtn.addEventListener('click', () => addCustomField(customContainer.id));` | C-F05, C-F06, C-F07 |
+| 879:25 | Callback in `generateForm` | `columns.forEach(function(col) {` | C-F05, C-F06, C-F07 |
+| 894:26 | Callback in `generateForm` | `defaults.forEach(item => addLineItem(item));` | C-F05, C-F06, C-F07 |
+| 898:33 | Callback in `generateForm` | `draft.items.forEach(item => addLineItem(item));` | C-F05, C-F06, C-F07 |
+| 922:10 | createCard | Creates a section card with its configured heading. | C-F05 |
+| 935:10 | createField | Creates a correctly typed field with its label, value, and constraints. | C-F07, C-F09 |
+| 951:41 | Callback in `createField` | `fieldConfig.options.forEach(function(opt) {` | C-F07, C-F09 |
+| 991:10 | createOptionalToggle | Creates a disclosure button with an accessible panel association. | C-F07, C-N03 |
+| 994:40 | Callback in `createOptionalToggle` | `btn.addEventListener('click', safe(() => toggleOptional(btn), 'toggleOption…` | C-F07, C-N03 |
+| 1012:10 | toggleOptional | Updates panel visibility, label, and `aria-expanded`. | C-F07, C-N03 |
+| 1028:10 | addLineItem | Builds a row from configuration with initial values or inherited VAT. | C-F08, C-F09 |
+| 1046:49 | Callback in `addLineItem` | `if (!Array.from(input.options).some(option => option.value === '')) {` | C-F08, C-F09 |
+| 1062:38 | Callback in `addLineItem` | `remove.addEventListener('click', () => removeItem(remove));` | C-F08, C-F09 |
+| 1068:10 | removeItem | Removes a row and updates the preview. | C-F08, C-F11 |
+| 1070:65 | Callback in `removeItem` | `Array.from(document.querySelectorAll('.line-item')).forEach((row, index) => {` | C-F08, C-F11 |
+| 1080:10 | addCustomField | Adds a name/value pair to an allowed section after checking its limit. | C-F10 |
+| 1111:46 | Callback in `addCustomField` | `removeBtn.addEventListener('click', safe(() => removeCustomField(removeBtn)…` | C-F10 |
+| 1127:10 | removeCustomField | Removes a pair and updates the preview. | C-F10, C-F11 |
+| 1133:10 | getCustomFields | Collects the filled pairs in the selected section. | C-F10 |
+| 1136:18 | Callback in `getCustomFields` | `rows.forEach(function(row) {` | C-F10 |
+| 1150:10 | collectFormData | Collects a normalized snapshot of the active template for preview or export. | C-F09, C-F11, C-F07 |
+| 1155:52 | Callback in `collectFormData` | `const customFields = template.sections.flatMap(section => getCustomFields('…` | C-F09, C-F11, C-F07 |
+| 1157:62 | Callback in `collectFormData` | `const items = template.lineItems.invoice ? inputRows.map(item => ({` | C-F09, C-F11, C-F07 |
+| 1170:10 | readLineItems | Reads the current DOM table rows in form order. | C-F08, C-F09 |
+| 1171:64 | Callback in `readLineItems` | `return Array.from(document.querySelectorAll('.line-item'), row => Object.fr…` | C-F08, C-F09 |
+| 1172:59 | Callback in `readLineItems` | `Array.from(row.querySelectorAll('[data-column]'), input => [input.dataset.c…` | C-F08, C-F09 |
+| 1175:10 | rememberDraft | Saves edited fields, rows, pairs, and expanded sections for the current template. | C-F05, C-F06 |
+| 1179:17 | Callback in `rememberDraft` | `.filter(input => input.value !== input.dataset.initial)` | C-F05, C-F06 |
+| 1180:14 | Callback in `rememberDraft` | `.map(input => [input.id, input.value]));` | C-F05, C-F06 |
+| 1181:73 | Callback in `rememberDraft` | `const custom = Array.from(form.querySelectorAll('[id^="custom-"]'), contain…` | C-F05, C-F06 |
+| 1182:54 | Callback in `rememberDraft` | `container.id, Array.from(container.children, row => Array.from(row.querySel…` | C-F05, C-F06 |
+| 1182:103 | Callback in `rememberDraft` | `container.id, Array.from(container.children, row => Array.from(row.querySel…` | C-F05, C-F06 |
+| 1184:88 | Callback in `rememberDraft` | `const openSections = Array.from(form.querySelectorAll('.optional-fields.vis…` | C-F05, C-F06 |
+| 1194:10 | onPatternChange | Saves the old draft, opens the selected draft, and updates the preview. | C-F05, C-F11 |
+| 1209:10 | populatePatternSelector | Populates the selector and chooses a valid initial template. | C-F01, C-F05 |
+| 1224:10 | showPreview | Refreshes the preview immediately and focuses it on a narrow screen. | C-F11, C-N03 |
+| 1231:10 | schedulePreview | Coalesces repeated preview updates for the next frame. | C-F11, C-N05 |
+| 1236:10 | updatePreview | Prepares the sandboxed iframe and renders current data, style, and dimensions. | C-F11, C-F09 |
+| 1278:10 | invoiceTable | Builds ordered columns, rows, and a total column shared by HTML and PDF. | C-F08, C-F09, C-F13, C-F11 |
+| 1279:63 | Callback in `invoiceTable` | `const headers = [labels.position ?? 'No.', ...columns.map(column => column.…` | C-F08, C-F09, C-F13, C-F11 |
+| 1280:28 | Callback in `invoiceTable` | `const rows = items.map((item, index) => {` | C-F08, C-F09, C-F13, C-F11 |
+| 1282:35 | Callback in `invoiceTable` | `const cells = columns.map(column => {` | C-F08, C-F09, C-F13, C-F11 |
+| 1292:10 | decimalRateKey | Normalizes a decimal spelling to significant digits and a power of ten for exact comparison. | C-F13 |
+| 1301:10 | exactDecimalNumber | `function exactDecimalNumber(value) {` | C-F01, C-F10 |
+| 1306:10 | roundDecimalProduct | Multiplies decimal values exactly and rounds at the requested scale. | C-F08 |
+| 1318:10 | hasCentPrecision | Checks whether a price can be represented in cents. | C-F08 |
+| 1323:10 | calcTotals | Rounds rows to cents, validates the range, and computes the total. | C-F13, C-F07 |
+| 1328:29 | Callback in `calcTotals` | `const lines = items.map((item, index) => {` | C-F13, C-F07 |
+| 1349:34 | Callback in `calcTotals` | `taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a],…` | C-F13, C-F07 |
+| 1349:79 | Callback in `calcTotals` | `taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a],…` | C-F13, C-F07 |
+| 1355:10 | loadPDFFonts | Loads both fonts and reuses their shared result. | C-F12, C-N01, C-N05 |
+| 1356:76 | Callback in `loadPDFFonts` | `pdfFonts &#124;&#124;= Promise.all(['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'…` | C-F12, C-N01, C-N05 |
+| 1360:28 | Callback in `loadPDFFonts` | `return new Promise((resolve, reject) => {` | C-F12, C-N01, C-N05 |
+| 1362:29 | Callback in `loadPDFFonts` | `reader.onload = () => resolve(reader.result.split(',')[1]);` | C-F12, C-N01, C-N05 |
+| 1363:30 | Callback in `loadPDFFonts` | `reader.onerror = () => reject(reader.error);` | C-F12, C-N01, C-N05 |
+| 1366:15 | Callback in `loadPDFFonts` | `})).catch(err => {` | C-F12, C-N01, C-N05 |
+| 1373:16 | buildPDF | Validates the form and builds the PDF pages, table, and disclaimer for preview or download. | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1382:51 | Callback in `buildPDF` | `for (const field of template.sections.flatMap(section => section.fields)) {` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1399:46 | Callback in `buildPDF` | `const invalid = data.items.findIndex((item, index) => inputs[index].querySe…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1400:51 | Callback in `buildPDF` | `(!table.invoice && table.columns.some(col => col.required && !item[col.id])…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1403:32 | Callback in `buildPDF` | `table.columns.some(col => col.validation && item[col.id] && !new RegExp(col…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1432:14 | pdfText | Normalizes PDF text, checks supported characters, and reports missing glyphs. | C-F12 |
+| 1461:10 | compileDocument | Builds the form and table model from a portable document configuration. | C-F04, C-F05, C-F11 |
+| 1479:10 | validateDocument | Validates field references, conditions, blocks, and layout bounds. | C-F04, C-F11 |
+| 1480:54 | Callback in `validateDocument` | `const fields = new Set(template.sections.flatMap(section => section.fields.…` | C-F04, C-F11 |
+| 1480:84 | Callback in `validateDocument` | `const fields = new Set(template.sections.flatMap(section => section.fields.…` | C-F04, C-F11 |
+| 1489:14 | checkNodes | Visits nested sections and validates each position by its path. | C-F04, C-F11 |
+| 1491:23 | Callback in `checkNodes` | `nodes.forEach((value, index) => {` | C-F04, C-F11 |
+| 1496:42 | Callback in `checkNodes` | `const type = variants.filter(key => node && Object.hasOwn(node, key));` | C-F04, C-F11 |
+| 1542:16 | importConfig | Reads the selected file, validates YAML or JSON, and selects the imported template. | C-F02, C-F03, C-N01 |
+| 1556:36 | Callback in `importConfig` | `yaml.visit(document, { Scalar(_, scalar) {` | C-F02, C-F03, C-N01 |
+| 1586:10 | buildDocumentToggles | Builds named checkboxes and restores the active draft. | C-F06, C-F07 |
+| 1611:10 | readDocumentToggles | Collects the current states of document switches. | C-F06, C-F07 |
+| 1613:9 | Callback in `readDocumentToggles` | `input => [input.dataset.documentToggle, input.checked]));` | C-F06, C-F07 |
+| 1616:10 | documentValues | Formats configured values for placement in the document. | C-F05, C-F11 |
+| 1621:33 | Callback in `documentValues` | `field.options?.find(option => String(option.value) === value)?.label ?? val…` | C-F05, C-F11 |
+| 1626:10 | interpolate | Resolves field placeholders against the active form values. | C-F04, C-F11 |
+| 1627:52 | Callback in `interpolate` | `return text.replace(/\{\{\s*([\w-]+)\s*\}\}/g, (_, id) => values[id] ?? '');` | C-F04, C-F11 |
+| 1630:10 | resolveDocumentLayout | Substitutes field values and resolves visible conditions, tables, and text into a document model. | C-F09, C-F11 |
+| 1637:14 | resolve | Resolves a layout node and omits hidden blocks. | C-F11 |
+| 1651:38 | Callback in `resolve` | `headers: columns.map(column => column.heading ?? column.label),` | C-F11 |
+| 1652:33 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
+| 1652:53 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
+| 1652:84 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
+| 1659:33 | Callback in `resolve` | `...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' …` | C-F11 |
+| 1662:100 | Callback in `resolve` | `if (node.customFields) return data.customFields.length ? { sections: data.c…` | C-F11 |
+| 1668:51 | Callback in `resolveDocumentLayout` | `return Object.fromEntries(documentRegions.map(region => [region, resolve({ …` | C-F09, C-F11 |
+| 1671:10 | usesDocumentItems | Checks whether visible layout blocks depend on editable rows. | C-F07 |
+| 1672:14 | contains | Looks for a table or totals in nested sections and columns. | C-F07, C-F11 |
+| 1678:10 | renderDocumentDraft | Builds responsive HTML from the data used for the PDF. | C-F11, C-N02 |
+| 1679:14 | render | Escapes content and renders a draft block. | C-F11, C-N02 |
+| 1685:36 | Callback in `render` | `node.table.headers.map(label => '<th>' + esc(label) + '</th>').join('') + '…` | C-F11, C-N02 |
+| 1686:33 | Callback in `render` | `node.table.rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value) + …` | C-F11, C-N02 |
+| 1686:57 | Callback in `render` | `node.table.rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value) + …` | C-F11, C-N02 |
+| 1696:10 | drawDocumentLayout | Paginates document blocks and places the footer. | C-F11, C-F12 |
+| 1703:46 | Callback in `drawDocumentLayout` | `doc.internal.events.subscribe('putPage', ({ pageNumber }) => {` | C-F11, C-F12 |
+| 1705:75 | Callback in `drawDocumentLayout` | `if (bounds) doc.internal.write('/PDFCreatorBanner [' + bounds.map(value => …` | C-F11, C-F12 |
+| 1707:14 | selectPage | Selects an existing page or adds the next page. | C-F11 |
+| 1711:14 | tableOptions | Provides consistent table styles and geometry for measuring and drawing. | C-F08, C-F11 |
+| 1717:37 | Callback in `tableOptions` | `head: [grid.headers.map(label => pdfText(label, 'bold'))],` | C-F08, C-F11 |
+| 1718:33 | Callback in `tableOptions` | `body: grid.rows.map(row => row.map(value => pdfText(value))),` | C-F08, C-F11 |
+| 1718:48 | Callback in `tableOptions` | `body: grid.rows.map(row => row.map(value => pdfText(value))),` | C-F08, C-F11 |
+| 1726:14 | measure | Measures the nested footer blocks. | C-F11 |
+| 1729:56 | Callback in `measure` | `if (node.sections) return node.sections.reduce((sum, child) => sum + measur…` | C-F11 |
+| 1732:49 | Callback in `measure` | `return Math.max(...node.columns.map((child, index) => measure(child, x + in…` | C-F11 |
+| 1739:43 | Callback in `measure` | `return table.allRows().reduce((sum, row) => sum + row.height, 0);` | C-F11 |
+| 1744:14 | textLines | Wraps text and checks that glyphs fit the available width. | C-F11, C-F12 |
+| 1751:24 | Callback in `textLines` | `if (lines.some(line => doc.getTextWidth(line) > available + 0.0001)) {` | C-F11, C-F12 |
+| 1756:14 | draw | Draws a block and returns the next position and page number. | C-F11 |
+| 1768:37 | Callback in `draw` | `return node.columns.map((child, index) => draw(child, x + index * (cell + c…` | C-F11 |
+| 1769:25 | Callback in `draw` | `.reduce((latest, end) => end.page > latest.page &#124;&#124; (end.page === …` | C-F11 |
+| 1784:44 | Callback in `draw` | `body: options.body.map(row => row.slice(first, first + groupSize))` | C-F11 |
+| 1840:10 | closePDFPreview | Cancels rendering, releases the document, and returns to the draft. | C-F11 |
+| 1846:38 | Callback in `closePDFPreview` | `void state.task?.destroy().catch(error => logDebug('PREVIEW', error.message));` | C-F11 |
+| 1855:16 | preparePDFRenderer | Loads PDF.js on demand and prepares the local worker. | C-F11, C-N01 |
+| 1858:61 | Callback in `preparePDFRenderer` | `pdfWorker ??= fetch('./assets/pdf.worker.min.mjs').then(async response => {` | C-F11, C-N01 |
+| 1861:14 | Callback in `preparePDFRenderer` | `}).catch(error => {` | C-F11, C-N01 |
+| 1869:16 | renderExportPage | Renders the selected PDF page and updates the paging controls. | C-F11 |
+| 1899:16 | togglePDFPreview | Builds a PDF from the form or returns to the draft. | C-F11, C-F07 |
+| 1934:16 | generatePDF | Downloads the open preview bytes or builds a PDF from the current form. | C-F11, C-F12 |
+| 1944:16 | Callback in `generatePDF` | `setTimeout(() => URL.revokeObjectURL(url), 30000);` | C-F11, C-F12 |
+| 1952:10 | resetForm | Clears old drafts and restores the active defaults. | C-F06 |
+| 1962:10 | toggleDebug | Synchronizes the debug toggle and log visibility. | C-F10 |
+| 1978:11 | init | Initializes settings, document, preview, and UI handlers. | C-F01, C-F11, C-F10 |
+| 1980:51 | Callback in `init` | `pdfPreviewPrev.addEventListener('click', safe(() => renderExportPage(previe…` | C-F01, C-F11, C-F10 |
+| 1981:51 | Callback in `init` | `pdfPreviewNext.addEventListener('click', safe(() => renderExportPage(previe…` | C-F01, C-F11, C-F10 |
+| 1986:68 | Callback in `init` | `document.getElementById(id).addEventListener('click', safe(() => action(), …` | C-F01, C-F11, C-F10 |

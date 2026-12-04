@@ -1,219 +1,128 @@
-# R&R + V&V Rules — PDF Creator
+# PDF Creator review, remediation, validation, and verification
 
-> **Cycle ID:** RR-PDF-CREATOR-001
-> **Artifact:** `apps/pdf-creator/index.html`
-> **Reference:** `apps/pdf-creator/config.json`, `apps/pdf-creator/config-schema.json`
-> **Method:** Verification (structural checks) + Validation (manual test scenarios)
-> **Ruleset:** Version 1.0.0
+- Cycle ID RR-PDF-CREATOR-001
+- Source `index.html`
+- Examples `config.yaml` and `config.json`
+- Configuration contract `config-schema.json`
+- Build artifact `.pages/pdf-creator/`
 
----
+[Requirements](docs/specification.md) · [Review and remediation](docs/review-and-remediation.md) · [Validation and verification](docs/validation-and-verification.md)
 
-## 1. Verification Gates (Structural Checks)
+## 1. Verification gates
 
-### VG-01: Static GitHub Pages Build
+### VG-01. Static GitHub Pages build
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| Static output | Application and pinned browser assets in the Pages artifact | Run `npm run build` |
-| Valid HTML5 | DOCTYPE, head, body present | File starts with `<!DOCTYPE html>` |
-| CSS embedded | All styles in `<style>` | No external CSS references |
-| JavaScript paths | Browser assets use project-relative URLs | Run `npm test` against the Pages artifact |
+|---|---|---|
+| Static output | The page, pinned browser assets, schema, examples, and agent guide are in the artifact. | Run `npm run build` and compare the release manifest. |
+| HTML | A document type, head, and body are present. | Run `npm run lint`. |
+| CSS | The page includes its styles. | Inspect the local HTML artifact. |
+| Asset paths | Browser assets use project-relative URLs. | Run Playwright against the build under `/pdf-creator/`. |
 
-### VG-02: Config-Driven Architecture
+### VG-02. Configuration-driven architecture
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| Config embedded | JSON object in JS | `grep` for config variable |
-| Config editable | Editor UI present | `grep` for "Konfiguration bearbeiten" |
-| Config saved to localStorage | Persistence works | Check `localStorage.setItem` |
-| Config validated on save | Schema validation | Check `JSON Schema` validation code |
-| Dynamic UI from config | No hardcoded form | `grep` for dynamic form generation |
+|---|---|---|
+| Starter | The application embeds the Austrian invoice. | Compare the built-in configuration with the example files. |
+| Import | The file chooser accepts YAML and JSON. | Upload both formats and check that each appears in the selector. |
+| Session lifetime | Configurations and draft values stay in tab memory. | Check for Storage API access and reload. |
+| Validation | Invalid files leave the selected template usable. | Upload an invalid file, then correct it and retry. |
+| Dynamic UI | Layout, fields, toggles, and rows come from configuration. | Compare forms and PDFs generated from different configurations. |
 
-### VG-03: Three Built-in Templates
+### VG-03. Starter and imported templates
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| Invoice template | Austrian format | Config contains `invoice` template |
-| Report template | Text-based | Config contains `report` template |
-| Blank template | Empty page | Config contains `blank` template |
-| Template rendering | All 3 work | Manual test per template |
+|---|---|---|
+| Startup list | Only the Austrian invoice appears at startup. | Open a fresh tab. |
+| Imported report | A YAML file can define a report. | Import a report and inspect its fields and PDF. |
+| Imported general document | A JSON file can define a different layout. | Import a general document and inspect its fields and PDF. |
+| Independent drafts | Switching templates restores each template's state. | Edit two templates and alternate between them. |
 
-### VG-04: Mandatory/Optional/Custom Fields
+### VG-04. Required, optional, and custom fields
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| Mandatory fields | `required: true` enforced | Form validation on submit |
-| Optional fields | Toggle button present | `.optional-fields` toggle |
-| Custom fields | Add/remove dynamically | `addCustomField`/`removeCustomField` functions |
-| Field types | text, textarea, number, date, select | All types in config and UI |
-| Field validation | Regex validation | `validation` property used |
+|---|---|---|
+| Required fields | Fields marked with `required: true` are enforced. | Attempt export with a missing required value. |
+| Optional fields | Optional fields expand and collapse. | Use the disclosure button and check field state after switching templates. |
+| Custom pairs | A configured section can add and remove name/value pairs. | Add a pair, verify its export, and remove it. |
+| Field types | Text, textarea, number, date, select, email, and telephone fields are rendered as configured. | Exercise fields and their native constraints. |
+| Field validation | Configured regular expressions apply. | Verify an invalid input and a successful correction. |
 
-### VG-05: Disclaimer System
+### VG-05. Conditional content
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| Disclaimer checkbox | Activate/deactivate | `<input type="checkbox">` for disclaimer |
-| Template-specific text | Different text per template | Config `disclaimer.text` object |
-| Preview disclaimer | Red banner in preview | `renderPreview` includes disclaimer |
-| PDF disclaimer | Red banner in PDF | PDF drawer includes disclaimer |
-| No disclaimer in editor | Sidebar clean | No disclaimer in form area |
+|---|---|---|
+| Disclaimer toggle | The starter disclaimer can be switched independently of the author block. | Exercise both toggles in draft and PDF. |
+| Conditional presentation | Fields and toggles control which blocks are visible. | Inspect independently configured conditions. |
+| Conditional tables | A hidden table allows export without rows. A visible table requires valid rows. | Exercise both states and retry with a valid row. |
 
-### VG-06: Preview System
+### VG-06. Preview
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| Live preview | Updates on input | `oninput`/`onchange` triggers preview |
-| Preview matches PDF | Same rendering logic | Preview and PDF use similar style |
-| A4 format preview | Correct dimensions | Preview paper is 210mm × 297mm |
+|---|---|---|
+| Live draft | The draft updates on edit. | Change a field and verify the corresponding content. |
+| Exact preview | The exact preview uses the same bytes as the download. | Render the downloaded PDF independently and compare pixels. |
+| Page geometry | The selected paper size and orientation are used. | Check page dimensions with `pdfinfo`. |
 
-### VG-07: PDF Generation (jsPDF)
+### VG-07. PDF generation
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| jsPDF loaded | Local asset | `jspdf.umd.min.js` in `<head>` |
-| PDF creation | `new jsPDF()` instance | `generatePDF()` creates PDF |
-| PDF download | Blob + save | `doc.save()` or blob URL download |
-| A4 page size | Correct dimensions | `new jsPDF('p', 'mm', 'a4')` |
+|---|---|---|
+| Local libraries | jsPDF, AutoTable, and preview dependencies are available as local assets. | Check browser requests. |
+| PDF creation | The exporter uses current document data. | Compare fields, table rows, and totals with the downloaded document. |
+| Download | The browser downloads a readable PDF with a safe file name. | Open the result with an independent PDF parser. |
+| Layout | Page size, margins, columns, and the footer follow the configuration. | Inspect extracted text and PDF geometry. |
 
-### VG-08: Error Handling
+### VG-08. Error handling
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| `safe()` wrapper | Critical functions wrapped | `function safe(fn, name)` defined |
-| Global error listener | `window.addEventListener('error')` | Error listener registered |
-| Unhandled rejection | `window.addEventListener('unhandledrejection')` | Rejection listener registered |
-| Toast notifications | `showToast()` for errors | Toast appears on error |
-| No silent failures | All errors logged | Console + debug panel |
+|---|---|---|
+| Handler protection | The `safe()` wrapper catches errors from synchronous and asynchronous actions. | Simulate handler errors. |
+| Global errors | The application handles window errors and unhandled rejections. | Check the registered listeners and observable output. |
+| Notifications | A clear toast appears for a user-facing error. | Exercise failed import and export. |
+| Recovery | Users can retry after a transient resource failure. | Block a required asset, restore it, and verify a valid download. |
 
-### VG-09: Debug Mode
+### VG-09. Debug mode
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| Debug toggle | Button in header | `toggleDebug()` function |
-| Debug panel | Internal panel | `#debugPanel` element |
-| URL param | `?debug=true` | URLSearchParams check |
-| Dual output | Panel + console.log | `logDebug()` writes both |
+|---|---|---|
+| Debug toggle | The header button opens the panel. | Activate it and inspect `#debugPanel`. |
+| URL parameter | `?debug=true` enables diagnostics on load. | Open the URL and inspect the panel. |
+| Diagnostics | `logDebug()` writes to the panel and console when enabled. | Perform an action and inspect both outputs. |
 
-### VG-10: Accessibility
+### VG-10. Accessibility
+
 | Check | Expected | Verification |
-|-------|----------|--------------|
-| ARIA labels | All interactive elements | `aria-label` on inputs, buttons, selects |
-| Skip link | "Zum Inhalt springen" | Skip link present |
-| Focus-visible | Outline on focus | `:focus-visible` CSS rule |
-| Semantic roles | `role` attributes | `role="form"`, `role="main"` |
-| Screen reader | Labels on all inputs | `<label for="...">` present |
+|---|---|---|
+| Accessible names | Interactive controls have labels that describe their actions. | Check the accessibility tree. |
+| Skip link | The skip link moves focus to the main area. | Activate it with the keyboard. |
+| Visible focus | Keyboard focus has a visible indicator. | Tab through the controls. |
+| Roles and status | The form and preview regions are identifiable, and the app announces page and error status. | Inspect roles and live regions. |
+| Narrow viewport | Controls remain reachable at small widths. | Check 320 and 390 CSS pixels. |
 
----
+## 2. Manual validation scenarios
 
-## 2. Validation Scenarios (Manual Tests)
+Record the result of each scenario against the tested revision. Use the same documents to compare the live draft, exact preview, and downloaded PDF.
 
-### VS-01: Invoice Template — Basic Flow
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Load app | No errors, invoice template active | |
-| 2. Fill mandatory fields | fromName, toName, invNumber, invDate | |
-| 3. Fill optional fields | fromAddress, fromTax, fromBank, dueDays | |
-| 4. Add line items | Description, qty, unit, price, VAT | |
-| 5. Preview updates | Live preview shows changes | |
-| 6. Activate disclaimer | Red banner appears | |
-| 7. Download PDF | PDF file downloads | |
-| 8. Check PDF | Disclaimer present, correct data | |
+| ID | Scenario | Expected result |
+|---|---|---|
+| VS-01 | Open the starter invoice, enter required and optional details, add services, then download. | The preview and PDF show the invoice details, service rows, VAT, total, and configured disclaimer. |
+| VS-02 | Import a YAML report, fill its title and body, then generate a PDF. | The selector lists the report, its form matches the configuration, and the PDF shows the entered content. |
+| VS-03 | Import a JSON document with its own layout, then preview and download. | The layout, fields, and page geometry match the configuration. |
+| VS-04 | Add a configured custom field, fill it, export, and remove it. | A filled pair appears in the PDF, then disappears after removal. |
+| VS-05 | Import two files, including a duplicate name, then reload. | Each entry has a distinct selectable name. Reload restores the starter-only list. |
+| VS-06 | Toggle the invoice disclaimer and author block separately. | Each toggle changes its own block in the draft and PDF. |
+| VS-07 | Try an invalid import, leave a required field empty, and simulate missing jsPDF or a font. | Errors are announced, and a valid retry succeeds after correction or recovery. |
+| VS-08 | Use the Debug button and open a URL with `?debug=true`. | The panel shows log entries, and the corresponding messages appear in the console. |
+| VS-09 | Edit two templates and reset one. | Reset restores the active template's defaults and preserves the other template's draft. |
+| VS-10 | Reach the file chooser, form, preview, paging, and download with the keyboard on desktop and a narrow viewport. | Tab order is logical, focus is visible, accessible names identify actions, and the download succeeds. |
 
-### VS-02: Report Template — Basic Flow
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Switch to report | Report fields shown | |
-| 2. Fill mandatory fields | title, author, date | |
-| 3. Fill optional fields | summary, body text | |
-| 4. Preview updates | Report preview shown | |
-| 5. Download PDF | Report PDF with disclaimer | |
+## 3. Release evidence
 
-### VS-03: Blank Template — Basic Flow
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Switch to blank | Minimal fields shown | |
-| 2. Leave all empty | Valid (no mandatory fields) | |
-| 3. Preview shows empty page | Blank A4 page | |
-| 4. Download PDF | Empty PDF with disclaimer | |
+Follow the acceptance and evidence checks in the [validation and verification rules](docs/validation-and-verification.md). Record the baseline, checked requirements, commands, results, open issues, and artifact paths in the cycle report. The [test evidence guide](docs/test-evidence.md) explains how to reproduce the reports.
 
-### VS-04: Custom Fields
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Click "Feld hinzufügen" | New row with name/value inputs | |
-| 2. Fill custom field | Name: "Projekt", Value: "ABC123" | |
-| 3. Preview shows custom field | Custom field rendered | |
-| 4. Download PDF | Custom field in PDF | |
-| 5. Remove custom field | Row removed | |
-
-### VS-05: Config Editing
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Click "Konfiguration bearbeiten" | Editor opens | |
-| 2. Edit disclaimer text | New text entered | |
-| 3. Save config | Validation passes or shows errors | |
-| 4. Check localStorage | Config persisted | |
-| 5. Refresh page | Config reloaded from localStorage | |
-
-### VS-06: Disclaimer System
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Disclaimer off | No red banner in preview/PDF | |
-| 2. Disclaimer on | Red banner appears | |
-| 3. Switch template | Different disclaimer text per template | |
-| 4. Download PDF | Disclaimer visible in PDF | |
-
-### VS-07: Error Handling
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Leave mandatory fields empty | Validation error on PDF attempt | |
-| 2. Enter invalid email (if type=email) | Validation error | |
-| 3. Simulate jsPDF failure | Error toast, no crash | |
-| 4. Config with invalid JSON | Validation error shown | |
-
-### VS-08: Debug Mode
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Click debug button | Panel appears | |
-| 2. `?debug=true` URL | Debug active on load | |
-| 3. Fill form | Log entries in panel | |
-| 4. Check console | Log entries in browser console | |
-
-### VS-09: Reset Form
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Modify several fields | Changes visible | |
-| 2. Click reset | All fields reset to defaults | |
-| 3. Toast notification | Success toast shown | |
-| 4. Preview updates | Default preview shown | |
-
-### VS-10: Accessibility
-| Step | Expected | Result |
-|------|----------|--------|
-| 1. Keyboard navigation | Tab order logical | |
-| 2. Screen reader | Labels announced | |
-| 3. Focus-visible | Outline visible | |
-| 4. Skip link | Skips to preview | |
-| 5. ARIA labels | All interactive elements labeled | |
-
----
-
-## 3. Quality Gates Summary
-
-| Gate | Weight | Status |
-|------|--------|--------|
-| Single-File Architecture | 10 | |
-| Config-Driven | 15 | |
-| Three Templates | 10 | |
-| Field System | 15 | |
-| Disclaimer | 10 | |
-| Preview | 5 | |
-| PDF Generation | 10 | |
-| Error Handling | 10 | |
-| Debug Mode | 5 | |
-| Accessibility | 10 | |
-| **Total** | **100** | |
-
-**Pass Criteria:** 80/100 gates PASS, no critical gates failing.
-
----
-
-## 4. Cycle Log
+## 4. Cycle log
 
 | Cycle | Date | Checks | Issues | Status |
-|-------|------|--------|--------|--------|
-| 001 | TBD | TBD | TBD | TBD |
-
----
-
-*Config-driven. Client-side. Zero server.* ✅
+|---|---|---|---|---|
+| 001 | Pending | Pending | Pending | Pending |

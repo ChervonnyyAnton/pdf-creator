@@ -1,16 +1,14 @@
 {
-  "QA-N01": ["creates a PDF at phone width using only the app origin", "literal user text and private form data stay in the local document"],
+  "QA-N01": ["a keyboard user or browser agent can upload, fill, preview and download at phone width", "configured fields and user-added pairs stay escaped and local"],
   "QA-N02": {"proof":"pages"},
   "QA-N03": [
-    {"title":"creates a PDF at phone width using only the app origin","projects":["chromium","firefox","webkit"]},
-    {"title":"invoice keeps wrapped rows together after switching templates and paginating","projects":["chromium","firefox","webkit"]},
-    {"title":"blank and report exports preserve supported Unicode, fields and safe names","projects":["chromium","firefox","webkit"]}
+    {"title":"a keyboard user or browser agent can upload, fill, preview and download at phone width","projects":["chromium","firefox","webkit"]},
+    {"title":"the starter is the only preloaded layout and its invoice switches control the PDF","projects":["chromium","firefox","webkit"]},
+    {"title":"PDF preview pages match the downloaded document, and edits invalidate the preview","projects":["chromium","firefox","webkit"]}
   ],
   "QA-N04": [
-    {"title":"expanded fields and configuration meet the tested accessibility rules","projects":["chromium","firefox","webkit"]},
-    {"title":"all three default templates expose labelled controls and pass the Chromium accessibility scan","projects":["chromium"]},
-    "layout breakpoints, keyboard focus and print visibility preserve document access",
-    "creates a PDF at phone width using only the app origin"
+    {"title":"labels, table rows, draft and exact preview meet tested accessibility rules","projects":["chromium","firefox","webkit"]},
+    "phone invoice controls fit and the PDF can zoom without scrolling the whole page"
   ],
   "QA-N05": [{"title":"can retry the download after a font request fails","projects":["chromium","firefox","webkit"]}],
   "QA-N06": {"proof":"perf"},
@@ -18,8 +16,9 @@
   "QA-N08": {"proof":"traceability"},
   "QA-N09": {"proof":"functions"},
   "QA-N10": [
-    "invoice rows inherit VAT and reconcile against an independent cent calculation",
-    "PDF paper size and clamped margins match independent bounding boxes",
-    "banner style unit conversions, paper bounds and background alpha have physical effects"
+    "wide tables preserve every cell line across horizontal and vertical page breaks",
+    "invoice quantity precision follows configuration and prices stay in cents",
+    "a short multi-line footer and table stay at the bottom of one page",
+    "nested columns flow across pages and arbitrary tables follow the last column"
   ]
 }

@@ -1,0 +1,19 @@
+# PDF Creator
+
+> Creates PDFs locally in the browser from YAML or JSON. The interface has one starter template. Uploaded templates and entered values remain in the current tab until reload.
+
+## Files
+
+- [Configuration schema](./config-schema.json): field types, document structure and layout nodes.
+- [Austrian invoice in YAML](./config.yaml): the starter used by the app.
+- [Austrian invoice in JSON](./config.json): the same starter.
+
+## Browser workflow
+
+1. Open the generator at this directory and read the local schema. Build a YAML or JSON file with a name and a layout containing header, body and footer arrays.
+2. Upload the file using the native file input named "Load template (YAML or JSON)". Wait for "Template loaded:". If the status says "Could not load template", read the reason, correct the file and upload it again.
+3. Choose the template by displayed name in "Select PDF template". Duplicate names are numbered. Field labels come from the template. "Show optional fields" unfolds extra fields. "Add row" adds a row. Row groups are named "Row 1", "Row 2" and so on.
+4. Activate "Open PDF preview". The live status reports "Page X / Y". Use "Previous PDF page" and "Next PDF page" to navigate. "Zoom PDF" controls the independent page scroll area.
+5. Activate "Download PDF" and collect the browser's download. The exact preview uses those PDF bytes. Editing a field returns the right panel to the live draft until the exact preview is opened again.
+
+There is no upload endpoint or account. A browser file chooser and browser download are enough to complete the workflow. Do not reload before export unless you intend to clear the session.

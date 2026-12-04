@@ -10,12 +10,17 @@ export const creator = appName === 'pdf-creator';
 export const releaseTitle = 'serves the exact static release and its required assets under the project path';
 export const releaseUrl = `https://chervonnyyanton.github.io/${appName}/`;
 export const criticalTitle = creator
-  ? 'invoice keeps wrapped rows together after switching templates and paginating'
+  ? 'the starter is the only preloaded layout and its invoice switches control the PDF'
   : 'exports Unicode text and the enabled disclaimer, and lets users undo the text';
 export const sampleName = creator ? 'sample-invoice.pdf' : 'sample-edited.pdf';
 export const releaseFiles = creator ? [
-  'index.html', 'assets/DejaVuSans.ttf', 'assets/DejaVuSans-Bold.ttf',
+  'index.html', 'config.yaml', 'config.json', 'config-schema.json', 'llms.txt', 'assets/LICENSE-YAML',
+  ...readdirSync('node_modules/yaml/browser/dist', { recursive: true, withFileTypes: true })
+    .filter(entry => entry.isFile())
+    .map(entry => 'assets/yaml/dist/' + relative('node_modules/yaml/browser/dist', join(entry.parentPath, entry.name)).split(sep).join('/')),
+  'assets/DejaVuSans.ttf', 'assets/DejaVuSans-Bold.ttf',
   'assets/jspdf.umd.min.js', 'assets/jspdf.plugin.autotable.min.js',
+  'assets/pdf.min.mjs', 'assets/pdf.worker.min.mjs', 'assets/LICENSE-PDF.js',
   'assets/LICENSE-AutoTable', 'assets/LICENSE-DejaVu', 'assets/LICENSE-jsPDF',
 ] : [
   'index.html', 'editor.mjs', 'assets/DejaVuSans.ttf', 'assets/pdf-lib.min.js',

@@ -1,6 +1,6 @@
 {
   "name": "pdf-creator",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Config-driven PDF document generator",
   "main": "index.js",
   "scripts": {
@@ -18,12 +18,13 @@
     "axe-core": "^4.14.1",
     "axe-playwright": "^2.2.2",
     "istanbul-lib-coverage": "3.2.2",
-    "istanbul-lib-instrument": "6.0.3",
-    "yaml": "2.9.1"
+    "istanbul-lib-instrument": "6.0.3"
   },
   "dependencies": {
     "dejavu-fonts-ttf": "2.37.3",
     "jspdf": "4.2.1",
-    "jspdf-autotable": "5.0.9"
+    "jspdf-autotable": "5.0.9",
+    "pdfjs-dist": "6.5.438",
+    "yaml": "2.9.1"
   }
 }

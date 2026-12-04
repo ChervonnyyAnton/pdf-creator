@@ -1,195 +1,57 @@
-# HOWTO — PDF Creator
+# Create a PDF template
 
-> **Zweck:** Kurzanleitung zur Nutzung des PDF Creators
+Start with the [example invoice](config.yaml) or copy the example below. Save it as `attendance-certificate.yaml` and upload it through **Load template (YAML or JSON)**. JSON uses the same structure.
 
----
+Quote reference numbers and other identifiers that must retain their exact digits. For example, use `"9007199254740993"` as the field default in YAML or JSON.
 
-## 🚀 Schnellstart
-
-1. **Öffne die App** — [GitHub Pages](https://chervonnyyanton.github.io/pdf-creator/) oder lokal mit `npm run serve`
-2. **Template wählen** — Rechnung, Bericht oder Leer
-3. **Felder ausfüllen** — Pflichtfelder mit * markiert
-4. **Vorschau prüfen** — Aktualisiert sich automatisch
-5. **Disclaimer aktivieren** — Checkbox (empfohlen für Tests)
-6. **PDF erstellen** — Button klicken → Download beginnt
-
----
-
-## 📋 Konfiguration bearbeiten
-
-Die Konfiguration ist auf der Seite eingebettet und kann direkt editiert werden:
-
-1. Klicke auf **"⚙️ Konfiguration bearbeiten"** in der Sidebar
-2. Das Konfigurations-Editor-Fenster öffnet sich
-3. Ändere Templates, Patterns, Felder oder Validierungen
-4. Klicke auf **"✅ Konfiguration speichern"**
-5. Die Validierung prüft das JSON — bei Fehlern wird eine Warnung angezeigt
-6. Die UI aktualisiert sich automatisch mit den neuen Einstellungen
-
-### Beispiel: Neues Feld hinzufügen
-
-Die folgenden Ausschnitte zeigen die Stelle in der bestehenden Konfiguration. Ergänze das Feld im vorhandenen `fields`-Array.
-
-```json
-{
-  "templates": {
-    "invoice": {
-      "sections": [
-        {
-          "id": "from",
-          "fields": [
-            {
-              "id": "fromEmail",
-              "type": "email",
-              "required": false,
-              "label": "E-Mail",
-              "optional": true,
-              "validation": "^[^@]+@[^@]+\\.[^@]+$"
-            }
-          ]
-        }
-      ]
-    }
-  }
-}
+```yaml
+name: Certificate of attendance
+filename: Attendance-{{person}}
+fields:
+  - { id: person, label: Name, type: text, required: true }
+  - { id: course, label: Course, type: text, required: true }
+  - { id: date, label: Date, type: date, default: today }
+toggles:
+  showDate: { label: Show date, checked: true }
+layout:
+  header:
+    - { text: Certificate of attendance, style: heading }
+  body:
+    - '{{person}} attended the course {{course}}.'
+    - columns:
+        - null
+        - { text: '{{date}}', when: showDate, align: center }
+        - null
+  footer:
+    - { text: Course administration, style: small }
 ```
 
-### Beispiel: Disclaimer-Text ändern
+## Template structure
 
-```json
-{
-  "disclaimer": {
-    "text": {
-      "invoice": "🚫 DEMO — NICHT VERWENDEN!",
-      "report": "⚠️ DEMO — Kein offizieller Bericht!"
-    }
-  }
-}
-```
+| Setting | What it controls |
+| --- | --- |
+| `name` | Name in the template selector and the default download filename. |
+| `filename` | Optional name for the downloaded file. Use `{{id}}` to include a field value. |
+| `fields` | Form fields with unique IDs, labels and types. Use top-level `sections` to group fields in the form. |
+| `toggles` | Checkboxes with initial states set by `checked`. |
+| `layout.header`, `layout.body`, `layout.footer` | Lists of layout blocks. Use `[]` for an empty region. |
+| `columns` | One to three columns ordered left to right. Use `null` to reserve an empty column. |
+| `sections` inside a layout block | Stacks any number of blocks inside a column or another block. |
+| `text`, `when` | Text can include field values with `{{id}}`. Use `when` to show a block only when its checkbox is checked or its field has a value. |
+| `style`, `align`, `link` | Text styles are `heading`, `label`, `small` and `notice`. Alignment is `left`, `center` or `right`. Use `link` for a clickable HTTP(S) link in the PDF. |
+| `table` | Editable columns and optional starting rows. Place the table with `{ table: true }`. |
+| `table.columns[].heading` | Optional heading in the PDF. The form keeps the column's `label`. |
+| `table.invoice` | Set to `true` for amounts, VAT and totals. Use columns `desc`, `qty`, `unit`, `price` and `vat`, and place totals with `{ totals: true }`. Import rejects amounts that cannot retain their original decimal precision. |
+| `locale` | Optional locale for dates and amounts, such as `en-US`. Defaults to `de-AT`. |
+| `table.currency` | Optional ISO currency with two decimal places, such as `USD`. Defaults to `EUR`. Enter `0` explicitly for untaxed invoice rows. A VAT selector without a row rate or configured default starts blank and requires a choice. |
+| `table.labels` | Optional invoice captions. Use `position` and `lineTotal` for the generated columns, and `subtotal`, `tax` and `total` for the summary. |
+| `customFields` | Set `enabled: true` to allow extra name-value pairs. Place them with `{ customFields: true }`. |
+| `page`, `margin` | Paper size, orientation and margins in millimeters. |
 
-### USt-Sätze festlegen
+Field types include `text`, `textarea`, `number`, `date`, `select`, `email` and `tel`. A select field needs at least one option with a `label` and `value`. Fields also support settings such as `default`, `required`, `placeholder`, `min`, `max`, `step` and a regular expression in `validation`. For dates, set `default: today` for the local current date or supply a fixed date in `YYYY-MM-DD` format.
 
-USt-Sätze lassen sich als Dezimalzahl oder als Dezimalstring konfigurieren. Verliert ein Satz beim Einlesen an Genauigkeit, zeigt Creator einen Fehler an und behält die bisherige Konfiguration.
+You can nest sections and columns. The header starts on the first page. Short footers sit at the bottom of the last page. Long footers flow onto subsequent pages. Tables can span pages and repeat their column headings.
 
----
+Switch templates at any time using **Select PDF template**. **Reset form** resets the selected form. Reload the tab to return to the starter invoice.
 
-## 📐 Template-Struktur
-
-### Template definieren
-
-Jedes Template besteht aus:
-
-| Element | Beschreibung |
-|---------|-------------|
-| `id` | Eindeutige Template-ID |
-| `label` | Beschreibung der Vorlage. Die Auswahlliste bezieht ihren Anzeigenamen aus `patterns.<id>.label`. |
-| `page` | Seite (Größe, Ausrichtung) |
-| `margin` | Ränder in mm |
-| `header` | Titel, Absender/Empfänger anzeigen |
-| `sections` | Feldgruppen mit Feldern |
-| `lineItems` | Positionstabelle aktivieren/deaktivieren |
-| `footer` | Footer-Inhalte steuern |
-
-### Feld-Typen
-
-| Typ | UI-Komponente | Beispiel |
-|-----|---------------|----------|
-| `text` | Eingabefeld | Name, Adresse |
-| `textarea` | Textfeld (mehrzeilig) | Beschreibung, Notiz |
-| `number` | Zahleneingabe | Menge, Preis |
-| `date` | Datumsauswahl | Rechnungsdatum |
-| `select` | Dropdown | USt-Satz, Zahlungsart |
-
-### Feld-Eigenschaften
-
-| Eigenschaft | Pflicht | Beschreibung |
-|-------------|---------|-------------|
-| `id` | Ja | Eindeutige ID |
-| `type` | Ja | Feldtyp |
-| `label` | Ja | Anzeigelabel |
-| `required` | Nein | Pflichtfeld bei `true`, andernfalls im optionalen Bereich. |
-| `placeholder` | Nein | Platzhaltertext |
-| `default` | Nein | Standardwert |
-| `options` | Bei select | Dropdown-Optionen |
-| `validation` | Nein | Regex-Validierung |
-
----
-
-## 🎨 Disclaimer
-
-Der Disclaimer ist ein wichtiges Sicherheitselement:
-
-- **Aktiviert per Default** — Checkbox ist standardmäßig aktiviert
-- **Template-spezifische Texte** — Jedes Template hat seinen eigenen Warntext
-- **In Vorschau und PDF** — Disclaimer erscheint sowohl in der Vorschau als auch im generierten PDF
-- **Nicht im Editor** — Die Konfiguration selbst zeigt keinen Disclaimer
-
-### Disclaimer in PDF
-
-Der Disclaimer wird als roter Banner oben oder unten auf jeder PDF-Seite eingefügt:
-
-- Position: `top` (Default) oder `bottom`
-- Schrift: 7pt, rot (#d32f2f)
-- Hintergrund: `bgColor` akzeptiert CSS-Farben, z. B. `white` oder `#0066cc`. `opacity` zwischen 0 und 1 steuert die Deckkraft der Hintergrundfüllung. Standard sind Weiß und 0,9.
-- Innenabstand: `padding` als nichtnegative Länge in `mm`, `cm`, `pt`, `px` oder `in`, standardmäßig `2mm`. Auch `"0"` ist gültig.
-
----
-
-## 🔍 Debug-Modus
-
-Debug-Modus aktivieren für Entwickler-Insights:
-
-1. **Button-Klick** — "🐛 Debug" in der Header-Leiste
-2. **URL-Parameter** — `?debug=true` am Ende der URL hinzufügen
-
-Im Debug-Modus:
-- Interner Debug-Panel zeigt alle Aktionen
-- Console.log-Ausgaben im Browser
-- Error-Logging mit Stack-Trace
-- Konfigurations-Validierungsdetails
-
----
-
-## 🔄 Reset
-
-Formular zurücksetzen:
-
-1. Klicke auf **"🔄 Zurücksetzen"**
-2. Alle Felder werden auf Standardwerte zurückgesetzt
-3. Template wechselt zurück auf Default
-4. Toast-Benachrichtigung bestätigt den Reset
-
----
-
-## 📱 Responsives Verhalten
-
-| Screen-Größe | Verhalten |
-|--------------|-----------|
-| Über 900 CSS px | Formular links, Vorschau rechts |
-| Bis 900 CSS px | Formular oben, Vorschau unten |
-| Bis 500 CSS px | Rechnungspositionen erscheinen zusätzlich als beschriftete Karten. |
-
-Breite Tabellen lassen sich in der Vorschau horizontal scrollen. Im PDF verteilt Creator die Spalten bei Bedarf auf Folgeseiten und wiederholt die Positionsnummern.
-
----
-
-## 🛡️ Fehlerbehandlung
-
-Die App verwendet ein mehrschichtiges Fehlerbehandlungs-System:
-
-1. **`safe()` Wrapper** — Fängt Errors in jeder kritischen Funktion
-2. **Globale Error-Listener** — Fängt alle unhandled errors und promise rejections
-3. **Toast-Benachrichtigungen** — Benutzerfreundliche Fehlermeldungen
-4. **Debug-Panel** — Detaillierte Error-Logs im Debug-Modus
-
----
-
-## 💾 Speicherung
-
-- **localStorage** — „Speichern“ übernimmt die Konfiguration für spätere Sitzungen.
-- **Kein Server** — Alle Daten bleiben lokal
-- **Kopie als JSON** — Den Inhalt des Konfigurationseditors markieren und kopieren.
-
----
-
-*Ready. Config-driven. Client-side.* 🚀
+The [browser-agent example](agent/README.md) demonstrates template import, form entry, PDF preview and download.
