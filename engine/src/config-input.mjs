@@ -21,9 +21,9 @@ export function serializationFormat(format, fallback) {
     return variant;
 }
 
-function readNumber(value, source, kind) {
-    const numeric = Number(value);
-    if (!Number.isFinite(exactDecimalNumber(source)) || !Number.isFinite(numeric) ||
+function readNumber(source, kind) {
+    const numeric = exactDecimalNumber(source);
+    if (!Number.isFinite(numeric) ||
         (Number.isInteger(numeric) && !Number.isSafeInteger(numeric))) {
         const description = kind === 'values' ? 'Unrepresentable number in values.' :
             'The value ' + source + ' exceeds supported numeric precision.';
@@ -44,7 +44,7 @@ function parseJsonInput(raw, kind) {
             case '}':
             case ']': scopes.pop(); return token;
         }
-        if (!token.startsWith('"')) return JSON.stringify(readNumber(Number(token), token, kind));
+        if (!token.startsWith('"')) return JSON.stringify(readNumber(token, kind));
         const keys = scopes.at(-1);
         if (!keys) return token;
         let next = offset + token.length;
@@ -59,6 +59,16 @@ function parseJsonInput(raw, kind) {
     return JSON.parse(normalized);
 }
 
+function yamlNumberSource(scalar) {
+    const source = scalar.source.replaceAll('_', '');
+    if (scalar.format !== 'TIME') return source;
+    // YAML 1.1 resolves base-60 numbers. Keep the fractional digits intact
+    // so the normal decimal precision check can compare the exact value.
+    const [whole, fraction] = source.replace(/^[+-]/, '').split('.');
+    const integer = whole.split(':').reduce((total, part) => total * 60n + BigInt(part), 0n);
+    return (source.startsWith('-') ? '-' : '') + integer + (fraction ? '.' + fraction : '');
+}
+
 export function parseConfigInput(text, format, kind = 'settings') {
     if (typeof text !== 'string') throw new TypeError('Expected YAML or JSON text.');
     const raw = text.replace(/^\uFEFF/, '');
@@ -70,8 +80,8 @@ export function parseConfigInput(text, format, kind = 'settings') {
     visit(document, {
         Scalar(_key, scalar) {
             const { value } = scalar;
-            if (typeof value === 'bigint') scalar.value = readNumber(value, String(value), kind);
-            else if (typeof value === 'number') scalar.value = readNumber(value, scalar.source, kind);
+            if (typeof value === 'bigint') scalar.value = readNumber(String(value), kind);
+            else if (typeof value === 'number') scalar.value = readNumber(yamlNumberSource(scalar), kind);
         }
     });
     return document.toJS({ maxAliasCount: 0 });

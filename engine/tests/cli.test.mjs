@@ -92,6 +92,9 @@ test('CLI exposes examples and schemas, rejects bad inputs and protects existing
         await assert.rejects(cli('edit', output, edited, option, path, '--disclaimer', 'off'), /Duplicate JSON key/);
         await assert.rejects(readFile(edited), { code: 'ENOENT' });
     }
+    const yaml11 = file('yaml11-plan.yaml');
+    await writeFile(yaml11, '%YAML 1.1\n---\n- {type: rectangle, from: [0.2_5, 0.4], to: [0:00.5, 0.8]}\n');
+    assert.equal((await json('edit', output, edited, '--operations', yaml11, '--disclaimer', 'off')).operations, 1);
 });
 
 test('signed input remains intact and an edited copy requires explicit signature consent', async t => {

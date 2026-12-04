@@ -394,6 +394,7 @@ export function defaultDocumentValues(template = starterTemplate, { date = new D
 
 function inputText(field, value) {
     const text = value ?? '';
+    if (field.type === 'select') return text;
     return (field.type === 'textarea' ? text.replace(/\r\n?/g, '\n') : text.replace(/[\r\n]/g, '')).trim();
 }
 
@@ -453,11 +454,12 @@ export function rowHasInvalidMoney(item) {
 export function invoiceDownloadName(template, data) {
     const name = template.source.name;
     const title = interpolate(template.source.filename ?? name, documentValues(template, data)).trim() || name;
-    const safeTitle = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').toWellFormed();
+    const safeTitle = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_');
     const limit = [...safeTitle].slice(0, 100).join('');
     // Leave room for the extension and possible device-name prefix under the 255-byte limit.
-    const { read } = new TextEncoder().encodeInto(limit, new Uint8Array(250));
-    const filename = limit.slice(0, read).replace(/[. ]+$/, '') || 'document';
+    const buffer = new Uint8Array(250);
+    const { written } = new TextEncoder().encodeInto(limit, buffer);
+    const filename = new TextDecoder().decode(buffer.subarray(0, written)).replace(/[. ]+$/, '') || 'document';
     const deviceName = /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i;
     return (deviceName.test(filename) ? '_' : '') + filename + '.pdf';
 }

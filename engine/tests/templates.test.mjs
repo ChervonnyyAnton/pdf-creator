@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseConfigInput } from '../src/config-input.mjs';
 import {
-    calcTotals, createTemplateCatalog, defaultDocumentValues, exportTemplate, invoiceDownloadName,
+    calcTotals, createTemplateCatalog, defaultDocumentValues, documentValues, exportTemplate, invoiceDownloadName,
     parseTemplate, parseValues, prepareDocument, starterTemplate, templateSchema, validateTemplate
 } from '../src/templates.mjs';
 
@@ -56,6 +57,9 @@ test('YAML and JSON reject lossy numbers and preserve quoted identifiers', () =>
     assert.throws(() => parseValues('fields: { serial: false }'), /Invalid values at fields.serial/);
     assert.throws(() => parseValues('toggles: { showRows: "true" }'), /Invalid values at toggles.showRows/);
     assert.throws(() => parseValues('fields: &values { serial: Hello }\nrows: [*values]'), /alias/i);
+    assert.equal(parseConfigInput('%YAML 1.1\n---\n1:01.000000001', 'yaml'), Number('61.000000001'));
+    assert.equal(parseConfigInput('%YAML 1.1\n---\n0.2_5', 'yaml'), 0.25);
+    assert.throws(() => parseConfigInput('%YAML 1.1\n---\n0:00.50000000000000001', 'yaml'), /supported numeric precision/);
 });
 
 test('document preparation follows field and row defaults, visibility, and custom entries', () => {
@@ -89,7 +93,8 @@ test('document preparation follows field and row defaults, visibility, and custo
     assert.throws(() => prepareDocument(record, { fields, customFields: { other: [{}] } }), /Custom fields are unavailable/);
 });
 
-test('download names remain valid across filesystems and preserve complete Unicode characters', () => {
+test('download names remain valid across filesystems and preserve complete Unicode characters', t => {
+    t.mock.method(String.prototype, 'toWellFormed', () => { throw new Error('Unsupported runtime method.'); });
     const template = { name: 'Report', layout: { header: [], body: ['Document'], footer: [] } };
     const filenameFor = filename => {
         const { template: compiled, data } = prepareDocument({ ...template, filename });
@@ -127,6 +132,20 @@ test('select values and starting rows reject ambiguous or invalid template data'
         rows: [{ person: null, attendance: null }]
     };
     assert.deepEqual(defaultDocumentValues({ ...record, table }).rows, [{ person: 'Ada', attendance: 'ready' }]);
+});
+
+test('select values retain leading and trailing spaces in both fields and rows', () => {
+    const choice = { id: 'choice', type: 'select', label: 'Choice', options: [
+        { value: 'A', label: 'Plain' }, { value: ' A ', label: 'Padded' }
+    ] };
+    const template = {
+        name: 'Choice', fields: [choice], table: { columns: [choice] },
+        layout: { header: [], body: ['{{choice}}', { table: true }], footer: [] }
+    };
+    const document = prepareDocument(template, { fields: { choice: ' A ' }, rows: [{ choice: ' A ' }] });
+    assert.equal(document.data.fields.choice, ' A ');
+    assert.equal(document.data.items[0].choice, ' A ');
+    assert.equal(documentValues(document.template, document.data).choice, 'Padded');
 });
 
 test('invoices preserve quantity and amount precision and reject invalid VAT', () => {

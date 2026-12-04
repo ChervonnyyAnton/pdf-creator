@@ -25,9 +25,11 @@ export function createAccountCatalog({ endpoint, fetch: request = globalThis.fet
     }
 
     function acceptSession(data) {
-        const lifetime = Number(data?.expires_in) * 1000;
-        if (typeof data?.access_token !== 'string' || !data.access_token ||
-            typeof data.refresh_token !== 'string' || !data.refresh_token ||
+        const expiry = data?.expires_in;
+        const decimal = typeof expiry === 'string' && /^\d+(?:\.\d+)?$/.test(expiry.trim());
+        const lifetime = (typeof expiry === 'number' || decimal ? Number(expiry) : NaN) * 1000;
+        if (typeof data?.access_token !== 'string' || !/^[A-Za-z0-9._~+\/-]+=*$/.test(data.access_token) ||
+            typeof data.refresh_token !== 'string' || !data.refresh_token.trim() ||
             !Number.isFinite(lifetime) || lifetime <= 0) {
             throw new Error('The sign-in service returned an incomplete session.');
         }

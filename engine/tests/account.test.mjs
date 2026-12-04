@@ -67,8 +67,13 @@ test('near-expiry concurrent requests share one token refresh and rejected refre
     await emptyError.signIn('a@example.test', '12345678');
     await assert.rejects(emptyError.list(), /Account request failed \(401\)/);
     assert.equal(emptyError.signedIn, false);
-    for (const expires_in of [-1, 0, 'Infinity']) {
+    for (const expires_in of [-1, 0, 'Infinity', true, [3600]]) {
         const invalid = fixture([[200, { ...signedIn, expires_in }]]).catalog;
+        await assert.rejects(invalid.signIn('a@example.test', '12345678'), /incomplete session/);
+        assert.equal(invalid.signedIn, false);
+    }
+    for (const access_token of [' ', 'broken\naccess', 'access\n', 'access two']) {
+        const invalid = fixture([[200, { ...signedIn, access_token }]]).catalog;
         await assert.rejects(invalid.signIn('a@example.test', '12345678'), /incomplete session/);
         assert.equal(invalid.signedIn, false);
     }

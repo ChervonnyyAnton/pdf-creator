@@ -165,6 +165,60 @@ for (const [type, details] of [
             await page.locator('#editor-config-status').getByText(/Duplicate JSON key/).waitFor();
             await page.locator('#editor-config-name').getByText('Using default settings.').waitFor();
 
+            await page.evaluate(() => {
+                const read = File.prototype.text;
+                File.prototype.text = async function () {
+                    if (this.name === 'pending-settings.json') await new Promise(resolve => { window.resumeSettingsRead = resolve; });
+                    return read.call(this);
+                };
+            });
+            await page.locator('#editor-config-file').setInputFiles({
+                name: 'pending-settings.json', mimeType: 'application/json',
+                buffer: Buffer.from(JSON.stringify({ schemaVersion: 1, disclaimer: { text: '' }, editor: { page: { rotation: false } } }))
+            });
+            await page.waitForFunction(() => typeof window.resumeSettingsRead === 'function');
+            await page.locator('#source-file').setInputFiles(fixture);
+            await page.locator('#source-name').getByText(/^invoice\.pdf/).waitFor();
+            await page.evaluate(() => window.resumeSettingsRead());
+            await page.locator('#editor-config-name').getByText('Using pending-settings.json.').waitFor();
+            assert.equal(await page.locator('#rotate').isDisabled(), true);
+            await page.getByRole('button', { name: 'Restore defaults' }).click();
+            await page.locator('#editor-config-name').getByText('Using default settings.').waitFor();
+
+            const twoPages = await PDFDocument.create();
+            twoPages.addPage([210, 420]);
+            twoPages.addPage([210, 420]);
+            await page.locator('#source-file').setInputFiles({
+                name: 'committed.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await twoPages.save())
+            });
+            await page.locator('#source-name').getByText('committed.pdf · 2 pages').waitFor();
+            await page.locator('#disclaimer').selectOption('off');
+            await page.getByRole('button', { name: 'Next page' }).click();
+            await page.locator('#rotate').click();
+            await page.getByText('1 staged change', { exact: true }).waitFor();
+            const committed = await download(page);
+            assert.equal((await inspectPdf(committed.bytes)).pageSizes[1].rotation, 90);
+
+            await page.evaluate(() => {
+                const preview = document.querySelector('#canvas-wrap');
+                const observer = new MutationObserver(() => {
+                    if (!preview.hidden) return;
+                    observer.disconnect();
+                    const input = document.querySelector('#source-file');
+                    const transfer = new DataTransfer();
+                    transfer.items.add(new File(['bad file'], 'invalid.pdf', { type: 'application/pdf' }));
+                    input.files = transfer.files;
+                    input.dispatchEvent(new Event('change'));
+                });
+                observer.observe(preview, { attributes: true, attributeFilter: ['hidden'] });
+            });
+            await page.locator('#source-file').setInputFiles(fixture);
+            await page.locator('#source-status').getByText(/malformed or incomplete/).waitFor();
+            assert.equal(await page.locator('#source-name').textContent(), 'committed.pdf · 2 pages');
+            assert.equal(await page.locator('#page-count').textContent(), 'Page 2 of 2');
+            assert.equal(await page.locator('#page-canvas').getAttribute('aria-label'), 'PDF preview, page 2 of 2');
+            assert.deepEqual((await download(page)).bytes, committed.bytes);
+
             const viewerSelector = '#viewer';
             for (const width of [320, 740, 390]) {
                 await page.setViewportSize({ width, height: 844 });

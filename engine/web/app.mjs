@@ -46,7 +46,6 @@ const create = { revision: 0, output: null, page: 1, zoom: '1' };
 const edit = { source: null, revision: 0, output: null, page: 1, zoom: '1', config: undefined, settings: normalizedConfig() };
 let selected = 'starter';
 let templateRequest = 0;
-let sourceRequest = 0;
 let mode = 'create';
 let previewRevision = 0;
 let previewTask = null;
@@ -56,7 +55,8 @@ let canvasReady = false;
 let renderRevision = 0;
 let documentCount = 0;
 let busy = false;
-let loadingSource = false;
+let sourceUpload = null;
+let settingsUpload = null;
 let armed = false;
 let drag = null;
 let lastViewerWidth = 0;
@@ -286,7 +286,7 @@ function invalidate(state) {
   updateActions();
 }
 
-function workPending() { return busy || (mode === 'edit' && loadingSource); }
+function workPending() { return busy || (mode === 'edit' && (sourceUpload !== null || settingsUpload !== null)); }
 
 function updateActions() {
   const editing = mode === 'edit';
@@ -531,6 +531,7 @@ function openMode(next) {
   $('empty-copy').textContent = editing ? 'Choose a PDF to see its pages.' : 'Select Update preview to see your document.';
   zoom.value = viewState().zoom;
   if (changed) {
+    if (editing && sourceUpload) edit.page = sourceUpload.previousPage;
     setBusy(false);
     status(previewStatus);
     void showView(viewState().output);
@@ -597,20 +598,27 @@ sourceInput.addEventListener('change', async event => {
   const [file] = event.currentTarget.files;
   event.currentTarget.value = '';
   if (!file) return;
-  const request = ++sourceRequest;
+  const pending = sourceUpload;
+  let finish;
+  const settled = new Promise(resolve => { finish = resolve; });
+  const upload = { previousPage: pending?.previousPage ?? edit.page, settled, finish };
+  sourceUpload = upload;
+  pending?.finish();
   ++actionRequest;
-  loadingSource = true;
   const notice = $('source-status');
   clearPlacement();
   setBusy(false);
   status(notice, `Opening ${file.name}…`);
   const previous = edit.output;
-  const previousPage = edit.page;
+  if (pending && mode === 'edit') {
+    edit.page = upload.previousPage;
+    void showView(previous);
+  }
   try {
     validatePdfSize(file.size);
     const bytes = new Uint8Array(await file.arrayBuffer());
     const info = await inspectPdf(bytes);
-    if (request !== sourceRequest) return;
+    if (sourceUpload !== upload) return;
     const name = file.name.replace(/\.pdf$/i, '') || 'document';
     const output = { bytes, filename: file.name, original: true };
     while (mode === 'edit') {
@@ -618,14 +626,12 @@ sourceInput.addEventListener('change', async event => {
       edit.page = 1;
       status(previewStatus);
       const shown = await showView(output);
-      if (request !== sourceRequest) return;
+      if (sourceUpload !== upload) return;
       if (currentAction !== actionRequest) continue;
       if (shown) break;
-      edit.page = previousPage;
-      await showView(previous);
       throw new Error('This PDF could not be displayed. Choose another PDF.');
     }
-    if (request !== sourceRequest) return;
+    if (sourceUpload !== upload) return;
     edit.source = { bytes, info, operations: [], outputName: `${name}-edited.pdf` };
     edit.output = output;
     edit.page = 1;
@@ -639,12 +645,18 @@ sourceInput.addEventListener('change', async event => {
     updateEditSummary();
     status(notice);
   } catch (error) {
-    if (request === sourceRequest) status(notice, messageFor(error), 'error');
+    if (sourceUpload !== upload) return;
+    if (mode === 'edit') {
+      edit.page = upload.previousPage;
+      await showView(previous);
+    }
+    if (sourceUpload === upload) status(notice, messageFor(error), 'error');
   } finally {
-    if (request === sourceRequest) {
-      loadingSource = false;
+    if (sourceUpload === upload) {
+      sourceUpload = null;
       updateActions();
     }
+    upload.finish();
   }
 });
 
@@ -837,56 +849,64 @@ function updateEditorSettings() {
   updateToolFields();
 }
 
-async function installEditorSettings(config, filename) {
+async function loadEditorSettings(file) {
   const notice = $('editor-config-status');
-  const request = ++actionRequest;
-  const source = edit.source;
+  const request = {};
+  settingsUpload = request;
   clearPlacement();
-  setBusy(true);
+  status(notice, file ? `Reading ${file.name}…` : '');
   try {
-    const settings = normalizedConfig(config);
-    // Check staged operations before replacing the active settings.
-    if (source?.operations.length) {
-      await editPdf({ input: source.bytes, operations: source.operations, config, disclaimer: 'off',
-        allowRemoveSignatures: $('signature-consent').checked });
+    let config;
+    if (file) {
+      const text = await file.text();
+      if (settingsUpload !== request) return;
+      config = parseConfigInput(text, /\.json$/i.test(file.name) ? 'json' : 'yaml');
+      if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Editor settings must be an object.');
     }
-    if (request !== actionRequest) return;
+    const settings = normalizedConfig(config);
+    while (settingsUpload === request) {
+      if (sourceUpload) {
+        await sourceUpload.settled;
+        continue;
+      }
+      const source = edit.source;
+      try {
+        if (source?.operations.length) {
+          await editPdf({ input: source.bytes, operations: source.operations, config, disclaimer: 'off',
+            allowRemoveSignatures: $('signature-consent').checked });
+        }
+      } catch (error) {
+        if (sourceUpload || source !== edit.source) continue;
+        throw error;
+      }
+      if (sourceUpload || source !== edit.source) continue;
+      break;
+    }
+    if (settingsUpload !== request) return;
     edit.config = config;
     edit.settings = settings;
     updateEditorSettings();
-    $('editor-config-name').textContent = config ? `Using ${filename}.` : 'Using default settings.';
+    $('editor-config-name').textContent = config ? `Using ${file.name}.` : 'Using default settings.';
     $('reset-editor-config').hidden = !config;
     status(notice, 'Settings applied.');
     invalidate(edit);
     if (mode === 'edit' && pdf) void renderPage();
   } catch (error) {
-    if (request === actionRequest) status(notice, messageFor(error), 'error');
+    if (settingsUpload === request) status(notice, messageFor(error), 'error');
   } finally {
-    if (request === actionRequest) setBusy(false);
+    if (settingsUpload === request) {
+      settingsUpload = null;
+      updateActions();
+    }
   }
 }
 
-$('editor-config-file').addEventListener('change', async event => {
+$('editor-config-file').addEventListener('change', event => {
   const [file] = event.currentTarget.files;
   event.currentTarget.value = '';
-  if (!file) return;
-  const notice = $('editor-config-status');
-  const request = ++actionRequest;
-  setBusy(true);
-  status(notice, `Reading ${file.name}…`);
-  try {
-    const text = await file.text();
-    if (request !== actionRequest) return;
-    const config = parseConfigInput(text, /\.json$/i.test(file.name) ? 'json' : 'yaml');
-    if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Editor settings must be an object.');
-    await installEditorSettings(config, file.name);
-  } catch (error) {
-    if (request === actionRequest) status(notice, messageFor(error), 'error');
-  } finally {
-    if (request === actionRequest) setBusy(false);
-  }
+  if (file) void loadEditorSettings(file);
 });
-$('reset-editor-config').addEventListener('click', () => { void installEditorSettings(undefined); });
+$('reset-editor-config').addEventListener('click', () => { void loadEditorSettings(); });
 
 for (const format of ['yaml', 'json']) {
   $(`export-${format}`).addEventListener('click', () => {
