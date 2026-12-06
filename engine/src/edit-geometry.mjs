@@ -49,10 +49,15 @@ export function pdfPoint(viewport, x, y) {
     return { x: pdfX, y: pdfY };
 }
 
+const streamTextLimit = 4 * 1024 ** 2;
+
 function streamText(stream) {
     if (!(stream instanceof PDFRawStream)) return '';
-    try { return new TextDecoder().decode(decodePDFRawStream(stream).decode()); }
-    catch { return ''; }
+    try {
+        // Decode lazily and give up on oversized streams: a small compressed stream can expand without bound.
+        const bytes = decodePDFRawStream(stream).getBytes(streamTextLimit + 1);
+        return bytes.length > streamTextLimit ? '' : new TextDecoder().decode(bytes);
+    } catch { return ''; }
 }
 
 function originalStreams(page) {
@@ -261,8 +266,9 @@ async function imageArea(image) {
 }
 
 // Prove coverage for appearances whose paint, transform, and clipping are known.
-async function appearanceFills(stream, sourceBounds, inheritedResources, active = new Set()) {
-    if (active.has(stream) || active.size >= 48 || stream.dict.has(name('Group'))) return [];
+// Form XObjects can call each other many times per level; the budget bounds the total work per appearance.
+async function appearanceFills(stream, sourceBounds, inheritedResources, active = new Set(), budget = { forms: 256 }) {
+    if (active.has(stream) || active.size >= 48 || budget.forms-- <= 0 || stream.dict.has(name('Group'))) return [];
     active.add(stream);
     const ownResources = stream.dict.lookup(name('Resources'));
     const resources = ownResources instanceof PDFDict ? ownResources : inheritedResources;
@@ -304,7 +310,7 @@ async function appearanceFills(stream, sourceBounds, inheritedResources, active 
                 if (subtype === '/Form') {
                     const box = tuple(child.dict.lookup(name('BBox')), 4);
                     const matrix = product(state.matrix, tuple(child.dict.lookup(name('Matrix')), 6) ?? identity);
-                    if (box) for (const fill of await appearanceFills(child, normalized(box), resources, active)) {
+                    if (box) for (const fill of await appearanceFills(child, normalized(box), resources, active, budget)) {
                         const painted = transformedArea(fill, matrix, state.clip);
                         if (painted) result.push(painted);
                     }
@@ -385,7 +391,9 @@ export async function pageOpaqueAreas(page) {
     const annotations = page.node.Annots();
     if (!(annotations instanceof PDFArray)) return [];
     const areas = [];
-    for (const [index] of annotations.asArray().entries()) areas.push(...await pageAppearance(annotations.lookup(index)));
+    for (const [index] of annotations.asArray().entries()) {
+        for (const area of await pageAppearance(annotations.lookup(index))) areas.push(area);
+    }
     return areas;
 }
 

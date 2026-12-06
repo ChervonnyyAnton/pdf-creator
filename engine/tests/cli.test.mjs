@@ -183,3 +183,10 @@ test('rejects oversized regular PDF inputs before editing', async t => {
     await assert.rejects(cli('edit', file('oversized.pdf'), file('edited.pdf')), /50 MiB/);
     await assert.rejects(readFile(file('edited.pdf')), { code: 'ENOENT' });
 });
+
+test('a PDF task that exceeds the time limit stops with a clear error', async () => {
+    const error = await execute(process.execPath, [bin, 'validate'], { env: { ...process.env, PDF_ENGINE_TASK_TIMEOUT_MS: '1' } })
+        .then(() => undefined, failure => failure);
+    assert.ok(error, 'the command fails');
+    assert.match(error.stderr, /exceeded 0\.001 seconds/);
+});

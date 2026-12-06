@@ -127,7 +127,7 @@ test('all annotation operations preserve source data and deterministic PDF outpu
     assert.equal(output.getPage(1).getRotation().angle, 180);
 });
 
-test('only closed shapes accept a six-digit fill color', async () => {
+test('only closed shapes accept a six-digit fill color or the outline color', async () => {
     const document = await sourcePdf();
     document.addPage([300, 240]);
     const input = await document.save();
@@ -136,6 +136,9 @@ test('only closed shapes accept a six-digit fill color', async () => {
         await assert.rejects(overlay(input, [{ type, ...mark, fillColor: 'red' }]), /fillColor/);
     }
     await assert.rejects(overlay(input, [{ type: 'arrow', ...mark, fillColor: '#ff0000' }]), /fillColor/);
+    // "same" fills with the outline color, exactly like naming that color.
+    assert.deepEqual((await overlay(input, [{ type: 'rectangle', ...mark, color: '#336699', fillColor: 'same' }])).bytes,
+        (await overlay(input, [{ type: 'rectangle', ...mark, color: '#336699', fillColor: '#336699' }])).bytes);
 });
 
 test('configuration uses the published schema and honors disabled controls and selective styles', async () => {
@@ -226,4 +229,43 @@ test('disclaimer keeps space clear for both marked and legacy Creator notices', 
         assert.ok(transform);
         assert.ok(Number(transform[2]) < 30, 'overlay relocated to bottom');
     }
+});
+
+test('each text operation starts from the configured style, even after an undone styled text', async () => {
+    const original = await sourcePdf();
+    original.addPage([300, 300]);
+    const input = await original.save();
+    const edited = await PDFDocument.load((await overlay(input, [
+        { type: 'text', page: 1, at: [0.1, 0.2], text: 'Styled', color: '#ff0000', font: 'courier', size: 20 },
+        { type: 'undo' },
+        { type: 'text', page: 1, at: [0.1, 0.5], text: 'Plain' },
+    ])).bytes);
+    const added = pageStreams(edited, 0).at(-1);
+    assert.doesNotMatch(added, /1 0 0 rg|Courier|20 Tf/);
+    assert.match(added, /Helvetica\S* 10 Tf/);
+});
+
+test('hostile annotation appearances are skipped quickly instead of expanding without bound', async () => {
+    const original = await sourcePdf();
+    const page = original.addPage([200, 200]);
+    const context = original.context;
+    // Fan-out: each form calls the next four times, about 4^12 calls if expanded.
+    let child = context.register(context.flateStream('0 0 1 1 re f', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 200] }));
+    for (let level = 0; level < 12; level++) {
+        child = context.register(context.flateStream('/X Do '.repeat(4), {
+            Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 200, 200], Resources: context.obj({ XObject: { X: child } }),
+        }));
+    }
+    const fanOut = context.register(context.flateStream('/X Do', { BBox: [0, 0, 200, 200], Resources: context.obj({ XObject: { X: child } }) }));
+    // Decompression bomb: a few kilobytes that inflate to 64 MiB of content.
+    const bomb = context.register(context.flateStream(new Uint8Array(64 * 1024 ** 2).fill(0x20), { BBox: [0, 0, 200, 200] }));
+    const annotations = [fanOut, bomb].map(appearance => context.register(context.obj({
+        Type: 'Annot', Subtype: 'Square', Rect: [0, 0, 200, 200], AP: { N: appearance },
+    })));
+    page.node.set(PDFName.of('Annots'), context.obj(annotations));
+    const input = await original.save();
+    const started = Date.now();
+    const { bytes } = await overlay(input, [{ type: 'highlight', page: 1, from: [0.1, 0.1], to: [0.5, 0.5] }]);
+    assert.ok(Date.now() - started < 10_000, 'analysis stays bounded');
+    assert.equal((await PDFDocument.load(bytes)).getPageCount(), 1);
 });

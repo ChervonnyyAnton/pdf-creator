@@ -2,10 +2,10 @@ name: Verify unified PDF Engine
 
 on:
   pull_request:
-    paths: ['engine/**', '.github/workflows/engine-verify.yml']
+    paths: ['engine/**', 'index.html', 'config.json', 'config.yaml', 'config-schema.json', '.github/workflows/engine-verify.yml']
   push:
     branches: [main]
-    paths: ['engine/**', '.github/workflows/engine-verify.yml']
+    paths: ['engine/**', 'index.html', 'config.json', 'config.yaml', 'config-schema.json', '.github/workflows/engine-verify.yml']
   workflow_dispatch:
   workflow_call:
 

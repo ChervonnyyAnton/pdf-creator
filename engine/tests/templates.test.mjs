@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { parseConfigInput } from '../src/config-input.mjs';
 import {
-    calcTotals, createTemplateCatalog, defaultDocumentValues, documentValues, exportTemplate, invoiceDownloadName,
+    calcTotals, createTemplateCatalog, creatorPageIds, defaultDocumentValues, documentValues, exportTemplate, invoiceDownloadName,
     parseTemplate, parseValues, prepareDocument, starterTemplate, templateSchema, validateTemplate
 } from '../src/templates.mjs';
 
@@ -112,6 +113,16 @@ test('download names remain valid across filesystems and preserve complete Unico
     assert.ok(new TextEncoder().encode(multibyte).length <= 255);
 });
 
+test('field IDs that PDF Creator reserves are rejected, and the list matches its page', async () => {
+    const page = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
+    assert.deepEqual([...creatorPageIds].sort(), [...new Set([...page.matchAll(/ id="([^"$]+)"/g)].map(match => match[1]))].sort());
+    for (const id of ['custom-x', 'item-1', 'card-a', 'opt-b', 'previewFrame']) {
+        const template = structuredClone(record);
+        template.sections[0].fields[0].id = id;
+        assert.throws(() => validateTemplate(template), /IDs must be unique/, id);
+    }
+});
+
 test('select values and starting rows reject ambiguous or invalid template data', () => {
     const template = structuredClone(record);
     const state = template.sections[0].fields.at(-1);
@@ -185,4 +196,19 @@ test('JSON import detects duplicate keys including escaped and nested keys', () 
     assert.deepEqual(parseValues('{"rows":[{"serial":"1"},{"serial":"1"}]}'), {
         rows: [{ serial: '1' }, { serial: '1' }]
     });
+});
+
+test('catalog templates stay within the stored size limit', async () => {
+    const { validateCatalogTemplate } = await import('../src/catalog-template.mjs');
+    const large = structuredClone(starterTemplate);
+    large.name = 'x'.repeat(200 * 1024);
+    assert.throws(() => validateCatalogTemplate(large), /192 KiB/);
+    assert.doesNotThrow(() => validateCatalogTemplate(structuredClone(starterTemplate)));
+});
+
+test('the starter template is the PDF Creator example in this repository', async () => {
+    const example = JSON.parse(await readFile(new URL('../../config.json', import.meta.url), 'utf8'));
+    const { schemaVersion, ...starter } = starterTemplate;
+    assert.equal(schemaVersion, templateSchema.properties.schemaVersion.const);
+    assert.deepEqual(starter, example);
 });

@@ -35,6 +35,7 @@ test('standalone npm tarball provides an installed CLI and MCP server', { timeou
             '.pages/pdf-creator/assets/DejaVuSans.ttf'
         ]) assert.ok(packaged.has(file), 'Missing tarball entry: ' + file);
         assert.equal(packaged.has('index.html'), false);
+        assert.equal(packaged.has('.pages/pdf-creator/pdf-creator.html'), false, 'the single-file page is a release asset, not package content');
         assert.equal(packaged.has('tests/local-package.test.mjs'), false);
 
         await writeFile(join(directory, 'package.json'), '{"private":true}');

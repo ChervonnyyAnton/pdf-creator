@@ -141,6 +141,7 @@
             "when": { "$ref": "#/definitions/id" },
             "style": { "enum": ["heading", "label", "small", "notice"] },
             "align": { "enum": ["left", "center", "right"] },
+            "singleLine": { "type": "boolean", "description": "Keep each written line of this block and its child blocks on one line. Text that is too wide shrinks to fit instead of wrapping." },
             "sections": { "$ref": "#/definitions/nodes" },
             "columns": { "allOf": [{ "$ref": "#/definitions/nodes" }, { "minItems": 1, "maxItems": 3 }] },
             "table": { "const": true },

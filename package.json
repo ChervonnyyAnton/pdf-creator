@@ -1,6 +1,6 @@
 {
   "name": "pdf-creator-local",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Local PDF generation from YAML and JSON templates through a command line or MCP.",
   "scripts": {
     "lint": "node lint.js",
@@ -20,6 +20,7 @@
     "axe-core": "^4.14.1",
     "axe-playwright": "^2.2.2",
     "dejavu-fonts-ttf": "2.37.3",
+    "esbuild-wasm": "0.28.1",
     "istanbul-lib-coverage": "3.2.2",
     "istanbul-lib-instrument": "6.0.3",
     "jspdf": "4.2.1",
@@ -41,6 +42,7 @@
   "files": [
     "local/",
     ".pages/pdf-creator/",
+    "!.pages/pdf-creator/pdf-creator.html",
     "HOWTO.md",
     "agent/certificate.yaml",
     "agent/values.json"

@@ -6,11 +6,13 @@ PDF Engine creates documents from YAML or JSON templates and edits existing PDFs
 - **Edit** opens a source PDF so you can add text or marks, rotate pages and control the page disclaimer.
 - **PDF preview** renders the PDF bytes the workspace downloads for the current form or edits.
 
+For the same template and values, the engine's GUI, CLI, MCP server and `pdf-engine.html` produce the same PDF as the PDF Creator web app, its offline single file and its CLI, byte for byte. `tests/parity.mjs` checks this against a reference made by the PDF Creator app.
+
 [Template and editing guide](HOWTO.md) · [Automation and MCP](agent/README.md) · [Hosting guide](docs/hosting.md)
 
 ## Browser workspace
 
-Run `pdf-engine gui` after installing the npm package, or open the release file `pdf-engine.html` directly in your browser. The file includes the application, fonts and PDF viewer. It works offline and can be copied to another device. Use `pdf-engine gui --path` to locate the packaged HTML on a headless machine. [Releases](../../releases)
+Run `pdf-engine gui` after installing the npm package, or open the release file `pdf-engine.html` directly in your browser. The file includes the application, fonts and PDF viewer. It works offline and can be copied to another device. Use `pdf-engine gui --path` to locate the packaged HTML on a headless machine. [Releases](https://github.com/ChervonnyyAnton/pdf-creator/releases)
 
 To build the workspace from a checkout, use Node.js 22 or later.
 
@@ -30,12 +32,12 @@ Build and install an npm archive from this checkout.
 ```sh
 npm ci
 npm pack
-npm install --global ./local-pdf-engine-3.1.0.tgz
+npm install --global ./local-pdf-engine-3.2.0.tgz
 pdf-engine --version
 pdf-engine gui
 ```
 
-The same `local-pdf-engine-<version>.tgz` will be installable from a release download when published. Use its local path with `npm install --global`. After installation, the CLI runs offline with Node.js. [Releases](../../releases)
+Each PDF Engine release (tag `v<version>`) also provides `local-pdf-engine-<version>.tgz`. Install it with `npm install --global` and the release download URL or a local path. After installation, the CLI runs offline with Node.js. [Releases](https://github.com/ChervonnyyAnton/pdf-creator/releases)
 
 ```sh
 pdf-engine generate --output invoice.pdf
@@ -65,6 +67,8 @@ await writeFile('attendance.pdf', bytes, { flag: 'wx' });
 Generation gives the same PDF bytes for the same engine version and effective document inputs. If a date field defaults to `today`, provide an explicit date value to reproduce the result later. When editing, reuse the same original PDF bytes, ordered operation list and settings to reproduce a result.
 
 Run `pdf-engine mcp` to connect a stdio-capable client. The tools expose generation, validation, inspection, editing, schemas and examples. [Example MCP configuration and tool inputs](agent/README.md)
+
+The CLI and MCP server run each PDF task in a worker that stops after 120 seconds and 2 GiB of heap. Set `PDF_ENGINE_TASK_TIMEOUT_MS` for a different time limit. Text inputs (templates, values, plans and settings) are limited to 8 MiB, and PDFs to 50 MiB.
 
 ## Verify a checkout
 

@@ -5,3 +5,4 @@ reports/
 *.pdf
 
 .pages/
+!engine/tests/fixtures/**/*.pdf

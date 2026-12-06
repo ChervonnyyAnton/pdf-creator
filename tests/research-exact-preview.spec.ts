@@ -17,6 +17,8 @@ test('PDF preview pages match the downloaded document, and edits invalidate the 
   await expect(page.locator('#pdfPreviewPrev')).toBeDisabled();
   await page.locator('#pdfPreviewNext').click();
   await expect(canvas).toHaveAttribute('data-page', '2');
+  // Next is disabled on the last page, so keyboard focus moves to Previous.
+  await expect(page.locator('#pdfPreviewPrev')).toBeFocused();
   await expect(page.locator('#previewFrame')).toBeHidden();
   expect(await canvas.evaluate(node => node.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
 

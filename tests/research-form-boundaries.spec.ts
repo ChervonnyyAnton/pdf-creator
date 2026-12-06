@@ -47,6 +47,9 @@ test('legacy input, invalid fields, paper and table constraints fail before regi
     [{ ...notice, table: { invoice: true, columns: [field] } }, 'Invalid table columns'],
     [{ ...notice, table: { columns: [field], rows: {} } }, 'Invalid table columns'],
     [{ ...notice, table: { columns: [field], rows: [[]] } }, 'Invalid table columns'],
+    [{ ...notice, fields: [{ ...field, type: 'select', options: [{ value: 1, label: 'One' }, { value: '1', label: 'Also one' }] }] }, 'Duplicate choice value'],
+    [{ ...notice, table: { columns: [field], rows: [{ misspelled: 'x' }] } }, 'Unknown column in starting row 1'],
+    [{ ...notice, table: { columns: [field], rows: [{ value: null }, { value: { nested: 1 } }] } }, 'Invalid value for value in starting row 2'],
     [{ ...notice, table: { columns: [field], labels: { total: false } } }, 'Invalid invoice labels'],
     [{ ...notice, table: { columns: [field], currency: 'JPY' } }, 'two decimal places'],
     [{ ...notice, table: { columns: [field], currency: 'ZZZ' } }, 'two decimal places'],
@@ -99,6 +102,11 @@ test('locale, currency and an explicit zero VAT rate carry through to the PDF', 
   expect(result.text).toContain('02/13/2025');
   expect(result.text).toContain('Grand total: $114.94');
   expect(result.text).toContain('VAT (0%): $0.00');
+  // File names follow the PDF Engine rules: no Windows device names and no name made only of dots.
+  await page.locator('#reference').evaluate((input: HTMLInputElement, value) => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }, 'CON');
+  expect((await assertExport(page)).file).toBe('_CON.pdf');
+  await page.locator('#reference').evaluate((input: HTMLInputElement, value) => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); }, '...');
+  expect((await assertExport(page)).file).toBe('document.pdf');
 });
 
 test('invoice import rejects decimals that would change the original amount', async ({ page }) => {
@@ -516,6 +524,41 @@ test('optional controls and draft formatting recover from stale or missing input
   await rejectExport(page, 'Check row 1');
   expect(await page.evaluate('esc(undefined)')).toBe('');
   expect(await page.evaluate("interpolate('Reference {{missing}}', {})")).toBe('Reference ');
+  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Reset form' }).click();
   expect((await assertExport(page)).file).toBe('MUSTER-001.pdf');
+});
+
+test('rejected downloads and row removal leave keyboard focus where the problem is', async ({ page }) => {
+  await page.goto('./');
+  const add = page.getByRole('button', { name: '+ Add row' });
+  await page.getByRole('group', { name: 'Row 1', exact: true }).getByRole('button', { name: 'Remove row' }).click();
+  await expect(add).toBeFocused();
+  await rejectExport(page, 'Add at least one row');
+  await expect(add).toBeFocused();
+
+  await add.click();
+  await add.click();
+  await page.getByRole('group', { name: 'Row 1', exact: true }).getByRole('button', { name: 'Remove row' }).click();
+  const row = page.getByRole('group', { name: 'Row 1', exact: true });
+  await expect(row.getByLabel('Service', { exact: true })).toBeFocused();
+  await row.getByLabel('Service', { exact: true }).fill('Huge');
+  await row.getByLabel('Quantity', { exact: true }).fill('1e300');
+  await row.getByLabel('Net unit price', { exact: true }).fill('1e300');
+  await rejectExport(page, 'Invalid amount in row 1');
+  await expect(row.getByLabel('Service', { exact: true })).toBeFocused();
+
+  await uploadDocument(page, {
+    name: 'Coded', fields: [{ id: 'code', label: 'Code', type: 'text', validation: '^[A-Z]+$', default: 'abc' }],
+    layout: { header: [], body: ['{{code}}'], footer: [] },
+  });
+  const code = page.getByLabel('Code', { exact: true });
+  await expect(code).toBeHidden();
+  await rejectExport(page, 'Check field: Code');
+  await expect(code).toBeFocused();
+  await expect(code).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('button', { name: 'Hide optional fields' })).toHaveAttribute('aria-expanded', 'true');
+  await code.fill('ABC');
+  await expect(code).not.toHaveAttribute('aria-invalid');
+  expect((await assertExport(page)).text).toContain('ABC');
 });

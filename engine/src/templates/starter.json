@@ -217,7 +217,6 @@
       {
         "columns": [
           null,
-          null,
           {
             "sections": [
               {
@@ -232,7 +231,8 @@
               }
             ]
           }
-        ]
+        ],
+        "singleLine": true
       },
       {
         "columns": [
@@ -249,10 +249,9 @@
                 "when": "toTax"
               }
             ]
-          },
-          null,
-          null
-        ]
+          }
+        ],
+        "singleLine": true
       },
       {
         "columns": [
@@ -273,10 +272,9 @@
                 "when": "reference"
               }
             ]
-          },
-          null,
-          null
-        ]
+          }
+        ],
+        "singleLine": true
       },
       {
         "table": true
@@ -284,28 +282,22 @@
       {
         "columns": [
           null,
-          null,
           {
             "totals": true,
             "align": "right"
           }
-        ]
+        ],
+        "singleLine": true
       },
       {
-        "columns": [
+        "sections": [
           {
-            "sections": [
-              {
-                "text": "Zusätzliche Informationen",
-                "style": "label"
-              },
-              "{{note}}"
-            ],
-            "when": "note"
+            "text": "Zusätzliche Informationen",
+            "style": "label"
           },
-          null,
-          null
-        ]
+          "{{note}}"
+        ],
+        "when": "note"
       }
     ],
     "footer": [

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { access, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -175,4 +175,23 @@ test('invalid template bytes and form input fail before the output file is creat
     await fail({ rows: [] }, /Add at least one row/);
     await fail({ customFields: { details: [values.customFields.details[0], {}] } }, /Custom field limit reached/);
     await assert.rejects(access(outputPath), { code: 'ENOENT' });
+});
+
+test('an output path is checked before the browser starts', async t => {
+    const directory = await mkdtemp(join(tmpdir(), 'pdf-creator-output-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const existing = join(directory, 'taken.pdf');
+    await writeFile(existing, 'x');
+    await assert.rejects(createDocument({ outputPath: join(directory, 'invoice.txt') }), /\.pdf extension/);
+    await assert.rejects(createDocument({ outputPath: existing }), /Output already exists/);
+});
+
+test('the CLI produces the same bytes as PDF Engine for the starter invoice', { timeout: 60_000 }, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-engine-'));
+    t.after(() => rm(dir, { force: true, recursive: true }));
+    const fixtures = new URL('../engine/tests/fixtures/', import.meta.url);
+    const outputPath = join(dir, 'invoice.pdf');
+    await createDocument({ valuesPath: new URL('v2.1.0/invoice-values.yaml', fixtures).pathname, outputPath });
+    // engine/tests/parity.mjs checks that the engine reproduces this reference byte for byte.
+    assert.deepEqual(await readFile(outputPath), await readFile(new URL('v3.0.0/invoice.pdf', fixtures)));
 });

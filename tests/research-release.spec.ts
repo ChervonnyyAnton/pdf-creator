@@ -15,7 +15,7 @@ test(releaseTitle, async ({ request, baseURL, browserName }, testInfo) => {
 
   const receivedDigest = async (file: string) => {
     const target = file === 'index.html' ? url.href : new URL(file, url).href;
-    const response = await request.get(target, { timeout: 7000, maxRetries: 2 });
+    const response = await request.get(target, { timeout: 20_000, maxRetries: 2 });
     try {
       return response.ok() ? sha256(await response.body()) : `HTTP ${response.status()}`;
     } finally {

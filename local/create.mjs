@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { copyFile } from 'node:fs/promises';
+import { access, copyFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { checkDocumentExtension, readValues } from './inputs.mjs';
 import { withLocalPage } from './site.mjs';
@@ -81,6 +81,13 @@ async function fillForm(page, values) {
 export async function createDocument(input, signal) {
     const { templatePath, outputPath } = input;
     if (templatePath) checkDocumentExtension(templatePath);
+    if (outputPath) {
+        // Fail before starting Chromium; the exclusive copy below still guards against a race.
+        if (!/\.pdf$/i.test(outputPath)) throw new Error('Use a .pdf extension for the output.');
+        if (await access(resolve(outputPath)).then(() => true, () => false)) {
+            throw new Error('Output already exists: ' + resolve(outputPath));
+        }
+    }
     const values = await readValues(input);
     return withLocalPage(async page => {
         await page.locator('#patternSelect option').first().waitFor({ state: 'attached' });

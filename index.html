@@ -40,6 +40,19 @@
             line-height: 1.5;
         }
 
+        /* ── Footer ─────────────────────────────────────── */
+        .app-footer {
+            flex-shrink: 0;
+            padding: 0.5rem 1.5rem;
+            border-top: 1px solid var(--border);
+            background: #fff;
+            color: #4b5563;
+            font-size: 0.8rem;
+            text-align: center;
+            overflow-wrap: anywhere;
+        }
+        .app-footer a { color: inherit; font-weight: 600; text-decoration: underline; }
+
         /* ── Header ─────────────────────────────────────── */
         .app-header {
             background: linear-gradient(135deg, #1a2e1a 0%, var(--primary-dark) 100%);
@@ -470,7 +483,7 @@
 
         /* ── Print ──────────────────────────────────────── */
         @media print {
-            .sidebar, .app-header, .btn-row, .debug-panel, #toast-container, #pdfPreviewToggle {
+            .sidebar, .app-header, .app-footer, .btn-row, .debug-panel, #toast-container, #pdfPreviewToggle {
                 display: none !important;
             }
             .main-preview {
@@ -516,7 +529,7 @@
                     <input type="file" id="configFile" aria-describedby="configHelp" accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml">
                     <small id="configHelp">Imported templates stay in this tab until you reload.</small>
                     <a href="./config.yaml" download>Invoice example (YAML)</a>
-                    <a href="./config.json" download>JSON</a>
+                    <a href="./config.json" download>Invoice example (JSON)</a>
                 </div>
             </div>
 
@@ -572,19 +585,26 @@
                 </div>
             </section>
             <div class="preview-iframe-wrapper" id="previewWrapper">
-                <iframe id="previewFrame" srcdoc="<!doctype html><html lang=en><title>PDF preview</title><body id=preview-content></body></html>" title="PDF preview" sandbox="allow-same-origin" aria-label="PDF preview"></iframe>
+                <iframe id="previewFrame" srcdoc="<!doctype html><html lang=en><title>Draft preview</title><body id=preview-content></body></html>" title="Draft preview" sandbox="allow-same-origin" aria-label="Draft preview"></iframe>
             </div>
         </main>
     </div>
 
+    <footer class="app-footer">
+        © 2026 Anton Chervonnyy · PDF Creator.
+        <a href="https://github.com/ChervonnyyAnton/pdf-creator" target="_blank" rel="noopener">Join the development on GitHub</a>:
+        issues, ideas and pull requests from people and AI agents are welcome.
+        <a href="https://github.com/ChervonnyyAnton/pdf-creator/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">How to contribute</a>
+    </footer>
+
     <!-- Toast container -->
-    <div id="toast-container" aria-live="polite" aria-atomic="true" role="status"></div>
+    <div id="toast-container" aria-live="polite" role="status"></div>
 
 <script>
 /* ═══════════════════════════════════════════════════════════
    Embedded Configuration (from config.json)
    ═══════════════════════════════════════════════════════════ */
-const DEFAULT_DOCUMENT = {"name":"Austrian invoice","filename":"{{invNumber}}","page":{"size":"a4"},"toggles":{"disclaimer":{"label":"Show disclaimer","checked":true},"copyright":{"label":"Show author credit","checked":true}},"sections":[{"id":"sender","label":"Sender","fields":[{"id":"fromName","label":"Company / name","type":"text","required":true,"default":"Musterfirma GmbH"},{"id":"fromAddress","label":"Address","type":"textarea","required":true,"default":"Musterstraße 1, 1010 Wien"},{"id":"fromTax","label":"VAT ID","type":"text"},{"id":"fromBank","label":"Bank details","type":"textarea","default":"IBAN: AT00 0000 0000 0000 0000"},{"id":"fromRegistration","label":"Company registration","type":"textarea","default":"FN 000000 A (Muster)"}]},{"id":"recipient","label":"Recipient","fields":[{"id":"toName","label":"Name / company","type":"text","required":true,"default":"Musterkunde GmbH"},{"id":"toAddress","label":"Address","type":"textarea","required":true,"default":"Testgasse 2, 8010 Graz"},{"id":"toTax","label":"VAT ID","type":"text"}]},{"id":"details","label":"Invoice details","fields":[{"id":"invNumber","label":"Invoice number","type":"text","required":true,"default":"MUSTER-001"},{"id":"invDate","label":"Invoice date","type":"date","required":true,"default":"today"},{"id":"dueDate","label":"Due date","type":"date"},{"id":"reference","label":"Reference","type":"text"},{"id":"note","label":"Additional information","type":"textarea"}]}],"table":{"label":"Services","invoice":true,"labels":{"position":"Pos.","lineTotal":"Gesamt","subtotal":"Zwischensumme","tax":"USt","total":"Gesamtbetrag"},"columns":[{"id":"desc","label":"Service","heading":"Leistung","type":"text","required":true},{"id":"qty","label":"Quantity","heading":"Menge","type":"number","default":1,"required":true},{"id":"unit","label":"Unit","heading":"ME","type":"select","required":true,"options":[{"value":"Stk","label":"Pieces"},{"value":"h","label":"Hours"}]},{"id":"price","label":"Net unit price","heading":"Einzelpreis","type":"number","required":true},{"id":"vat","label":"VAT %","heading":"USt","type":"select","default":"20","options":[{"value":"20","label":"20%"},{"value":"13","label":"13%"},{"value":"10","label":"10%"},{"value":"0","label":"0%"}]}],"rows":[{"desc":"Beispiel-Leistung","qty":1,"unit":"Stk","price":100,"vat":"20"}]},"layout":{"header":[{"text":"TEST — Keine Zahlung veranlassen","when":"disclaimer","style":"notice","align":"center"},{"text":"Rechnung","style":"heading"}],"body":[{"columns":[null,null,{"sections":[{"text":"Absender","style":"label"},"{{fromName}}","{{fromAddress}}",{"text":"UID: {{fromTax}}","when":"fromTax"}]}]},{"columns":[{"sections":[{"text":"Empfänger","style":"label"},"{{toName}}","{{toAddress}}",{"text":"UID: {{toTax}}","when":"toTax"}]},null,null]},{"columns":[{"sections":[{"text":"Rechnungsdaten","style":"label"},"Rechnungsnummer: {{invNumber}}","Datum: {{invDate}}",{"text":"Fällig am: {{dueDate}}","when":"dueDate"},{"text":"Referenz: {{reference}}","when":"reference"}]},null,null]},{"table":true},{"columns":[null,null,{"totals":true,"align":"right"}]},{"columns":[{"sections":[{"text":"Zusätzliche Informationen","style":"label"},"{{note}}"],"when":"note"},null,null]}],"footer":[{"columns":[{"when":"copyright","sections":[{"text":"© Anton Chervonnyy · PDF Creator","style":"small"},{"text":"GitHub","link":"https://github.com/ChervonnyyAnton/pdf-creator","style":"small"}]},{"sections":[{"text":"Bankverbindung: {{fromBank}}","when":"fromBank","style":"small"},{"text":"Firmenbuchdaten: {{fromRegistration}}","when":"fromRegistration","style":"small"}]}]}]}};
+const DEFAULT_DOCUMENT = {"name":"Austrian invoice","filename":"{{invNumber}}","page":{"size":"a4"},"toggles":{"disclaimer":{"label":"Show disclaimer","checked":true},"copyright":{"label":"Show author credit","checked":true}},"sections":[{"id":"sender","label":"Sender","fields":[{"id":"fromName","label":"Company / name","type":"text","required":true,"default":"Musterfirma GmbH"},{"id":"fromAddress","label":"Address","type":"textarea","required":true,"default":"Musterstraße 1, 1010 Wien"},{"id":"fromTax","label":"VAT ID","type":"text"},{"id":"fromBank","label":"Bank details","type":"textarea","default":"IBAN: AT00 0000 0000 0000 0000"},{"id":"fromRegistration","label":"Company registration","type":"textarea","default":"FN 000000 A (Muster)"}]},{"id":"recipient","label":"Recipient","fields":[{"id":"toName","label":"Name / company","type":"text","required":true,"default":"Musterkunde GmbH"},{"id":"toAddress","label":"Address","type":"textarea","required":true,"default":"Testgasse 2, 8010 Graz"},{"id":"toTax","label":"VAT ID","type":"text"}]},{"id":"details","label":"Invoice details","fields":[{"id":"invNumber","label":"Invoice number","type":"text","required":true,"default":"MUSTER-001"},{"id":"invDate","label":"Invoice date","type":"date","required":true,"default":"today"},{"id":"dueDate","label":"Due date","type":"date"},{"id":"reference","label":"Reference","type":"text"},{"id":"note","label":"Additional information","type":"textarea"}]}],"table":{"label":"Services","invoice":true,"labels":{"position":"Pos.","lineTotal":"Gesamt","subtotal":"Zwischensumme","tax":"USt","total":"Gesamtbetrag"},"columns":[{"id":"desc","label":"Service","heading":"Leistung","type":"text","required":true},{"id":"qty","label":"Quantity","heading":"Menge","type":"number","default":1,"required":true},{"id":"unit","label":"Unit","heading":"ME","type":"select","required":true,"options":[{"value":"Stk","label":"Pieces"},{"value":"h","label":"Hours"}]},{"id":"price","label":"Net unit price","heading":"Einzelpreis","type":"number","required":true},{"id":"vat","label":"VAT %","heading":"USt","type":"select","default":"20","options":[{"value":"20","label":"20%"},{"value":"13","label":"13%"},{"value":"10","label":"10%"},{"value":"0","label":"0%"}]}],"rows":[{"desc":"Beispiel-Leistung","qty":1,"unit":"Stk","price":100,"vat":"20"}]},"layout":{"header":[{"text":"TEST — Keine Zahlung veranlassen","when":"disclaimer","style":"notice","align":"center"},{"text":"Rechnung","style":"heading"}],"body":[{"columns":[null,{"sections":[{"text":"Absender","style":"label"},"{{fromName}}","{{fromAddress}}",{"text":"UID: {{fromTax}}","when":"fromTax"}]}],"singleLine":true},{"columns":[{"sections":[{"text":"Empfänger","style":"label"},"{{toName}}","{{toAddress}}",{"text":"UID: {{toTax}}","when":"toTax"}]}],"singleLine":true},{"columns":[{"sections":[{"text":"Rechnungsdaten","style":"label"},"Rechnungsnummer: {{invNumber}}","Datum: {{invDate}}",{"text":"Fällig am: {{dueDate}}","when":"dueDate"},{"text":"Referenz: {{reference}}","when":"reference"}]}],"singleLine":true},{"table":true},{"columns":[null,{"totals":true,"align":"right"}],"singleLine":true},{"sections":[{"text":"Zusätzliche Informationen","style":"label"},"{{note}}"],"when":"note"}],"footer":[{"columns":[{"when":"copyright","sections":[{"text":"© Anton Chervonnyy · PDF Creator","style":"small"},{"text":"GitHub","link":"https://github.com/ChervonnyyAnton/pdf-creator","style":"small"}]},{"sections":[{"text":"Bankverbindung: {{fromBank}}","when":"fromBank","style":"small"},{"text":"Firmenbuchdaten: {{fromRegistration}}","when":"fromRegistration","style":"small"}]}]}]}};
 let currentPattern = 'starter-document';
 const loadedPatterns = new Map();
 let renderedPattern;
@@ -609,7 +629,8 @@ const fmtMoney = function(n, { source, lineItems }) {
 
 const fmtDate = function(dateStr, locale) {
     return new Intl.DateTimeFormat(locale ?? 'de-AT', {
-        timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric'
+        // Gregorian in every locale, like PDF Engine.
+        timeZone: 'UTC', calendar: 'gregory', day: '2-digit', month: '2-digit', year: 'numeric'
     }).format(new Date(dateStr));
 };
 
@@ -665,7 +686,7 @@ function showToast(msg, type) {
     setTimeout(function() {
         el.classList.remove('show');
         setTimeout(function() { el.remove(); }, 300);
-    }, 3000);
+    }, type === 'error' ? 8000 : 3000);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -728,6 +749,9 @@ function validateForm(template, originalTable) {
         if (!field || !validId(field.id) || typeof field.label !== 'string' ||
             !['text', 'textarea', 'number', 'date', 'select', 'email', 'phone', 'tel'].includes(field.type)) return false;
         if ((field.type === 'select' || field.options !== undefined) && !validOptions(field.options)) return false;
+        if (field.options !== undefined && new Set(field.options.map(option => String(option.value))).size !== field.options.length) {
+            throw new Error('Duplicate choice value for ' + field.label + '.');
+        }
         if (field.type === 'select' && field.default !== undefined &&
             !field.options.some(option => String(option.value) === String(field.default))) {
             throw new Error('Unknown choice for ' + field.label + '.');
@@ -786,10 +810,17 @@ function validateForm(template, originalTable) {
         throw new Error('Invalid invoice labels.');
     }
     if (table.enabled) {
+        // The same starting-row rules as PDF Engine.
+        const columns = new Map(table.columns.map(column => [column.id, column]));
         for (const [index, row] of (table.defaultItems ?? []).entries()) {
-            for (const column of table.columns) {
-                if (column.type === 'select' && Object.hasOwn(row, column.id) &&
-                    !column.options.some(option => String(option.value) === String(row[column.id]))) {
+            for (const [id, value] of Object.entries(row)) {
+                const column = columns.get(id);
+                if (!column) throw new Error('Unknown column in starting row ' + (index + 1) + ': ' + id);
+                if (value === null) continue;
+                if (typeof value !== 'string' && !Number.isFinite(value)) {
+                    throw new Error('Invalid value for ' + id + ' in starting row ' + (index + 1) + '.');
+                }
+                if (column.type === 'select' && !column.options.some(option => String(option.value) === String(value))) {
                     throw new Error('Unknown choice for ' + column.label + ' in row ' + (index + 1) + '.');
                 }
             }
@@ -1009,6 +1040,14 @@ function createOptionalToggle(sectionId) {
 /* ═══════════════════════════════════════════════════════════
    Toggle Optional Fields
    ═══════════════════════════════════════════════════════════ */
+// Show the control (opening its optional panel if needed), mark it invalid until edited and focus it.
+function focusInvalid(control) {
+    const panel = control.closest('.optional-fields:not(.visible)');
+    if (panel) toggleOptional(panel.previousElementSibling);
+    control.setAttribute('aria-invalid', 'true');
+    control.focus();
+}
+
 function toggleOptional(btn) {
     var panel = btn.nextElementSibling;
     if (!panel) return;
@@ -1066,7 +1105,10 @@ function addLineItem(item) {
 }
 
 function removeItem(btn) {
-    btn.closest('.line-item').remove();
+    const row = btn.closest('.line-item');
+    const neighbour = row.nextElementSibling || row.previousElementSibling;
+    row.remove();
+    (neighbour ? neighbour.querySelector('input, select') : document.getElementById('addLineItemButton')).focus();
     Array.from(document.querySelectorAll('.line-item')).forEach((row, index) => {
         row.setAttribute('aria-label', 'Row ' + (index + 1));
     });
@@ -1256,23 +1298,36 @@ function updatePreview() {
     const css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;margin:0;padding:20mm;color:#222;font-size:10pt;line-height:1.4;}'
         + 'body{overflow-wrap:anywhere;}'
         + '.document-columns{display:grid;grid-template-columns:repeat(var(--column-count),minmax(0,1fr));gap:3mm;}'
-        + '.document-sections{display:grid;gap:2mm;min-width:0;}'
-        + '.document-text{white-space:pre-wrap;}'
+        + '.document-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:2mm;min-width:0;}'
+        + '.document-text{white-space:pre-wrap;}.document-text.single-line{white-space:pre;overflow-wrap:normal;}'
         + 'body:has(>header){min-height:calc(100vh - 40mm);display:flex;flex-direction:column;gap:4mm;}'
         + 'body:has(>header) > footer{margin-top:auto;}'
         + '@media(max-width:450px){body:has(>header){min-height:calc(100vh - 10mm);}}'
         + '.invoice-table{overflow-x:auto;}'
         + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
         + 'th{background:#2e8555;color:white;padding:3mm 2mm;text-align:left;}'
-        + 'th:last-child{text-align:right;}'
+        + 'th:last-child,.number{text-align:right;}'
         + 'td{padding:3mm 2px;border-bottom:1px solid #ddd;}'
         + 'td:last-child{text-align:right;font-weight:600;}'
+        + 'th,td{overflow-wrap:normal;}.number{white-space:nowrap;}'
         + '@media(max-width:450px){body{padding:5mm;}th,td{padding:2mm 1mm;font-size:7pt;}}';
     let style = frame.head.querySelector('style');
     if (!style) style = frame.head.appendChild(frame.createElement('style'));
     if (style.textContent !== css) style.textContent = css;
     content.innerHTML = html;
+    // Match the PDF: a single-line block shrinks to its column instead of overflowing.
+    // Repeat because browsers round text widths (Firefox can stay a pixel over after one pass).
+    for (const line of content.querySelectorAll('.single-line')) {
+        let overflow;
+        while ((overflow = line.scrollWidth / line.clientWidth) > 1) {
+            line.style.fontSize = parseFloat(line.style.fontSize) / overflow * 0.99 + 'pt';
+        }
+    }
     logDebug('PREVIEW', 'Draft preview updated');
+}
+
+function numeric(table, index) {
+    return table.right?.includes(index) ? ' class="number"' : '';
 }
 
 function invoiceTable(template, items, totals, columns, labels) {
@@ -1286,7 +1341,9 @@ function invoiceTable(template, items, totals, columns, labels) {
         });
         return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template)];
     });
-    return { headers, rows };
+    // Numbers line up on the right, as in the draft.
+    const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].includes(column.id) ? [index + 1] : []), headers.length - 1];
+    return { headers, rows, right };
 }
 
 function decimalRateKey(value) {
@@ -1370,6 +1427,49 @@ function loadPDFFonts() {
     return pdfFonts;
 }
 
+// The same file name rules as PDF Engine: no reserved characters, at most 100 characters and
+// 250 bytes, no trailing dots or spaces, and no Windows device names.
+function downloadName(title) {
+    const safeTitle = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_');
+    const buffer = new Uint8Array(250);
+    const { written } = new TextEncoder().encodeInto([...safeTitle].slice(0, 100).join(''), buffer);
+    const filename = new TextDecoder().decode(buffer.subarray(0, written)).replace(/[. ]+$/, '') || 'document';
+    const deviceName = /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i;
+    return (deviceName.test(filename) ? '_' : '') + filename + '.pdf';
+}
+
+// SHA-256 in plain JavaScript: crypto.subtle exists only on https and localhost.
+function sha256(bytes) {
+    const primes = [];
+    for (let n = 2; primes.length < 64; n++) {
+        if (primes.every(prime => n % prime)) primes.push(n);
+    }
+    // Round constants: the fractional parts of the cube and square roots of the first primes.
+    const k = primes.map(prime => Math.pow(prime, 1 / 3) * 2 ** 32 | 0);
+    let h = primes.slice(0, 8).map(prime => Math.pow(prime, 1 / 2) * 2 ** 32 | 0);
+    const padded = new Uint8Array((bytes.length + 72) >> 6 << 6);
+    padded.set(bytes);
+    padded[bytes.length] = 0x80;
+    const view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 4, bytes.length * 8);
+    const rotate = (value, bits) => value >>> bits | value << (32 - bits);
+    const w = [];
+    for (let offset = 0; offset < padded.length; offset += 64) {
+        for (let i = 0; i < 64; i++) {
+            w[i] = i < 16 ? view.getUint32(offset + i * 4) : (rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ w[i - 15] >>> 3) +
+                w[i - 16] + (rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ w[i - 2] >>> 10) + w[i - 7] | 0;
+        }
+        let [a, b, c, d, e, f, g, last] = h;
+        for (let i = 0; i < 64; i++) {
+            const t1 = last + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + (e & f ^ ~e & g) + k[i] + w[i] | 0;
+            const t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+            [last, g, f, e, d, c, b, a] = [g, f, e, d + t1 | 0, c, b, a, t1 + t2 | 0];
+        }
+        h = [a, b, c, d, e, f, g, last].map((value, i) => value + h[i] | 0);
+    }
+    return h.map(value => (value >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
 async function buildPDF() {
     logDebug('PDF', 'Started building PDF');
     if (!window.jspdf?.jsPDF) {
@@ -1385,6 +1485,7 @@ async function buildPDF() {
         if ((field.required && !value) || (value && (input && !input.validity.valid ||
             field.validation && !new RegExp(field.validation).test(value)))) {
             showToast('Check field: ' + field.label, 'error');
+            focusInvalid(input);
             return;
         }
     }
@@ -1392,6 +1493,7 @@ async function buildPDF() {
     if (usesDocumentItems(documentLayout)) {
         if (!data.items.length) {
             showToast('Add at least one row.', 'error');
+            document.getElementById('addLineItemButton').focus();
             return;
         }
         const inputs = Array.from(document.querySelectorAll('.line-item'));
@@ -1403,11 +1505,13 @@ async function buildPDF() {
             table.columns.some(col => col.validation && item[col.id] && !new RegExp(col.validation).test(item[col.id])));
         if (invalid !== -1) {
             showToast('Check row ' + (invalid + 1) + '.', 'error');
+            focusInvalid(inputs[invalid].querySelector(':invalid') || inputs[invalid].querySelector('input'));
             return;
         }
         const invalidRow = table.invoice ? calcTotals(data.items).invalidRow : -1;
         if (invalidRow >= 0) {
             showToast('Invalid amount in row ' + (invalidRow + 1) + ' or amount exceeds the supported range.', 'error');
+            inputs[invalidRow].querySelector('input').focus();
             return;
         }
     }
@@ -1435,8 +1539,8 @@ async function buildPDF() {
         for (const char of text) {
             // jsPDF encodes embedded TrueType text one UTF-16 unit at a time.
             if (char !== '\n' && (char.length !== 1 || !font.characterToGlyph(char.charCodeAt(0)))) {
-                throw new Error('The PDF font does not support “' + char + '“ (U+' +
-                    char.codePointAt(0).toString(16).toUpperCase() + ') Please edit the text.');
+                throw new Error('The PDF font does not support “' + char + '” (U+' +
+                    char.codePointAt(0).toString(16).toUpperCase() + '). Please edit the text.');
             }
         }
         return text;
@@ -1449,8 +1553,17 @@ async function buildPDF() {
         const value = template.margin?.[side];
         margin[side] = Math.max(5, Math.min(Number.isFinite(value) ? value : margin[side], Math.min(width, height) / 4));
     }
+    // Same input, same bytes: the file ID comes from the content and the creation date is fixed,
+    // exactly as in PDF Engine, so the browser, the single file, the CLI and MCP all agree.
+    const identity = JSON.stringify({ width, height, margin, layout: documentLayout }, (_, value) => {
+        if (!value || Array.isArray(value) || typeof value !== 'object') return value;
+        return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+    });
+    doc.setFileId(sha256(new TextEncoder().encode(identity)).slice(0, 32));
+    doc.setCreationDate("D:20000101000000+00'00'");
     drawDocumentLayout(doc, documentLayout, pdfText, margin, width, height);
-    const filename = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100) + '.pdf';
+    const filename = downloadName(title);
+    doc.setProperties({ title: filename.slice(0, -4) });
     return { bytes: doc.output('arraybuffer'), filename };
 }
 
@@ -1503,6 +1616,9 @@ function validateDocument(source, template) {
             }
             if (node.style !== undefined && !['heading', 'label', 'small', 'notice'].includes(node.style)) {
                 throw new Error('Invalid text style: ' + position);
+            }
+            if (node.singleLine !== undefined && typeof node.singleLine !== 'boolean') {
+                throw new Error('Invalid singleLine: ' + position);
             }
             switch (type[0]) {
                 case 'text':
@@ -1634,16 +1750,17 @@ function resolveDocumentLayout(template, data) {
     const columns = template.lineItems.columns;
     const labels = template.lineItems.labels ?? {};
     const totals = template.lineItems.invoice ? calcTotals(items) : undefined;
-    function resolve(value) {
+    function resolve(value, inherited = false) {
         if (value === null) return null;
         const node = typeof value === 'string' ? { text: value } : value;
+        const singleLine = inherited || node.singleLine === true;
         if (node.when && !(toggles.get(node.when) ?? values[node.when])) return null;
         if (node.columns) {
-            const cells = node.columns.map(resolve);
+            const cells = node.columns.map(cell => resolve(cell, singleLine));
             return cells.some(Boolean) ? { columns: cells } : null;
         }
         if (node.sections) {
-            const sections = node.sections.map(resolve).filter(Boolean);
+            const sections = node.sections.map(section => resolve(section, singleLine)).filter(Boolean);
             return sections.length ? { sections } : null;
         }
         if (node.table) {
@@ -1655,15 +1772,15 @@ function resolveDocumentLayout(template, data) {
             return { table: grid };
         }
         if (node.totals) return { invoiceTotals: true, sections: [
-            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align },
-            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align })),
-            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align }
+            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align, singleLine },
+            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align, singleLine })),
+            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align, singleLine }
         ] };
         if (node.customFields) return data.customFields.length ? { sections: data.customFields.map(field => ({
-            text: field.name + ': ' + field.value, style: 'small'
+            text: field.name + ': ' + field.value, style: 'small', singleLine
         })) } : null;
         const text = interpolate(node.text, values).trim();
-        return text ? { ...node, text } : null;
+        return text ? { ...node, text, singleLine } : null;
     }
     return Object.fromEntries(documentRegions.map(region => [region, resolve({ sections: template.source.layout[region] })]));
 }
@@ -1682,11 +1799,11 @@ function renderDocumentDraft(layout) {
             '">' + node.columns.map(render).join('') + '</div>';
         if (node.sections) return '<div class="document-sections">' + node.sections.map(render).join('') + '</div>';
         if (node.table) return '<div class="invoice-table" role="region" aria-label="Document table" tabindex="0"><table><thead><tr>' +
-            node.table.headers.map(label => '<th>' + esc(label) + '</th>').join('') + '</tr></thead><tbody>' +
-            node.table.rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('') +
+            node.table.headers.map((label, index) => '<th' + numeric(node.table, index) + '>' + esc(label) + '</th>').join('') + '</tr></thead><tbody>' +
+            node.table.rows.map(row => '<tr>' + row.map((value, index) => '<td' + numeric(node.table, index) + '>' + esc(value) + '</td>').join('') + '</tr>').join('') +
             '</tbody></table></div>';
         const style = layoutStyles[node.style ?? 'normal'];
-        return '<div class="document-text" style="font-size:' + style.size + 'pt;font-weight:' + (style.bold ? 700 : 400) +
+        return '<div class="document-text' + (node.singleLine ? ' single-line' : '') + '" style="font-size:' + style.size + 'pt;font-weight:' + (style.bold ? 700 : 400) +
             ';color:' + style.color + ';text-align:' + (node.align ?? 'left') + '">' + esc(node.text) + '</div>';
     }
     return '<header>' + render(layout.header) + '</header><main>' + render(layout.body) +
@@ -1719,6 +1836,8 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
             styles: { font: 'DejaVu', fontSize: 8, cellPadding: Math.min(1.7, available / 15),
                 overflow: 'linebreak', cellWidth: wide ? Math.min(23, available) : 'auto' },
             headStyles: { fillColor: '#22663f', fontStyle: 'bold' },
+            // Right-align numeric columns, headings included, as in the draft.
+            didParseCell: cell => { if (grid.right?.includes(cell.column.index)) cell.cell.styles.halign = 'right'; },
             showHead: 'everyPage',
             rowPageBreak: 'avoid'
         };
@@ -1747,11 +1866,19 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
         doc.setFont('DejaVu', weight);
         doc.setFontSize(style.size);
         doc.setTextColor(style.color);
-        const lines = doc.splitTextToSize(pdfText(node.text, weight), available);
+        const text = pdfText(node.text, weight);
+        let lines = doc.splitTextToSize(text, available);
+        let size = style.size;
+        if (node.singleLine) {
+            // Keep each written line whole: shrink the text to the column instead of wrapping it.
+            lines = text.split('\n');
+            size *= Math.min(1, available / Math.max(...lines.map(line => doc.getTextWidth(line))));
+            doc.setFontSize(size);
+        }
         if (lines.some(line => doc.getTextWidth(line) > available + 0.0001)) {
             throw new Error('The text is too wide for this column. Use a wider column or smaller text style.');
         }
-        return { lines, step: style.size * 0.43 };
+        return { lines, step: size * 0.43 };
     }
     function draw(node, x, available, cursor) {
         if (!node) return cursor;
@@ -1867,6 +1994,8 @@ async function preparePDFRenderer() {
 }
 
 async function renderExportPage(state, index) {
+    // Paging disables both buttons while the page loads; give keyboard focus back afterwards.
+    const refocus = [pdfPreviewPrev, pdfPreviewNext].includes(document.activeElement) && document.activeElement;
     pdfPreviewPrev.disabled = pdfPreviewNext.disabled = true;
     pdfPreviewCanvas.hidden = true;
     pdfPreviewStatus.textContent = 'Loading PDF page…';
@@ -1889,6 +2018,7 @@ async function renderExportPage(state, index) {
         pdfPreviewStatus.textContent = 'Page ' + index + ' / ' + state.document.numPages;
         pdfPreviewPrev.disabled = index === 1;
         pdfPreviewNext.disabled = index === state.document.numPages;
+        if (refocus) [refocus, pdfPreviewPrev, pdfPreviewNext].find(button => !button.disabled).focus();
     } catch (error) {
         if (previewPDF !== state) return;
         closePDFPreview();
@@ -1950,6 +2080,7 @@ async function generatePDF() {
    Reset Form
    ═══════════════════════════════════════════════════════════ */
 function resetForm() {
+    if (!window.confirm('Reset the form to the template defaults? Your entries will be lost.')) return;
     drafts.delete(currentPattern);
     renderedPattern = undefined;
     onPatternChange();
@@ -1988,6 +2119,7 @@ function toggleDebug() {
     document.getElementById('patternSelect').addEventListener('change', safe(onPatternChange, 'onPatternChange'));
     document.getElementById('configFile').addEventListener('change', importConfig);
     document.getElementById('previewFrame').addEventListener('load', updatePreview);
+    document.addEventListener('input', event => event.target.removeAttribute('aria-invalid'));
     registerConfiguration(parseConfig(JSON.stringify(DEFAULT_DOCUMENT)), currentPattern);
 
     // Check URL debug param

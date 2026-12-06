@@ -29,7 +29,9 @@ function invoiceTable(template, items, totals, columns, labels) {
         });
         return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template)];
     });
-    return { headers, rows };
+    // Numbers line up on the right, as in the draft.
+    const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].includes(column.id) ? [index + 1] : []), headers.length - 1];
+    return { headers, rows, right };
 }
 
 function resolveDocumentLayout(template, data, toggles) {
@@ -38,16 +40,17 @@ function resolveDocumentLayout(template, data, toggles) {
     const columns = template.lineItems.columns;
     const labels = template.lineItems.labels ?? {};
     const totals = template.lineItems.invoice ? calcTotals(items) : undefined;
-    function resolve(value) {
+    function resolve(value, inherited = false) {
         if (value === null) return null;
         const node = typeof value === 'string' ? { text: value } : value;
+        const singleLine = inherited || node.singleLine === true;
         if (node.when && !(toggles.get(node.when) ?? data.fields[node.when])) return null;
         if (node.columns) {
-            const cells = node.columns.map(resolve);
+            const cells = node.columns.map(cell => resolve(cell, singleLine));
             return cells.some(Boolean) ? { columns: cells } : null;
         }
         if (node.sections) {
-            const sections = node.sections.map(resolve).filter(Boolean);
+            const sections = node.sections.map(section => resolve(section, singleLine)).filter(Boolean);
             return sections.length ? { sections } : null;
         }
         if (node.table) {
@@ -59,15 +62,15 @@ function resolveDocumentLayout(template, data, toggles) {
             return { table: grid };
         }
         if (node.totals) return { invoiceTotals: true, sections: [
-            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align },
-            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align })),
-            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align }
+            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align, singleLine },
+            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align, singleLine })),
+            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align, singleLine }
         ] };
         if (node.customFields) return data.customFields.length ? { sections: data.customFields.map(field => ({
-            text: field.name + ': ' + field.value, style: 'small'
+            text: field.name + ': ' + field.value, style: 'small', singleLine
         })) } : null;
         const text = interpolate(node.text, values).trim();
-        return text ? { ...node, text } : null;
+        return text ? { ...node, text, singleLine } : null;
     }
     return Object.fromEntries(documentRegions.map(region => [region, resolve({ sections: template.source.layout[region] })]));
 }
@@ -105,6 +108,8 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
             styles: { font: 'DejaVu', fontSize: 8, cellPadding: Math.min(1.7, available / 15),
                 overflow: 'linebreak', cellWidth: wide ? Math.min(23, available) : 'auto' },
             headStyles: { fillColor: '#22663f', fontStyle: 'bold' },
+            // Right-align numeric columns, headings included, as in the draft.
+            didParseCell: cell => { if (grid.right?.includes(cell.column.index)) cell.cell.styles.halign = 'right'; },
             showHead: 'everyPage',
             rowPageBreak: 'avoid'
         };
@@ -133,11 +138,19 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
         doc.setFont('DejaVu', weight);
         doc.setFontSize(style.size);
         doc.setTextColor(style.color);
-        const lines = doc.splitTextToSize(pdfText(node.text, weight), available);
+        const text = pdfText(node.text, weight);
+        let lines = doc.splitTextToSize(text, available);
+        let size = style.size;
+        if (node.singleLine) {
+            // Keep each written line whole: shrink the text to the column instead of wrapping it.
+            lines = text.split('\n');
+            size *= Math.min(1, available / Math.max(...lines.map(line => doc.getTextWidth(line))));
+            doc.setFontSize(size);
+        }
         if (lines.some(line => doc.getTextWidth(line) > available + 0.0001)) {
             throw new Error('The text is too wide for this column. Use a wider column or smaller text style.');
         }
-        return { lines, step: style.size * 0.43 };
+        return { lines, step: size * 0.43 };
     }
     function draw(node, x, available, cursor) {
         if (!node) return cursor;
@@ -260,8 +273,7 @@ export function renderPdf({ template, data, toggles }, loadFonts = creatorFonts)
     doc.setFileId(bytesToHex(sha256(utf8ToBytes(identity))).slice(0, 32));
     doc.setCreationDate("D:20000101000000+00'00'");
     drawDocumentLayout(doc, layout, pdfText, margin, width, height);
-    return {
-        bytes: new Uint8Array(doc.output('arraybuffer')),
-        filename: invoiceDownloadName(template, data)
-    };
+    const filename = invoiceDownloadName(template, data);
+    doc.setProperties({ title: filename.slice(0, -4) });
+    return { bytes: new Uint8Array(doc.output('arraybuffer')), filename };
 }
