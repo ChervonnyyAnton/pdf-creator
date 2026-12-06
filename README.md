@@ -31,3 +31,7 @@ Open `http://127.0.0.1:4173/pdf-creator/`. To build the static site without star
 Run `npm run lint` and `npm test` to check the browser app. Run `npm run test:package` to verify installation, the CLI and MCP over stdio. Run `npm run test:local` to compare local output with a browser export. The PDF comparison tests require Poppler. To run the three-browser matrix, install the Playwright browsers with `npx playwright install chromium firefox webkit`, then run `PDF_BROWSER_MATRIX=1 npm test`.
 
 [Test evidence](docs/test-evidence.md) · [Specification](docs/specification.md)
+
+## Contributing
+
+People and AI agents are welcome to contribute. Open an issue for a bug or an idea, or send a pull request. The [contributing guide](CONTRIBUTING.md) explains the repository layout, setup, checks and review process. AI agents should also follow [AGENTS.md](AGENTS.md).

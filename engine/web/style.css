@@ -244,3 +244,7 @@ canvas { display: block; background: white; box-shadow: 0 5px 18px #17233c22; }
 .third-party { max-width: 1440px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem) 2rem; color: var(--muted); font-size: .85rem; }
 .third-party pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .viewer { scrollbar-gutter: stable; }
+
+.site-footer { border-top: 1px solid #d6dbe1; color: #4b5563; font-size: .85rem; padding: 1rem clamp(1rem, 4vw, 3rem); text-align: center; overflow-wrap: anywhere; }
+.site-footer a { color: inherit; font-weight: 600; }
+@media print { .site-footer { display: none; } }
