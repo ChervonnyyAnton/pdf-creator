@@ -520,3 +520,37 @@ test('optional controls and draft formatting recover from stale or missing input
   await page.getByRole('button', { name: 'Reset form' }).click();
   expect((await assertExport(page)).file).toBe('MUSTER-001.pdf');
 });
+
+test('rejected downloads and row removal leave keyboard focus where the problem is', async ({ page }) => {
+  await page.goto('./');
+  const add = page.getByRole('button', { name: '+ Add row' });
+  await page.getByRole('group', { name: 'Row 1', exact: true }).getByRole('button', { name: 'Remove row' }).click();
+  await expect(add).toBeFocused();
+  await rejectExport(page, 'Add at least one row');
+  await expect(add).toBeFocused();
+
+  await add.click();
+  await add.click();
+  await page.getByRole('group', { name: 'Row 1', exact: true }).getByRole('button', { name: 'Remove row' }).click();
+  const row = page.getByRole('group', { name: 'Row 1', exact: true });
+  await expect(row.getByLabel('Service', { exact: true })).toBeFocused();
+  await row.getByLabel('Service', { exact: true }).fill('Huge');
+  await row.getByLabel('Quantity', { exact: true }).fill('1e300');
+  await row.getByLabel('Net unit price', { exact: true }).fill('1e300');
+  await rejectExport(page, 'Invalid amount in row 1');
+  await expect(row.getByLabel('Service', { exact: true })).toBeFocused();
+
+  await uploadDocument(page, {
+    name: 'Coded', fields: [{ id: 'code', label: 'Code', type: 'text', validation: '^[A-Z]+$', default: 'abc' }],
+    layout: { header: [], body: ['{{code}}'], footer: [] },
+  });
+  const code = page.getByLabel('Code', { exact: true });
+  await expect(code).toBeHidden();
+  await rejectExport(page, 'Check field: Code');
+  await expect(code).toBeFocused();
+  await expect(code).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByRole('button', { name: 'Hide optional fields' })).toHaveAttribute('aria-expanded', 'true');
+  await code.fill('ABC');
+  await expect(code).not.toHaveAttribute('aria-invalid');
+  expect((await assertExport(page)).text).toContain('ABC');
+});

@@ -248,8 +248,7 @@
                 "when": "toTax"
               }
             ]
-          },
-          null
+          }
         ],
         "singleLine": true
       },
@@ -272,8 +271,7 @@
                 "when": "reference"
               }
             ]
-          },
-          null
+          }
         ],
         "singleLine": true
       },

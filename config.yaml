@@ -75,7 +75,6 @@ layout:
             - '{{toName}}'
             - '{{toAddress}}'
             - { text: 'UID: {{toTax}}', when: toTax }
-        - null
       singleLine: true
     - columns:
         - sections:
@@ -84,7 +83,6 @@ layout:
             - 'Datum: {{invDate}}'
             - { text: 'Fällig am: {{dueDate}}', when: dueDate }
             - { text: 'Referenz: {{reference}}', when: reference }
-        - null
       singleLine: true
     - { table: true }
     - columns:

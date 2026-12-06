@@ -48,7 +48,7 @@ test('the starter is the only preloaded layout and its invoice switches control 
   await expect(choices).toHaveCount(1);
   await expect(choices).toHaveText('Austrian invoice');
   await expect(page.getByRole('link', { name: 'Invoice example (YAML)' })).toHaveAttribute('href', './config.yaml');
-  await expect(page.getByRole('link', { name: 'JSON', exact: true })).toHaveAttribute('href', './config.json');
+  await expect(page.getByRole('link', { name: 'Invoice example (JSON)' })).toHaveAttribute('href', './config.json');
   const draft = page.frameLocator('#previewFrame');
   await expect(draft.locator('header')).toContainText('Rechnung');
   await expect(draft.locator('footer')).toContainText('GitHub');
@@ -261,7 +261,7 @@ test('impossible text widths and nonfinite YAML values fail visibly', async ({ p
 
 test('singleLine invoice blocks keep a long value on one line in the draft and the PDF', async ({ page }) => {
   await page.goto('./');
-  const number = 'RE-2026-000123-LONG-REFERENCE-FOR-A-VERY-LONG-CUSTOMER-ORDER';
+  const number = 'RE-2026-000123-LONG-REFERENCE-FOR-A-VERY-LONG-CUSTOMER-ORDER-WITH-A-PURCHASE-ORDER-AND-COST-CENTRE-REFERENCE';
   await page.locator('#invNumber').fill(number);
   const draft = page.frameLocator('#previewFrame');
   const line = draft.locator('.document-text.single-line', { hasText: number });

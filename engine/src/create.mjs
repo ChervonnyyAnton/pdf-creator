@@ -108,7 +108,8 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
             styles: { font: 'DejaVu', fontSize: 8, cellPadding: Math.min(1.7, available / 15),
                 overflow: 'linebreak', cellWidth: wide ? Math.min(23, available) : 'auto' },
             headStyles: { fillColor: '#22663f', fontStyle: 'bold' },
-            columnStyles: Object.fromEntries((grid.right ?? []).map(index => [index, { halign: 'right' }])),
+            // Right-align numeric columns, headings included, as in the draft.
+            didParseCell: cell => { if (grid.right?.includes(cell.column.index)) cell.cell.styles.halign = 'right'; },
             showHead: 'everyPage',
             rowPageBreak: 'avoid'
         };
@@ -272,8 +273,7 @@ export function renderPdf({ template, data, toggles }, loadFonts = creatorFonts)
     doc.setFileId(bytesToHex(sha256(utf8ToBytes(identity))).slice(0, 32));
     doc.setCreationDate("D:20000101000000+00'00'");
     drawDocumentLayout(doc, layout, pdfText, margin, width, height);
-    return {
-        bytes: new Uint8Array(doc.output('arraybuffer')),
-        filename: invoiceDownloadName(template, data)
-    };
+    const filename = invoiceDownloadName(template, data);
+    doc.setProperties({ title: filename.slice(0, -4) });
+    return { bytes: new Uint8Array(doc.output('arraybuffer')), filename };
 }

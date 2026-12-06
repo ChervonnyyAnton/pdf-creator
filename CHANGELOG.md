@@ -12,9 +12,9 @@ PDF Creator releases use tags `creator-v<version>`. PDF Engine releases use tags
 
 ### Improved
 
-- The starter invoice gives the sender, recipient, details and totals half the page width, and the note the full width, so long names stay readable.
-- Quantity, unit price and line total columns are right-aligned in the draft and the PDF. Amounts and headings in the draft no longer break in the middle of a word.
-- A rejected download moves focus to the first invalid field or row and marks the field invalid until it is edited. Errors stay on screen for 8 seconds.
+- The starter invoice gives the recipient, details and note the full page width and the sender and totals half, so long names stay readable.
+- Number columns and their headings are right-aligned in the draft and the PDF. The PDF title is the file name. Amounts and headings in the draft no longer break in the middle of a word.
+- A rejected download moves focus to the first invalid field or row (opening optional fields when needed) and marks it invalid until it is edited. Removing a row and paging the PDF preview keep keyboard focus. Errors stay on screen for 8 seconds.
 - **Reset form** asks for confirmation.
 - The draft frame is named "Draft preview" for screen readers, and new notifications are announced one at a time.
 
