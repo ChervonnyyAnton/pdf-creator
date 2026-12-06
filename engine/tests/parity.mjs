@@ -7,6 +7,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { editPdf, generatePdf, inspectPdf, parseTemplate, parseValues } from '../src/index.mjs';
+import { starterTemplate } from '../src/templates.mjs';
+
+// 2.1.0 had no singleLine flag; the starter without it must still render exactly as 2.1.0 did.
+const withoutSingleLine = value => JSON.parse(JSON.stringify(value, (key, item) => key === 'singleLine' ? undefined : item));
 
 const fixture = name => fileURLToPath(new URL(`./fixtures/v2.1.0/${name}`, import.meta.url));
 const read = name => readFile(fixture(name));
@@ -76,7 +80,7 @@ for (const [name, pdf, count, filename] of [
     ['a custom multipage dispatch sheet', 'dispatch', 2, 'Dispatch-West.pdf']
 ]) {
     test(`generate ${name} with 2.1.0 text, geometry, links and pixels`, async t => {
-        const template = pdf === 'dispatch' ? parseTemplate((await read('dispatch.yaml')).toString(), 'yaml') : undefined;
+        const template = pdf === 'dispatch' ? parseTemplate((await read('dispatch.yaml')).toString(), 'yaml') : withoutSingleLine(starterTemplate);
         const values = parseValues((await read(`${pdf}-values.yaml`)).toString(), 'yaml');
         t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 4) });
         const output = await generatePdf({ template, values });

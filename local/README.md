@@ -7,18 +7,18 @@ PDF Creator accepts the same YAML and JSON templates in the terminal, through MC
 Use Node.js 22 or later on a [platform supported by Playwright Chromium](https://playwright.dev/docs/intro#system-requirements). The initial Linux verification used Chromium on x64. Installing the npm package and browser requires network access. Rendering and validation then work offline.
 
 ```sh
-npm install -g https://github.com/ChervonnyyAnton/pdf-creator/releases/download/v2.1.0/pdf-creator-local-2.1.0.tgz
+npm install -g https://github.com/ChervonnyyAnton/pdf-creator/releases/download/v2.2.0/pdf-creator-local-2.2.0.tgz
 pdf-creator install-browser
 ```
 
-[Release download](https://github.com/ChervonnyyAnton/pdf-creator/releases/tag/v2.1.0)
+[Release download](https://github.com/ChervonnyyAnton/pdf-creator/releases/tag/v2.2.0)
 
 If you are working from a source checkout, build the release archive and install it from the repository root.
 
 ```sh
 npm ci --omit=optional
 npm pack
-npm install -g ./pdf-creator-local-2.1.0.tgz
+npm install -g ./pdf-creator-local-2.2.0.tgz
 pdf-creator install-browser
 ```
 

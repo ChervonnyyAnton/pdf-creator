@@ -301,6 +301,8 @@ test('one invalid property at a time leaves the usable template and its draft in
     await expect(page.locator('#invNumber')).toHaveValue('CASE-KEPT');
   }
   for (const invalid of ['name: [', 'name: &doc Test\nlayout: {header: [*doc], body: [], footer: []}']) {
+    // Clear earlier notices so this file's own error must appear.
+    await page.locator('.toast').evaluateAll(toasts => toasts.forEach(toast => toast.remove()));
     await page.locator('#configFile').setInputFiles({
       name: 'invalid.yml', mimeType: 'application/yaml', buffer: Buffer.from(invalid)
     });
