@@ -1316,9 +1316,12 @@ function updatePreview() {
     if (style.textContent !== css) style.textContent = css;
     content.innerHTML = html;
     // Match the PDF: a single-line block shrinks to its column instead of overflowing.
+    // Repeat because browsers round text widths (Firefox can stay a pixel over after one pass).
     for (const line of content.querySelectorAll('.single-line')) {
-        const overflow = line.scrollWidth / line.clientWidth;
-        if (overflow > 1) line.style.fontSize = parseFloat(line.style.fontSize) / overflow + 'pt';
+        let overflow;
+        while ((overflow = line.scrollWidth / line.clientWidth) > 1) {
+            line.style.fontSize = parseFloat(line.style.fontSize) / overflow * 0.99 + 'pt';
+        }
     }
     logDebug('PREVIEW', 'Draft preview updated');
 }

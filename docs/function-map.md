@@ -94,110 +94,110 @@ Istanbul identifies 197 functions in `index.html`. This table records their sour
 | 1266:10 | showPreview | Refreshes the preview immediately and focuses it on a narrow screen. | C-F11, C-N03 |
 | 1273:10 | schedulePreview | Coalesces repeated preview updates for the next frame. | C-F11, C-N05 |
 | 1278:10 | updatePreview | Prepares the sandboxed iframe and renders current data, style, and dimensions. | C-F11, C-F09 |
-| 1326:10 | numeric | Marks numeric draft table columns for right alignment. | C-F08, C-F11 |
-| 1330:10 | invoiceTable | Builds ordered columns, rows, and a total column shared by HTML and PDF. | C-F08, C-F09, C-F13, C-F11 |
-| 1331:63 | Callback in `invoiceTable` | `const headers = [labels.position ?? 'No.', ...columns.map(column => column.…` | C-F08, C-F09, C-F13, C-F11 |
-| 1332:28 | Callback in `invoiceTable` | `const rows = items.map((item, index) => {` | C-F08, C-F09, C-F13, C-F11 |
-| 1334:35 | Callback in `invoiceTable` | `const cells = columns.map(column => {` | C-F08, C-F09, C-F13, C-F11 |
-| 1342:42 | Callback in `invoiceTable` | `const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].in…` | C-F08, C-F09, C-F13, C-F11 |
-| 1346:10 | decimalRateKey | Normalizes a decimal spelling to significant digits and a power of ten for exact comparison. | C-F13 |
-| 1355:10 | exactDecimalNumber | `function exactDecimalNumber(value) {` | C-F01, C-F10 |
-| 1360:10 | roundDecimalProduct | Multiplies decimal values exactly and rounds at the requested scale. | C-F08 |
-| 1372:10 | hasCentPrecision | Checks whether a price can be represented in cents. | C-F08 |
-| 1377:10 | calcTotals | Rounds rows to cents, validates the range, and computes the total. | C-F13, C-F07 |
-| 1382:29 | Callback in `calcTotals` | `const lines = items.map((item, index) => {` | C-F13, C-F07 |
-| 1403:34 | Callback in `calcTotals` | `taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a],…` | C-F13, C-F07 |
-| 1403:79 | Callback in `calcTotals` | `taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a],…` | C-F13, C-F07 |
-| 1409:10 | loadPDFFonts | Loads both fonts and reuses their shared result. | C-F12, C-N01, C-N05 |
-| 1410:76 | Callback in `loadPDFFonts` | `pdfFonts &#124;&#124;= Promise.all(['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'…` | C-F12, C-N01, C-N05 |
-| 1414:28 | Callback in `loadPDFFonts` | `return new Promise((resolve, reject) => {` | C-F12, C-N01, C-N05 |
-| 1416:29 | Callback in `loadPDFFonts` | `reader.onload = () => resolve(reader.result.split(',')[1]);` | C-F12, C-N01, C-N05 |
-| 1417:30 | Callback in `loadPDFFonts` | `reader.onerror = () => reject(reader.error);` | C-F12, C-N01, C-N05 |
-| 1420:15 | Callback in `loadPDFFonts` | `})).catch(err => {` | C-F12, C-N01, C-N05 |
-| 1429:10 | downloadName | Makes the download name and PDF title with the PDF Engine rules: reserved characters, 100 characters, 250 bytes, trailing dots and spaces, Windows device names. | C-F10, C-N09 |
-| 1439:10 | sha256 | Computes SHA-256 in plain JavaScript for the file ID, so downloads also work where `crypto.subtle` is missing. | C-F10, C-N01, C-N09 |
-| 1442:26 | Callback in `sha256` | Keeps a number that no smaller prime divides. | C-F10, C-N01, C-N09 |
-| 1445:26 | Callback in `sha256` | Derives a round constant from the cube root of a prime. | C-F10, C-N01, C-N09 |
-| 1446:36 | Callback in `sha256` | Derives an initial hash word from the square root of a prime. | C-F10, C-N01, C-N09 |
-| 1452:20 | Callback in `sha256` | Rotates a 32-bit word right. | C-F10, C-N01, C-N09 |
-| 1465:45 | Callback in `sha256` | Adds a block's result to the running hash. | C-F10, C-N01, C-N09 |
-| 1467:18 | Callback in `sha256` | Formats a hash word as eight hex digits. | C-F10, C-N01, C-N09 |
-| 1470:16 | buildPDF | Validates the form and builds the PDF pages, table, and disclaimer for preview or download. | C-F07, C-F05, C-F09, C-F11, C-F12 |
-| 1479:51 | Callback in `buildPDF` | `for (const field of template.sections.flatMap(section => section.fields)) {` | C-F07, C-F05, C-F09, C-F11, C-F12 |
-| 1498:46 | Callback in `buildPDF` | `const invalid = data.items.findIndex((item, index) => inputs[index].querySe…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
-| 1499:51 | Callback in `buildPDF` | `(!table.invoice && table.columns.some(col => col.required && !item[col.id])…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
-| 1502:32 | Callback in `buildPDF` | `table.columns.some(col => col.validation && item[col.id] && !new RegExp(col…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
-| 1533:14 | pdfText | Normalizes PDF text, checks supported characters, and reports missing glyphs. | C-F12 |
-| 1555:88 | Callback in `buildPDF` | Serializes the resolved layout with sorted keys for the deterministic file ID. | C-F10, C-N01 |
-| 1557:65 | Callback in `buildPDF` | `return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[k…` | C-F10, C-N01 |
-| 1571:10 | compileDocument | Builds the form and table model from a portable document configuration. | C-F04, C-F05, C-F11 |
-| 1589:10 | validateDocument | Validates field references, conditions, blocks, and layout bounds. | C-F04, C-F11 |
-| 1590:54 | Callback in `validateDocument` | `const fields = new Set(template.sections.flatMap(section => section.fields.…` | C-F04, C-F11 |
-| 1590:84 | Callback in `validateDocument` | `const fields = new Set(template.sections.flatMap(section => section.fields.…` | C-F04, C-F11 |
-| 1599:14 | checkNodes | Visits nested sections and validates each position by its path. | C-F04, C-F11 |
-| 1601:23 | Callback in `checkNodes` | `nodes.forEach((value, index) => {` | C-F04, C-F11 |
-| 1606:42 | Callback in `checkNodes` | `const type = variants.filter(key => node && Object.hasOwn(node, key));` | C-F04, C-F11 |
-| 1655:16 | importConfig | Reads the selected file, validates YAML or JSON, and selects the imported template. | C-F02, C-F03, C-N01 |
-| 1669:36 | Callback in `importConfig` | `yaml.visit(document, { Scalar(_, scalar) {` | C-F02, C-F03, C-N01 |
-| 1699:10 | buildDocumentToggles | Builds named checkboxes and restores the active draft. | C-F06, C-F07 |
-| 1724:10 | readDocumentToggles | Collects the current states of document switches. | C-F06, C-F07 |
-| 1726:9 | Callback in `readDocumentToggles` | `input => [input.dataset.documentToggle, input.checked]));` | C-F06, C-F07 |
-| 1729:10 | documentValues | Formats configured values for placement in the document. | C-F05, C-F11 |
-| 1734:33 | Callback in `documentValues` | `field.options?.find(option => String(option.value) === value)?.label ?? val…` | C-F05, C-F11 |
-| 1739:10 | interpolate | Resolves field placeholders against the active form values. | C-F04, C-F11 |
-| 1740:52 | Callback in `interpolate` | `return text.replace(/\{\{\s*([\w-]+)\s*\}\}/g, (_, id) => values[id] ?? '');` | C-F04, C-F11 |
-| 1743:10 | resolveDocumentLayout | Substitutes field values and resolves visible conditions, tables, and text into a document model. | C-F09, C-F11 |
-| 1750:14 | resolve | Resolves a layout node, omits hidden blocks, and passes `singleLine` to child blocks. | C-F09, C-F11 |
-| 1756:44 | Callback in `resolve` | `const cells = node.columns.map(cell => resolve(cell, singleLine));` | C-F09, C-F11 |
-| 1760:48 | Callback in `resolve` | `const sections = node.sections.map(section => resolve(section, singleLine)).filter(Boolean);` | C-F09, C-F11 |
-| 1765:38 | Callback in `resolve` | `headers: columns.map(column => column.heading ?? column.label),` | C-F11 |
-| 1766:33 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
-| 1766:53 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
-| 1766:84 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
-| 1773:33 | Callback in `resolve` | `...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' …` | C-F11 |
-| 1776:100 | Callback in `resolve` | `if (node.customFields) return data.customFields.length ? { sections: data.c…` | C-F11 |
-| 1782:51 | Callback in `resolveDocumentLayout` | `return Object.fromEntries(documentRegions.map(region => [region, resolve({ …` | C-F09, C-F11 |
-| 1785:10 | usesDocumentItems | Checks whether visible layout blocks depend on editable rows. | C-F07 |
-| 1786:14 | contains | Looks for a table or totals in nested sections and columns. | C-F07, C-F11 |
-| 1792:10 | renderDocumentDraft | Builds responsive HTML from the data used for the PDF. | C-F11, C-N02 |
-| 1793:14 | render | Escapes content and renders a draft block. | C-F11, C-N02 |
-| 1799:36 | Callback in `render` | `node.table.headers.map((label, index) => '<th' + numeric(node.table, index)…` | C-F11, C-N02 |
-| 1800:33 | Callback in `render` | `node.table.rows.map(row => '<tr>' + row.map((value, index) => '<td' + numer…` | C-F11, C-N02 |
-| 1800:57 | Callback in `render` | `node.table.rows.map(row => '<tr>' + row.map((value, index) => '<td' + numer…` | C-F11, C-N02 |
-| 1810:10 | drawDocumentLayout | Paginates document blocks and places the footer. | C-F11, C-F12 |
-| 1817:46 | Callback in `drawDocumentLayout` | `doc.internal.events.subscribe('putPage', ({ pageNumber }) => {` | C-F11, C-F12 |
-| 1819:75 | Callback in `drawDocumentLayout` | `if (bounds) doc.internal.write('/PDFCreatorBanner [' + bounds.map(value => …` | C-F11, C-F12 |
-| 1821:14 | selectPage | Selects an existing page or adds the next page. | C-F11 |
-| 1825:14 | tableOptions | Provides consistent table styles and geometry for measuring and drawing. | C-F08, C-F11 |
-| 1831:37 | Callback in `tableOptions` | `head: [grid.headers.map(label => pdfText(label, 'bold'))],` | C-F08, C-F11 |
-| 1832:33 | Callback in `tableOptions` | `body: grid.rows.map(row => row.map(value => pdfText(value))),` | C-F08, C-F11 |
-| 1832:48 | Callback in `tableOptions` | `body: grid.rows.map(row => row.map(value => pdfText(value))),` | C-F08, C-F11 |
-| 1837:27 | Callback in `tableOptions` | Right-aligns numeric PDF table cells and their headings. | C-F08, C-F11 |
-| 1842:14 | measure | Measures the nested footer blocks. | C-F11 |
-| 1845:56 | Callback in `measure` | `if (node.sections) return node.sections.reduce((sum, child) => sum + measur…` | C-F11 |
-| 1848:49 | Callback in `measure` | `return Math.max(...node.columns.map((child, index) => measure(child, x + in…` | C-F11 |
-| 1855:43 | Callback in `measure` | `return table.allRows().reduce((sum, row) => sum + row.height, 0);` | C-F11 |
-| 1860:14 | textLines | Wraps text, or shrinks a `singleLine` block to fit, and checks that glyphs fit the available width. | C-F09, C-F11, C-F12 |
-| 1872:67 | Callback in `textLines` | `size *= Math.min(1, available / Math.max(...lines.map(line => doc.getTextWi…` | C-F09, C-F11 |
-| 1875:24 | Callback in `textLines` | `if (lines.some(line => doc.getTextWidth(line) > available + 0.0001)) {` | C-F11, C-F12 |
-| 1880:14 | draw | Draws a block and returns the next position and page number. | C-F11 |
-| 1892:37 | Callback in `draw` | `return node.columns.map((child, index) => draw(child, x + index * (cell + c…` | C-F11 |
-| 1893:25 | Callback in `draw` | `.reduce((latest, end) => end.page > latest.page &#124;&#124; (end.page === …` | C-F11 |
-| 1908:44 | Callback in `draw` | `body: options.body.map(row => row.slice(first, first + groupSize))` | C-F11 |
-| 1964:10 | closePDFPreview | Cancels rendering, releases the document, and returns to the draft. | C-F11 |
-| 1970:38 | Callback in `closePDFPreview` | `void state.task?.destroy().catch(error => logDebug('PREVIEW', error.message));` | C-F11 |
-| 1979:16 | preparePDFRenderer | Loads PDF.js on demand and prepares the local worker. | C-F11, C-N01 |
-| 1982:61 | Callback in `preparePDFRenderer` | `pdfWorker ??= fetch('./assets/pdf.worker.min.mjs').then(async response => {` | C-F11, C-N01 |
-| 1985:14 | Callback in `preparePDFRenderer` | `}).catch(error => {` | C-F11, C-N01 |
-| 1993:16 | renderExportPage | Renders the selected PDF page and updates the paging controls. | C-F11 |
-| 2018:69 | Callback in `renderExportPage` | Returns keyboard focus to an enabled page button after paging. | C-F10, C-N03 |
-| 2026:16 | togglePDFPreview | Builds a PDF from the form or returns to the draft. | C-F11, C-F07 |
-| 2061:16 | generatePDF | Downloads the open preview bytes or builds a PDF from the current form. | C-F11, C-F12 |
-| 2071:16 | Callback in `generatePDF` | `setTimeout(() => URL.revokeObjectURL(url), 30000);` | C-F11, C-F12 |
-| 2079:10 | resetForm | Clears old drafts and restores the active defaults. | C-F06 |
-| 2090:10 | toggleDebug | Synchronizes the debug toggle and log visibility. | C-F10 |
-| 2106:11 | init | Initializes settings, document, preview, and UI handlers. | C-F01, C-F11, C-F10 |
-| 2108:51 | Callback in `init` | `pdfPreviewPrev.addEventListener('click', safe(() => renderExportPage(previe…` | C-F01, C-F11, C-F10 |
-| 2109:51 | Callback in `init` | `pdfPreviewNext.addEventListener('click', safe(() => renderExportPage(previe…` | C-F01, C-F11, C-F10 |
-| 2114:68 | Callback in `init` | `document.getElementById(id).addEventListener('click', safe(() => action(), …` | C-F01, C-F11, C-F10 |
-| 2119:40 | Callback in `init` | `document.addEventListener('input', event => event.target.removeAttribute('a…` | C-F01, C-F11, C-F10 |
+| 1329:10 | numeric | Marks numeric draft table columns for right alignment. | C-F08, C-F11 |
+| 1333:10 | invoiceTable | Builds ordered columns, rows, and a total column shared by HTML and PDF. | C-F08, C-F09, C-F13, C-F11 |
+| 1334:63 | Callback in `invoiceTable` | `const headers = [labels.position ?? 'No.', ...columns.map(column => column.…` | C-F08, C-F09, C-F13, C-F11 |
+| 1335:28 | Callback in `invoiceTable` | `const rows = items.map((item, index) => {` | C-F08, C-F09, C-F13, C-F11 |
+| 1337:35 | Callback in `invoiceTable` | `const cells = columns.map(column => {` | C-F08, C-F09, C-F13, C-F11 |
+| 1345:42 | Callback in `invoiceTable` | `const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].in…` | C-F08, C-F09, C-F13, C-F11 |
+| 1349:10 | decimalRateKey | Normalizes a decimal spelling to significant digits and a power of ten for exact comparison. | C-F13 |
+| 1358:10 | exactDecimalNumber | `function exactDecimalNumber(value) {` | C-F01, C-F10 |
+| 1363:10 | roundDecimalProduct | Multiplies decimal values exactly and rounds at the requested scale. | C-F08 |
+| 1375:10 | hasCentPrecision | Checks whether a price can be represented in cents. | C-F08 |
+| 1380:10 | calcTotals | Rounds rows to cents, validates the range, and computes the total. | C-F13, C-F07 |
+| 1385:29 | Callback in `calcTotals` | `const lines = items.map((item, index) => {` | C-F13, C-F07 |
+| 1406:34 | Callback in `calcTotals` | `taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a],…` | C-F13, C-F07 |
+| 1406:79 | Callback in `calcTotals` | `taxes: Array.from(taxes, ([rate, cents]) => [rate, cents / 100]).sort(([a],…` | C-F13, C-F07 |
+| 1412:10 | loadPDFFonts | Loads both fonts and reuses their shared result. | C-F12, C-N01, C-N05 |
+| 1413:76 | Callback in `loadPDFFonts` | `pdfFonts &#124;&#124;= Promise.all(['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'…` | C-F12, C-N01, C-N05 |
+| 1417:28 | Callback in `loadPDFFonts` | `return new Promise((resolve, reject) => {` | C-F12, C-N01, C-N05 |
+| 1419:29 | Callback in `loadPDFFonts` | `reader.onload = () => resolve(reader.result.split(',')[1]);` | C-F12, C-N01, C-N05 |
+| 1420:30 | Callback in `loadPDFFonts` | `reader.onerror = () => reject(reader.error);` | C-F12, C-N01, C-N05 |
+| 1423:15 | Callback in `loadPDFFonts` | `})).catch(err => {` | C-F12, C-N01, C-N05 |
+| 1432:10 | downloadName | Makes the download name and PDF title with the PDF Engine rules: reserved characters, 100 characters, 250 bytes, trailing dots and spaces, Windows device names. | C-F10, C-N09 |
+| 1442:10 | sha256 | Computes SHA-256 in plain JavaScript for the file ID, so downloads also work where `crypto.subtle` is missing. | C-F10, C-N01, C-N09 |
+| 1445:26 | Callback in `sha256` | Keeps a number that no smaller prime divides. | C-F10, C-N01, C-N09 |
+| 1448:26 | Callback in `sha256` | Derives a round constant from the cube root of a prime. | C-F10, C-N01, C-N09 |
+| 1449:36 | Callback in `sha256` | Derives an initial hash word from the square root of a prime. | C-F10, C-N01, C-N09 |
+| 1455:20 | Callback in `sha256` | Rotates a 32-bit word right. | C-F10, C-N01, C-N09 |
+| 1468:45 | Callback in `sha256` | Adds a block's result to the running hash. | C-F10, C-N01, C-N09 |
+| 1470:18 | Callback in `sha256` | Formats a hash word as eight hex digits. | C-F10, C-N01, C-N09 |
+| 1473:16 | buildPDF | Validates the form and builds the PDF pages, table, and disclaimer for preview or download. | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1482:51 | Callback in `buildPDF` | `for (const field of template.sections.flatMap(section => section.fields)) {` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1501:46 | Callback in `buildPDF` | `const invalid = data.items.findIndex((item, index) => inputs[index].querySe…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1502:51 | Callback in `buildPDF` | `(!table.invoice && table.columns.some(col => col.required && !item[col.id])…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1505:32 | Callback in `buildPDF` | `table.columns.some(col => col.validation && item[col.id] && !new RegExp(col…` | C-F07, C-F05, C-F09, C-F11, C-F12 |
+| 1536:14 | pdfText | Normalizes PDF text, checks supported characters, and reports missing glyphs. | C-F12 |
+| 1558:88 | Callback in `buildPDF` | Serializes the resolved layout with sorted keys for the deterministic file ID. | C-F10, C-N01 |
+| 1560:65 | Callback in `buildPDF` | `return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[k…` | C-F10, C-N01 |
+| 1574:10 | compileDocument | Builds the form and table model from a portable document configuration. | C-F04, C-F05, C-F11 |
+| 1592:10 | validateDocument | Validates field references, conditions, blocks, and layout bounds. | C-F04, C-F11 |
+| 1593:54 | Callback in `validateDocument` | `const fields = new Set(template.sections.flatMap(section => section.fields.…` | C-F04, C-F11 |
+| 1593:84 | Callback in `validateDocument` | `const fields = new Set(template.sections.flatMap(section => section.fields.…` | C-F04, C-F11 |
+| 1602:14 | checkNodes | Visits nested sections and validates each position by its path. | C-F04, C-F11 |
+| 1604:23 | Callback in `checkNodes` | `nodes.forEach((value, index) => {` | C-F04, C-F11 |
+| 1609:42 | Callback in `checkNodes` | `const type = variants.filter(key => node && Object.hasOwn(node, key));` | C-F04, C-F11 |
+| 1658:16 | importConfig | Reads the selected file, validates YAML or JSON, and selects the imported template. | C-F02, C-F03, C-N01 |
+| 1672:36 | Callback in `importConfig` | `yaml.visit(document, { Scalar(_, scalar) {` | C-F02, C-F03, C-N01 |
+| 1702:10 | buildDocumentToggles | Builds named checkboxes and restores the active draft. | C-F06, C-F07 |
+| 1727:10 | readDocumentToggles | Collects the current states of document switches. | C-F06, C-F07 |
+| 1729:9 | Callback in `readDocumentToggles` | `input => [input.dataset.documentToggle, input.checked]));` | C-F06, C-F07 |
+| 1732:10 | documentValues | Formats configured values for placement in the document. | C-F05, C-F11 |
+| 1737:33 | Callback in `documentValues` | `field.options?.find(option => String(option.value) === value)?.label ?? val…` | C-F05, C-F11 |
+| 1742:10 | interpolate | Resolves field placeholders against the active form values. | C-F04, C-F11 |
+| 1743:52 | Callback in `interpolate` | `return text.replace(/\{\{\s*([\w-]+)\s*\}\}/g, (_, id) => values[id] ?? '');` | C-F04, C-F11 |
+| 1746:10 | resolveDocumentLayout | Substitutes field values and resolves visible conditions, tables, and text into a document model. | C-F09, C-F11 |
+| 1753:14 | resolve | Resolves a layout node, omits hidden blocks, and passes `singleLine` to child blocks. | C-F09, C-F11 |
+| 1759:44 | Callback in `resolve` | `const cells = node.columns.map(cell => resolve(cell, singleLine));` | C-F09, C-F11 |
+| 1763:48 | Callback in `resolve` | `const sections = node.sections.map(section => resolve(section, singleLine)).filter(Boolean);` | C-F09, C-F11 |
+| 1768:38 | Callback in `resolve` | `headers: columns.map(column => column.heading ?? column.label),` | C-F11 |
+| 1769:33 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
+| 1769:53 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
+| 1769:84 | Callback in `resolve` | `rows: items.map(item => columns.map(column => column.options?.find(option =>` | C-F11 |
+| 1776:33 | Callback in `resolve` | `...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' …` | C-F11 |
+| 1779:100 | Callback in `resolve` | `if (node.customFields) return data.customFields.length ? { sections: data.c…` | C-F11 |
+| 1785:51 | Callback in `resolveDocumentLayout` | `return Object.fromEntries(documentRegions.map(region => [region, resolve({ …` | C-F09, C-F11 |
+| 1788:10 | usesDocumentItems | Checks whether visible layout blocks depend on editable rows. | C-F07 |
+| 1789:14 | contains | Looks for a table or totals in nested sections and columns. | C-F07, C-F11 |
+| 1795:10 | renderDocumentDraft | Builds responsive HTML from the data used for the PDF. | C-F11, C-N02 |
+| 1796:14 | render | Escapes content and renders a draft block. | C-F11, C-N02 |
+| 1802:36 | Callback in `render` | `node.table.headers.map((label, index) => '<th' + numeric(node.table, index)…` | C-F11, C-N02 |
+| 1803:33 | Callback in `render` | `node.table.rows.map(row => '<tr>' + row.map((value, index) => '<td' + numer…` | C-F11, C-N02 |
+| 1803:57 | Callback in `render` | `node.table.rows.map(row => '<tr>' + row.map((value, index) => '<td' + numer…` | C-F11, C-N02 |
+| 1813:10 | drawDocumentLayout | Paginates document blocks and places the footer. | C-F11, C-F12 |
+| 1820:46 | Callback in `drawDocumentLayout` | `doc.internal.events.subscribe('putPage', ({ pageNumber }) => {` | C-F11, C-F12 |
+| 1822:75 | Callback in `drawDocumentLayout` | `if (bounds) doc.internal.write('/PDFCreatorBanner [' + bounds.map(value => …` | C-F11, C-F12 |
+| 1824:14 | selectPage | Selects an existing page or adds the next page. | C-F11 |
+| 1828:14 | tableOptions | Provides consistent table styles and geometry for measuring and drawing. | C-F08, C-F11 |
+| 1834:37 | Callback in `tableOptions` | `head: [grid.headers.map(label => pdfText(label, 'bold'))],` | C-F08, C-F11 |
+| 1835:33 | Callback in `tableOptions` | `body: grid.rows.map(row => row.map(value => pdfText(value))),` | C-F08, C-F11 |
+| 1835:48 | Callback in `tableOptions` | `body: grid.rows.map(row => row.map(value => pdfText(value))),` | C-F08, C-F11 |
+| 1840:27 | Callback in `tableOptions` | Right-aligns numeric PDF table cells and their headings. | C-F08, C-F11 |
+| 1845:14 | measure | Measures the nested footer blocks. | C-F11 |
+| 1848:56 | Callback in `measure` | `if (node.sections) return node.sections.reduce((sum, child) => sum + measur…` | C-F11 |
+| 1851:49 | Callback in `measure` | `return Math.max(...node.columns.map((child, index) => measure(child, x + in…` | C-F11 |
+| 1858:43 | Callback in `measure` | `return table.allRows().reduce((sum, row) => sum + row.height, 0);` | C-F11 |
+| 1863:14 | textLines | Wraps text, or shrinks a `singleLine` block to fit, and checks that glyphs fit the available width. | C-F09, C-F11, C-F12 |
+| 1875:67 | Callback in `textLines` | `size *= Math.min(1, available / Math.max(...lines.map(line => doc.getTextWi…` | C-F09, C-F11 |
+| 1878:24 | Callback in `textLines` | `if (lines.some(line => doc.getTextWidth(line) > available + 0.0001)) {` | C-F11, C-F12 |
+| 1883:14 | draw | Draws a block and returns the next position and page number. | C-F11 |
+| 1895:37 | Callback in `draw` | `return node.columns.map((child, index) => draw(child, x + index * (cell + c…` | C-F11 |
+| 1896:25 | Callback in `draw` | `.reduce((latest, end) => end.page > latest.page &#124;&#124; (end.page === …` | C-F11 |
+| 1911:44 | Callback in `draw` | `body: options.body.map(row => row.slice(first, first + groupSize))` | C-F11 |
+| 1967:10 | closePDFPreview | Cancels rendering, releases the document, and returns to the draft. | C-F11 |
+| 1973:38 | Callback in `closePDFPreview` | `void state.task?.destroy().catch(error => logDebug('PREVIEW', error.message));` | C-F11 |
+| 1982:16 | preparePDFRenderer | Loads PDF.js on demand and prepares the local worker. | C-F11, C-N01 |
+| 1985:61 | Callback in `preparePDFRenderer` | `pdfWorker ??= fetch('./assets/pdf.worker.min.mjs').then(async response => {` | C-F11, C-N01 |
+| 1988:14 | Callback in `preparePDFRenderer` | `}).catch(error => {` | C-F11, C-N01 |
+| 1996:16 | renderExportPage | Renders the selected PDF page and updates the paging controls. | C-F11 |
+| 2021:69 | Callback in `renderExportPage` | Returns keyboard focus to an enabled page button after paging. | C-F10, C-N03 |
+| 2029:16 | togglePDFPreview | Builds a PDF from the form or returns to the draft. | C-F11, C-F07 |
+| 2064:16 | generatePDF | Downloads the open preview bytes or builds a PDF from the current form. | C-F11, C-F12 |
+| 2074:16 | Callback in `generatePDF` | `setTimeout(() => URL.revokeObjectURL(url), 30000);` | C-F11, C-F12 |
+| 2082:10 | resetForm | Clears old drafts and restores the active defaults. | C-F06 |
+| 2093:10 | toggleDebug | Synchronizes the debug toggle and log visibility. | C-F10 |
+| 2109:11 | init | Initializes settings, document, preview, and UI handlers. | C-F01, C-F11, C-F10 |
+| 2111:51 | Callback in `init` | `pdfPreviewPrev.addEventListener('click', safe(() => renderExportPage(previe…` | C-F01, C-F11, C-F10 |
+| 2112:51 | Callback in `init` | `pdfPreviewNext.addEventListener('click', safe(() => renderExportPage(previe…` | C-F01, C-F11, C-F10 |
+| 2117:68 | Callback in `init` | `document.getElementById(id).addEventListener('click', safe(() => action(), …` | C-F01, C-F11, C-F10 |
+| 2122:40 | Callback in `init` | `document.addEventListener('input', event => event.target.removeAttribute('a…` | C-F01, C-F11, C-F10 |
