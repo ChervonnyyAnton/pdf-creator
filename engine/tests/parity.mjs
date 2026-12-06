@@ -87,7 +87,9 @@ for (const [name, pdf, count, filename] of [
         const fromJson = parseValues(JSON.stringify(values), 'json');
         const repeated = await generatePdf({ template, values: fromJson });
         assert.equal(sha256(repeated.bytes), sha256(output.bytes), 'fixed input produces identical bytes from JSON and YAML');
-        // The 3.0 starter invoice changed its layout; its reference comes from the 3.0 browser app through the local CLI.
+        // The 3.0 starter invoice changed its layout; its reference comes from the 3.0 browser app through the
+        // local CLI, and the engine must reproduce it byte for byte.
+        if (pdf === 'invoice') assert.equal(sha256(output.bytes), sha256(await readFile(fixture('invoice.pdf', 'v3.0.0'))));
         comparePages(fixture(`${pdf}.pdf`, pdf === 'invoice' ? 'v3.0.0' : 'v2.1.0'), await temporaryPdf(t, output.bytes), count);
     });
 }

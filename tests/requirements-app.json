@@ -18,6 +18,7 @@
   "C-N04": [{"title":"the starter is the only preloaded layout and its invoice switches control the PDF","projects":["chromium","firefox","webkit"]}, {"title":"YAML and JSON imports join the selector and keep independent drafts until reload","projects":["chromium","firefox","webkit"]}],
   "C-N05": ["can retry the download after a font request fails", "PDF preview recovers after a missing worker and leaves invalid forms editable", "a late PDF page error cannot replace the draft after the preview is closed"],
   "C-N06": [{"title":"serves the exact static release and its required assets under the project path","projects":["chromium","firefox","webkit"]}, "the single-file creator imports YAML, previews and downloads a PDF from disk with no network"],
+  "C-N09": ["the single file and the served creator download identical bytes for the same input"],
   "C-N07": {"proof":"perf"},
   "C-N08": {"proof":"pages"}
 }

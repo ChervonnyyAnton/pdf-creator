@@ -1484,6 +1484,15 @@ async function buildPDF() {
         const value = template.margin?.[side];
         margin[side] = Math.max(5, Math.min(Number.isFinite(value) ? value : margin[side], Math.min(width, height) / 4));
     }
+    // Same input, same bytes: the file ID comes from the content and the creation date is fixed,
+    // exactly as in PDF Engine, so the browser, the single file, the CLI and MCP all agree.
+    const identity = JSON.stringify({ width, height, margin, layout: documentLayout }, (_, value) => {
+        if (!value || Array.isArray(value) || typeof value !== 'object') return value;
+        return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+    });
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity)));
+    doc.setFileId(Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 32));
+    doc.setCreationDate("D:20000101000000+00'00'");
     drawDocumentLayout(doc, documentLayout, pdfText, margin, width, height);
     const filename = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100) + '.pdf';
     return { bytes: doc.output('arraybuffer'), filename };

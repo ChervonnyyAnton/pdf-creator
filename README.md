@@ -13,6 +13,10 @@ Templates and entered values stay in the current browser tab. Reloading clears t
 
 Browser agents can follow the same workflow using the UI labels in the browser instructions or the runnable Playwright example. [Browser instructions](llms.txt) · [Agent example](agent/README.md)
 
+## Same result everywhere
+
+PDF Creator can be used in five ways: the web app on GitHub Pages, the offline single file, the local CLI, the MCP server for AI agents, and PDF Engine (local GUI, CLI, MCP and `pdf-engine.html`). Only the way you work with it differs. For the same template and values, every one of them produces the same PDF, byte for byte, and the tests check this on every change.
+
 ## Offline single file
 
 `pdf-creator.html` is the whole app in one file, with jsPDF, AutoTable, the YAML parser, PDF.js and the fonts embedded. Download it from the [latest PDF Creator release](https://github.com/ChervonnyyAnton/pdf-creator/releases) or from [GitHub Pages](https://chervonnyyanton.github.io/pdf-creator/pdf-creator.html), then open it from disk in any current browser. It makes no network requests. The combined creator and editor is also available as a single file, `pdf-engine.html`, from the PDF Engine releases.

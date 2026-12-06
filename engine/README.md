@@ -6,6 +6,8 @@ PDF Engine creates documents from YAML or JSON templates and edits existing PDFs
 - **Edit** opens a source PDF so you can add text or marks, rotate pages and control the page disclaimer.
 - **PDF preview** renders the PDF bytes the workspace downloads for the current form or edits.
 
+For the same template and values, the engine's GUI, CLI, MCP server and `pdf-engine.html` produce the same PDF as the PDF Creator web app, its offline single file and its CLI, byte for byte. `tests/parity.mjs` checks this against a reference made by the PDF Creator app.
+
 [Template and editing guide](HOWTO.md) · [Automation and MCP](agent/README.md) · [Hosting guide](docs/hosting.md)
 
 ## Browser workspace

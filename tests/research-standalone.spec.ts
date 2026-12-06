@@ -28,3 +28,29 @@ test('the single-file creator imports YAML, previews and downloads a PDF from di
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('the single file and the served creator download identical bytes for the same input', async ({ browser }) => {
+  const exportFrom = async (url: string) => {
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-06T12:00:00Z'));
+    await page.goto(url);
+    await page.locator('#fromName').fill('Österreichische Musterfirma für Softwareentwicklung und Beratung GmbH');
+    await page.locator('#invNumber').fill('RE-2026-000123-ЖЖ');
+    await page.getByRole('button', { name: 'Add row' }).click();
+    const row = page.getByRole('group', { name: 'Row 2', exact: true });
+    await row.getByLabel('Service', { exact: true }).fill('Beratung');
+    await row.getByLabel('Quantity', { exact: true }).fill('12.5');
+    await row.getByLabel('Net unit price', { exact: true }).fill('1234.56');
+    const pending = page.waitForEvent('download');
+    await page.locator('#generatePDFButton').click();
+    const download = await pending;
+    const bytes = await readFile((await download.path())!);
+    await context.close();
+    return { name: download.suggestedFilename(), bytes };
+  };
+  const served = await exportFrom('./');
+  const single = await exportFrom(standalone);
+  expect(single.name).toBe(served.name);
+  expect(single.bytes.equals(served.bytes)).toBe(true);
+});
