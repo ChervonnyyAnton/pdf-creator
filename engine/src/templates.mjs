@@ -173,6 +173,9 @@ function validateDocument(source, template) {
             if (node.style !== undefined && !['heading', 'label', 'small', 'notice'].includes(node.style)) {
                 throw new Error('Invalid text style: ' + position);
             }
+            if (node.singleLine !== undefined && typeof node.singleLine !== 'boolean') {
+                throw new Error('Invalid singleLine: ' + position);
+            }
             switch (type[0]) {
                 case 'text':
                     if (typeof node.text !== 'string') throw new Error('Invalid text: ' + position);

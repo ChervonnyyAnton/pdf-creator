@@ -231,7 +231,8 @@
               }
             ]
           }
-        ]
+        ],
+        "singleLine": true
       },
       {
         "columns": [
@@ -251,7 +252,8 @@
           },
           null,
           null
-        ]
+        ],
+        "singleLine": true
       },
       {
         "columns": [
@@ -275,7 +277,8 @@
           },
           null,
           null
-        ]
+        ],
+        "singleLine": true
       },
       {
         "table": true
@@ -288,7 +291,8 @@
             "totals": true,
             "align": "right"
           }
-        ]
+        ],
+        "singleLine": true
       },
       {
         "columns": [

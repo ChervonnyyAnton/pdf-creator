@@ -32,7 +32,7 @@ Use one or more blocks in each layout region, or `[]` for an empty region. Each 
 | --- | --- |
 | Form | Top-level `fields` or grouped `sections`. Field types are `text`, `textarea`, `number`, `date`, `select`, `email`, `phone` and `tel`. |
 | Fields | `id`, `label`, `type`, `default`, `required`, `placeholder`, `validation` and numeric `min`, `max`, `step`. Select options have a `label` and a unique `value`. |
-| Text | Use `{{fieldId}}` in text and filenames. Set `style` to `heading`, `label`, `small` or `notice`. Use `align` and optional HTTP(S) `link`. |
+| Text | Use `{{fieldId}}` in text and filenames. Set `style` to `heading`, `label`, `small` or `notice`. Use `align` and optional HTTP(S) `link`. Set `singleLine: true` on a block to keep each written line of it and its child blocks on one line; wide text shrinks to fit instead of wrapping. |
 | Tables | Define editable `table.columns` and optional starting `table.rows`. Each starting row maps column IDs to strings, numbers, or `null` to use the column default. Use `heading` for a PDF column caption distinct from the form label. Place `{ table: true }` in the layout. |
 | Invoices | Set `table.invoice: true`, define `desc`, `qty`, `unit`, `price` and `vat`, then place `{ totals: true }` where the summary should appear. Use `table.currency` for a two-decimal ISO currency. |
 | Extra fields | Set `customFields.enabled: true`. Optionally restrict `sectionIds` or set `maxFields`, then place `{ customFields: true }` in the layout. |

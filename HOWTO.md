@@ -39,6 +39,7 @@ layout:
 | `sections` inside a layout block | Stacks any number of blocks inside a column or another block. |
 | `text`, `when` | Text can include field values with `{{id}}`. Use `when` to show a block only when its checkbox is checked or its field has a value. |
 | `style`, `align`, `link` | Text styles are `heading`, `label`, `small` and `notice`. Alignment is `left`, `center` or `right`. Use `link` for a clickable HTTP(S) link in the PDF. |
+| `singleLine` | `true` keeps every written line of the block and its child blocks on one line. Text that is wider than its column shrinks to fit instead of wrapping. The starter invoice enables it for the sender, recipient, invoice details and totals. |
 | `table` | Editable columns and optional starting rows. Place the table with `{ table: true }`. |
 | `table.columns[].heading` | Optional heading in the PDF. The form keeps the column's `label`. |
 | `table.invoice` | Set to `true` for amounts, VAT and totals. Use columns `desc`, `qty`, `unit`, `price` and `vat`, and place totals with `{ totals: true }`. Import rejects amounts that cannot retain their original decimal precision. |

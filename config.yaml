@@ -69,6 +69,7 @@ layout:
             - '{{fromName}}'
             - '{{fromAddress}}'
             - { text: 'UID: {{fromTax}}', when: fromTax }
+      singleLine: true
     - columns:
         - sections:
             - { text: Empfänger, style: label }
@@ -77,6 +78,7 @@ layout:
             - { text: 'UID: {{toTax}}', when: toTax }
         - null
         - null
+      singleLine: true
     - columns:
         - sections:
             - { text: Rechnungsdaten, style: label }
@@ -86,11 +88,13 @@ layout:
             - { text: 'Referenz: {{reference}}', when: reference }
         - null
         - null
+      singleLine: true
     - { table: true }
     - columns:
         - null
         - null
         - { totals: true, align: right }
+      singleLine: true
     - columns:
         - sections:
             - { text: Zusätzliche Informationen, style: label }

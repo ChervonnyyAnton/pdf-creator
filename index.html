@@ -584,7 +584,7 @@
 /* ═══════════════════════════════════════════════════════════
    Embedded Configuration (from config.json)
    ═══════════════════════════════════════════════════════════ */
-const DEFAULT_DOCUMENT = {"name":"Austrian invoice","filename":"{{invNumber}}","page":{"size":"a4"},"toggles":{"disclaimer":{"label":"Show disclaimer","checked":true},"copyright":{"label":"Show author credit","checked":true}},"sections":[{"id":"sender","label":"Sender","fields":[{"id":"fromName","label":"Company / name","type":"text","required":true,"default":"Musterfirma GmbH"},{"id":"fromAddress","label":"Address","type":"textarea","required":true,"default":"Musterstraße 1, 1010 Wien"},{"id":"fromTax","label":"VAT ID","type":"text"},{"id":"fromBank","label":"Bank details","type":"textarea","default":"IBAN: AT00 0000 0000 0000 0000"},{"id":"fromRegistration","label":"Company registration","type":"textarea","default":"FN 000000 A (Muster)"}]},{"id":"recipient","label":"Recipient","fields":[{"id":"toName","label":"Name / company","type":"text","required":true,"default":"Musterkunde GmbH"},{"id":"toAddress","label":"Address","type":"textarea","required":true,"default":"Testgasse 2, 8010 Graz"},{"id":"toTax","label":"VAT ID","type":"text"}]},{"id":"details","label":"Invoice details","fields":[{"id":"invNumber","label":"Invoice number","type":"text","required":true,"default":"MUSTER-001"},{"id":"invDate","label":"Invoice date","type":"date","required":true,"default":"today"},{"id":"dueDate","label":"Due date","type":"date"},{"id":"reference","label":"Reference","type":"text"},{"id":"note","label":"Additional information","type":"textarea"}]}],"table":{"label":"Services","invoice":true,"labels":{"position":"Pos.","lineTotal":"Gesamt","subtotal":"Zwischensumme","tax":"USt","total":"Gesamtbetrag"},"columns":[{"id":"desc","label":"Service","heading":"Leistung","type":"text","required":true},{"id":"qty","label":"Quantity","heading":"Menge","type":"number","default":1,"required":true},{"id":"unit","label":"Unit","heading":"ME","type":"select","required":true,"options":[{"value":"Stk","label":"Pieces"},{"value":"h","label":"Hours"}]},{"id":"price","label":"Net unit price","heading":"Einzelpreis","type":"number","required":true},{"id":"vat","label":"VAT %","heading":"USt","type":"select","default":"20","options":[{"value":"20","label":"20%"},{"value":"13","label":"13%"},{"value":"10","label":"10%"},{"value":"0","label":"0%"}]}],"rows":[{"desc":"Beispiel-Leistung","qty":1,"unit":"Stk","price":100,"vat":"20"}]},"layout":{"header":[{"text":"TEST — Keine Zahlung veranlassen","when":"disclaimer","style":"notice","align":"center"},{"text":"Rechnung","style":"heading"}],"body":[{"columns":[null,null,{"sections":[{"text":"Absender","style":"label"},"{{fromName}}","{{fromAddress}}",{"text":"UID: {{fromTax}}","when":"fromTax"}]}]},{"columns":[{"sections":[{"text":"Empfänger","style":"label"},"{{toName}}","{{toAddress}}",{"text":"UID: {{toTax}}","when":"toTax"}]},null,null]},{"columns":[{"sections":[{"text":"Rechnungsdaten","style":"label"},"Rechnungsnummer: {{invNumber}}","Datum: {{invDate}}",{"text":"Fällig am: {{dueDate}}","when":"dueDate"},{"text":"Referenz: {{reference}}","when":"reference"}]},null,null]},{"table":true},{"columns":[null,null,{"totals":true,"align":"right"}]},{"columns":[{"sections":[{"text":"Zusätzliche Informationen","style":"label"},"{{note}}"],"when":"note"},null,null]}],"footer":[{"columns":[{"when":"copyright","sections":[{"text":"© Anton Chervonnyy · PDF Creator","style":"small"},{"text":"GitHub","link":"https://github.com/ChervonnyyAnton/pdf-creator","style":"small"}]},{"sections":[{"text":"Bankverbindung: {{fromBank}}","when":"fromBank","style":"small"},{"text":"Firmenbuchdaten: {{fromRegistration}}","when":"fromRegistration","style":"small"}]}]}]}};
+const DEFAULT_DOCUMENT = {"name":"Austrian invoice","filename":"{{invNumber}}","page":{"size":"a4"},"toggles":{"disclaimer":{"label":"Show disclaimer","checked":true},"copyright":{"label":"Show author credit","checked":true}},"sections":[{"id":"sender","label":"Sender","fields":[{"id":"fromName","label":"Company / name","type":"text","required":true,"default":"Musterfirma GmbH"},{"id":"fromAddress","label":"Address","type":"textarea","required":true,"default":"Musterstraße 1, 1010 Wien"},{"id":"fromTax","label":"VAT ID","type":"text"},{"id":"fromBank","label":"Bank details","type":"textarea","default":"IBAN: AT00 0000 0000 0000 0000"},{"id":"fromRegistration","label":"Company registration","type":"textarea","default":"FN 000000 A (Muster)"}]},{"id":"recipient","label":"Recipient","fields":[{"id":"toName","label":"Name / company","type":"text","required":true,"default":"Musterkunde GmbH"},{"id":"toAddress","label":"Address","type":"textarea","required":true,"default":"Testgasse 2, 8010 Graz"},{"id":"toTax","label":"VAT ID","type":"text"}]},{"id":"details","label":"Invoice details","fields":[{"id":"invNumber","label":"Invoice number","type":"text","required":true,"default":"MUSTER-001"},{"id":"invDate","label":"Invoice date","type":"date","required":true,"default":"today"},{"id":"dueDate","label":"Due date","type":"date"},{"id":"reference","label":"Reference","type":"text"},{"id":"note","label":"Additional information","type":"textarea"}]}],"table":{"label":"Services","invoice":true,"labels":{"position":"Pos.","lineTotal":"Gesamt","subtotal":"Zwischensumme","tax":"USt","total":"Gesamtbetrag"},"columns":[{"id":"desc","label":"Service","heading":"Leistung","type":"text","required":true},{"id":"qty","label":"Quantity","heading":"Menge","type":"number","default":1,"required":true},{"id":"unit","label":"Unit","heading":"ME","type":"select","required":true,"options":[{"value":"Stk","label":"Pieces"},{"value":"h","label":"Hours"}]},{"id":"price","label":"Net unit price","heading":"Einzelpreis","type":"number","required":true},{"id":"vat","label":"VAT %","heading":"USt","type":"select","default":"20","options":[{"value":"20","label":"20%"},{"value":"13","label":"13%"},{"value":"10","label":"10%"},{"value":"0","label":"0%"}]}],"rows":[{"desc":"Beispiel-Leistung","qty":1,"unit":"Stk","price":100,"vat":"20"}]},"layout":{"header":[{"text":"TEST — Keine Zahlung veranlassen","when":"disclaimer","style":"notice","align":"center"},{"text":"Rechnung","style":"heading"}],"body":[{"columns":[null,null,{"sections":[{"text":"Absender","style":"label"},"{{fromName}}","{{fromAddress}}",{"text":"UID: {{fromTax}}","when":"fromTax"}]}],"singleLine":true},{"columns":[{"sections":[{"text":"Empfänger","style":"label"},"{{toName}}","{{toAddress}}",{"text":"UID: {{toTax}}","when":"toTax"}]},null,null],"singleLine":true},{"columns":[{"sections":[{"text":"Rechnungsdaten","style":"label"},"Rechnungsnummer: {{invNumber}}","Datum: {{invDate}}",{"text":"Fällig am: {{dueDate}}","when":"dueDate"},{"text":"Referenz: {{reference}}","when":"reference"}]},null,null],"singleLine":true},{"table":true},{"columns":[null,null,{"totals":true,"align":"right"}],"singleLine":true},{"columns":[{"sections":[{"text":"Zusätzliche Informationen","style":"label"},"{{note}}"],"when":"note"},null,null]}],"footer":[{"columns":[{"when":"copyright","sections":[{"text":"© Anton Chervonnyy · PDF Creator","style":"small"},{"text":"GitHub","link":"https://github.com/ChervonnyyAnton/pdf-creator","style":"small"}]},{"sections":[{"text":"Bankverbindung: {{fromBank}}","when":"fromBank","style":"small"},{"text":"Firmenbuchdaten: {{fromRegistration}}","when":"fromRegistration","style":"small"}]}]}]}};
 let currentPattern = 'starter-document';
 const loadedPatterns = new Map();
 let renderedPattern;
@@ -1257,7 +1257,7 @@ function updatePreview() {
         + 'body{overflow-wrap:anywhere;}'
         + '.document-columns{display:grid;grid-template-columns:repeat(var(--column-count),minmax(0,1fr));gap:3mm;}'
         + '.document-sections{display:grid;gap:2mm;min-width:0;}'
-        + '.document-text{white-space:pre-wrap;}'
+        + '.document-text{white-space:pre-wrap;}.document-text.single-line{white-space:pre;overflow-wrap:normal;}'
         + 'body:has(>header){min-height:calc(100vh - 40mm);display:flex;flex-direction:column;gap:4mm;}'
         + 'body:has(>header) > footer{margin-top:auto;}'
         + '@media(max-width:450px){body:has(>header){min-height:calc(100vh - 10mm);}}'
@@ -1504,6 +1504,9 @@ function validateDocument(source, template) {
             if (node.style !== undefined && !['heading', 'label', 'small', 'notice'].includes(node.style)) {
                 throw new Error('Invalid text style: ' + position);
             }
+            if (node.singleLine !== undefined && typeof node.singleLine !== 'boolean') {
+                throw new Error('Invalid singleLine: ' + position);
+            }
             switch (type[0]) {
                 case 'text':
                     if (typeof node.text !== 'string') throw new Error('Invalid text: ' + position);
@@ -1634,16 +1637,17 @@ function resolveDocumentLayout(template, data) {
     const columns = template.lineItems.columns;
     const labels = template.lineItems.labels ?? {};
     const totals = template.lineItems.invoice ? calcTotals(items) : undefined;
-    function resolve(value) {
+    function resolve(value, inherited = false) {
         if (value === null) return null;
         const node = typeof value === 'string' ? { text: value } : value;
+        const singleLine = inherited || node.singleLine === true;
         if (node.when && !(toggles.get(node.when) ?? values[node.when])) return null;
         if (node.columns) {
-            const cells = node.columns.map(resolve);
+            const cells = node.columns.map(cell => resolve(cell, singleLine));
             return cells.some(Boolean) ? { columns: cells } : null;
         }
         if (node.sections) {
-            const sections = node.sections.map(resolve).filter(Boolean);
+            const sections = node.sections.map(section => resolve(section, singleLine)).filter(Boolean);
             return sections.length ? { sections } : null;
         }
         if (node.table) {
@@ -1655,15 +1659,15 @@ function resolveDocumentLayout(template, data) {
             return { table: grid };
         }
         if (node.totals) return { invoiceTotals: true, sections: [
-            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align },
-            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align })),
-            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align }
+            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align, singleLine },
+            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align, singleLine })),
+            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align, singleLine }
         ] };
         if (node.customFields) return data.customFields.length ? { sections: data.customFields.map(field => ({
-            text: field.name + ': ' + field.value, style: 'small'
+            text: field.name + ': ' + field.value, style: 'small', singleLine
         })) } : null;
         const text = interpolate(node.text, values).trim();
-        return text ? { ...node, text } : null;
+        return text ? { ...node, text, singleLine } : null;
     }
     return Object.fromEntries(documentRegions.map(region => [region, resolve({ sections: template.source.layout[region] })]));
 }
@@ -1686,7 +1690,7 @@ function renderDocumentDraft(layout) {
             node.table.rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('') +
             '</tbody></table></div>';
         const style = layoutStyles[node.style ?? 'normal'];
-        return '<div class="document-text" style="font-size:' + style.size + 'pt;font-weight:' + (style.bold ? 700 : 400) +
+        return '<div class="document-text' + (node.singleLine ? ' single-line' : '') + '" style="font-size:' + style.size + 'pt;font-weight:' + (style.bold ? 700 : 400) +
             ';color:' + style.color + ';text-align:' + (node.align ?? 'left') + '">' + esc(node.text) + '</div>';
     }
     return '<header>' + render(layout.header) + '</header><main>' + render(layout.body) +
@@ -1747,11 +1751,19 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
         doc.setFont('DejaVu', weight);
         doc.setFontSize(style.size);
         doc.setTextColor(style.color);
-        const lines = doc.splitTextToSize(pdfText(node.text, weight), available);
+        const text = pdfText(node.text, weight);
+        let lines = doc.splitTextToSize(text, available);
+        let size = style.size;
+        if (node.singleLine) {
+            // Keep each written line whole: shrink the text to the column instead of wrapping it.
+            lines = text.split('\n');
+            size *= Math.min(1, available / Math.max(...lines.map(line => doc.getTextWidth(line))));
+            doc.setFontSize(size);
+        }
         if (lines.some(line => doc.getTextWidth(line) > available + 0.0001)) {
             throw new Error('The text is too wide for this column. Use a wider column or smaller text style.');
         }
-        return { lines, step: style.size * 0.43 };
+        return { lines, step: size * 0.43 };
     }
     function draw(node, x, available, cursor) {
         if (!node) return cursor;

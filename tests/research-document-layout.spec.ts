@@ -255,6 +255,18 @@ test('impossible text widths and nonfinite YAML values fail visibly', async ({ p
   await expect(page.locator('.toast.error').last()).toContainText('too wide');
 });
 
+test('singleLine invoice blocks keep a long value on one line in the draft and the PDF', async ({ page }) => {
+  await page.goto('./');
+  const number = 'RE-2026-000123-LONG-REFERENCE';
+  await page.locator('#invNumber').fill(number);
+  const draft = page.frameLocator('#previewFrame');
+  await expect(draft.locator('.document-text.single-line', { hasText: number })).toHaveCSS('white-space', 'pre');
+  await expect(draft.locator('header .document-text').last()).not.toHaveClass(/single-line/);
+  const pdf = await download(page);
+  expect(pdf.text).toMatch(new RegExp('Rechnungsnummer: ' + number));
+  expect(pdf.text).toMatch(/Zwischensumme: € 100,00/);
+});
+
 test('one invalid property at a time leaves the usable template and its draft intact', async ({ page }) => {
   await page.goto('./');
   await page.locator('#invNumber').fill('CASE-KEPT');
@@ -271,6 +283,7 @@ test('one invalid property at a time leaves the usable template and its draft in
     { input: { ...basic, layout: { ...basic.layout, body: [{ text: 10 }] } }, error: 'Invalid text' },
     { input: { ...basic, layout: { ...basic.layout, body: [{ text: 'X', align: 'middle' }] } }, error: 'Invalid alignment' },
     { input: { ...basic, layout: { ...basic.layout, body: [{ text: 'X', style: 'huge' }] } }, error: 'Invalid text style' },
+    { input: { ...basic, layout: { ...basic.layout, body: [{ text: 'X', singleLine: 'yes' }] } }, error: 'Invalid singleLine' },
     { input: { ...basic, layout: { ...basic.layout, body: [{ text: 'X', when: 'unknown' }] } }, error: 'Unknown condition' },
     { input: { ...basic, layout: { ...basic.layout, body: [{ text: 'X', link: 'javascript:alert(1)' }] } }, error: 'Invalid link' },
     { input: { ...basic, layout: { ...basic.layout, body: [{ sections: 'X' }] } }, error: 'list of sections' },
