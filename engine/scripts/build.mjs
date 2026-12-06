@@ -108,9 +108,12 @@ const headers = '<meta http-equiv="Content-Security-Policy" content="' + policy 
 const javascript = script.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const notices = '<details class="third-party"><summary>Third-party notices</summary><pre>' +
     escapeHtml(await thirdPartyNotices()) + '</pre></details>';
-const html = template
-    .replace('<link rel="stylesheet" href="./style.css">', () => headers)
-    .replace('<script type="module" src="./app.mjs"></script>', () => notices + '\n<script type="module">' + javascript + '</script>');
+const replaceOnce = (text, from, to) => {
+    if (text.split(from).length !== 2) throw new Error('web/index.html: expected one ' + from);
+    return text.replace(from, () => to);
+};
+const html = replaceOnce(replaceOnce(template, '<link rel="stylesheet" href="./style.css">', headers),
+    '<script type="module" src="./app.mjs"></script>', notices + '\n<script type="module">' + javascript + '</script>');
 for (const target of targets) {
     const output = resolve(root, 'dist', target, 'index.html');
     await mkdir(dirname(output), { recursive: true });

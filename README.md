@@ -15,7 +15,7 @@ Browser agents can follow the same workflow using the UI labels in the browser i
 
 ## Same result everywhere
 
-PDF Creator can be used in five ways: the web app on GitHub Pages, the offline single file, the local CLI, the MCP server for AI agents, and PDF Engine (local GUI, CLI, MCP and `pdf-engine.html`). Only the way you work with it differs. For the same template and values, every one of them produces the same PDF, byte for byte, and the tests check this on every change.
+PDF Creator can be used in five ways: the web app on GitHub Pages, the offline single file, the local CLI, the MCP server for AI agents, and PDF Engine (local GUI, CLI, MCP and `pdf-engine.html`). Only the way you work with it differs. For the same template and values, every one of them produces the same PDF, byte for byte, and the tests check this on every change. One caveat: the browser app formats amounts and dates with the browser's own locale data, so a browser other than Chromium (which the CLI and MCP use) can word a rare locale differently.
 
 ## Offline single file
 

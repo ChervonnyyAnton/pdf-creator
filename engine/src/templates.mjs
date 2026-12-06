@@ -9,6 +9,12 @@ const fieldId = /^[a-zA-Z][\w-]*$/;
 const htmlNumber = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const emailAddress = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
 const placeholders = /\{\{\s*([\w-]+)\s*\}\}/g;
+// Element IDs on the PDF Creator page: a field with one of them could not be shown there.
+export const creatorPageIds = new Set(['addLineItemButton', 'cardLineItems', 'configFile', 'configHelp', 'debugPanel',
+    'debugToggle', 'documentToggles', 'exportPreviewCanvas', 'formContainer', 'generatePDFButton', 'lineItemsContainer',
+    'lineItemsHeader', 'lineItemsTitle', 'main-preview', 'patternSelect', 'pdfPreview', 'pdfPreviewNext', 'pdfPreviewPrev',
+    'pdfPreviewStatus', 'pdfPreviewToggle', 'pdfPreviewZoom', 'previewFrame', 'previewWrapper', 'resetFormButton',
+    'showPreviewButton', 'sidebar', 'toast-container']);
 export const templateVersion = 1;
 
 function validateForm(template) {
@@ -76,7 +82,8 @@ function validateForm(template) {
     }
     const sections = template.sections.map(section => section.id);
     const ids = template.sections.flatMap(section => section.fields.map(field => field.id));
-    if (new Set(sections).size !== sections.length || new Set(ids).size !== ids.length) {
+    if (new Set(sections).size !== sections.length || new Set(ids).size !== ids.length ||
+        ids.some(key => /^(?:item|card|opt|custom)-/.test(key) || creatorPageIds.has(key))) {
         throw new Error('Field and section IDs must be unique.');
     }
     const table = template.lineItems;

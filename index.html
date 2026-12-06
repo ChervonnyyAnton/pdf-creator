@@ -629,7 +629,8 @@ const fmtMoney = function(n, { source, lineItems }) {
 
 const fmtDate = function(dateStr, locale) {
     return new Intl.DateTimeFormat(locale ?? 'de-AT', {
-        timeZone: 'UTC', day: '2-digit', month: '2-digit', year: 'numeric'
+        // Gregorian in every locale, like PDF Engine.
+        timeZone: 'UTC', calendar: 'gregory', day: '2-digit', month: '2-digit', year: 'numeric'
     }).format(new Date(dateStr));
 };
 
@@ -748,6 +749,9 @@ function validateForm(template, originalTable) {
         if (!field || !validId(field.id) || typeof field.label !== 'string' ||
             !['text', 'textarea', 'number', 'date', 'select', 'email', 'phone', 'tel'].includes(field.type)) return false;
         if ((field.type === 'select' || field.options !== undefined) && !validOptions(field.options)) return false;
+        if (field.options !== undefined && new Set(field.options.map(option => String(option.value))).size !== field.options.length) {
+            throw new Error('Duplicate choice value for ' + field.label + '.');
+        }
         if (field.type === 'select' && field.default !== undefined &&
             !field.options.some(option => String(option.value) === String(field.default))) {
             throw new Error('Unknown choice for ' + field.label + '.');
@@ -806,10 +810,17 @@ function validateForm(template, originalTable) {
         throw new Error('Invalid invoice labels.');
     }
     if (table.enabled) {
+        // The same starting-row rules as PDF Engine.
+        const columns = new Map(table.columns.map(column => [column.id, column]));
         for (const [index, row] of (table.defaultItems ?? []).entries()) {
-            for (const column of table.columns) {
-                if (column.type === 'select' && Object.hasOwn(row, column.id) &&
-                    !column.options.some(option => String(option.value) === String(row[column.id]))) {
+            for (const [id, value] of Object.entries(row)) {
+                const column = columns.get(id);
+                if (!column) throw new Error('Unknown column in starting row ' + (index + 1) + ': ' + id);
+                if (value === null) continue;
+                if (typeof value !== 'string' && !Number.isFinite(value)) {
+                    throw new Error('Invalid value for ' + id + ' in starting row ' + (index + 1) + '.');
+                }
+                if (column.type === 'select' && !column.options.some(option => String(option.value) === String(value))) {
                     throw new Error('Unknown choice for ' + column.label + ' in row ' + (index + 1) + '.');
                 }
             }
@@ -1413,6 +1424,49 @@ function loadPDFFonts() {
     return pdfFonts;
 }
 
+// The same file name rules as PDF Engine: no reserved characters, at most 100 characters and
+// 250 bytes, no trailing dots or spaces, and no Windows device names.
+function downloadName(title) {
+    const safeTitle = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_');
+    const buffer = new Uint8Array(250);
+    const { written } = new TextEncoder().encodeInto([...safeTitle].slice(0, 100).join(''), buffer);
+    const filename = new TextDecoder().decode(buffer.subarray(0, written)).replace(/[. ]+$/, '') || 'document';
+    const deviceName = /^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³]) *(?:\.|$)/i;
+    return (deviceName.test(filename) ? '_' : '') + filename + '.pdf';
+}
+
+// SHA-256 in plain JavaScript: crypto.subtle exists only on https and localhost.
+function sha256(bytes) {
+    const primes = [];
+    for (let n = 2; primes.length < 64; n++) {
+        if (primes.every(prime => n % prime)) primes.push(n);
+    }
+    // Round constants: the fractional parts of the cube and square roots of the first primes.
+    const k = primes.map(prime => Math.pow(prime, 1 / 3) * 2 ** 32 | 0);
+    let h = primes.slice(0, 8).map(prime => Math.pow(prime, 1 / 2) * 2 ** 32 | 0);
+    const padded = new Uint8Array((bytes.length + 72) >> 6 << 6);
+    padded.set(bytes);
+    padded[bytes.length] = 0x80;
+    const view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 4, bytes.length * 8);
+    const rotate = (value, bits) => value >>> bits | value << (32 - bits);
+    const w = [];
+    for (let offset = 0; offset < padded.length; offset += 64) {
+        for (let i = 0; i < 64; i++) {
+            w[i] = i < 16 ? view.getUint32(offset + i * 4) : (rotate(w[i - 15], 7) ^ rotate(w[i - 15], 18) ^ w[i - 15] >>> 3) +
+                w[i - 16] + (rotate(w[i - 2], 17) ^ rotate(w[i - 2], 19) ^ w[i - 2] >>> 10) + w[i - 7] | 0;
+        }
+        let [a, b, c, d, e, f, g, last] = h;
+        for (let i = 0; i < 64; i++) {
+            const t1 = last + (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) + (e & f ^ ~e & g) + k[i] + w[i] | 0;
+            const t2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+            [last, g, f, e, d, c, b, a] = [g, f, e, d + t1 | 0, c, b, a, t1 + t2 | 0];
+        }
+        h = [a, b, c, d, e, f, g, last].map((value, i) => value + h[i] | 0);
+    }
+    return h.map(value => (value >>> 0).toString(16).padStart(8, '0')).join('');
+}
+
 async function buildPDF() {
     logDebug('PDF', 'Started building PDF');
     if (!window.jspdf?.jsPDF) {
@@ -1502,11 +1556,10 @@ async function buildPDF() {
         if (!value || Array.isArray(value) || typeof value !== 'object') return value;
         return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
     });
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity)));
-    doc.setFileId(Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('').slice(0, 32));
+    doc.setFileId(sha256(new TextEncoder().encode(identity)).slice(0, 32));
     doc.setCreationDate("D:20000101000000+00'00'");
     drawDocumentLayout(doc, documentLayout, pdfText, margin, width, height);
-    const filename = title.replace(/(?:\.pdf)+$/i, '').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 100) + '.pdf';
+    const filename = downloadName(title);
     doc.setProperties({ title: filename.slice(0, -4) });
     return { bytes: doc.output('arraybuffer'), filename };
 }

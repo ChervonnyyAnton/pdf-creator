@@ -16,12 +16,16 @@ PDF Creator releases use tags `creator-v<version>`. PDF Engine releases use tags
 - Number columns and their headings are right-aligned in the draft and the PDF. The PDF title is the file name. Amounts and headings in the draft no longer break in the middle of a word.
 - A rejected download moves focus to the first invalid field or row (opening optional fields when needed) and marks it invalid until it is edited. Removing a row and paging the PDF preview keep keyboard focus. Errors stay on screen for 8 seconds.
 - **Reset form** asks for confirmation.
+- Downloads work on plain http as well: the file ID no longer needs `crypto.subtle`.
+- Creator and PDF Engine agree everywhere: dates use the Gregorian calendar in every locale (Thai, Persian and others printed local calendar years before), file names avoid Windows device names, trailing dots and the 255-byte limit, and both reject duplicate choice values, unknown columns in starting rows and field IDs the page reserves.
 - The draft frame is named "Draft preview" for screen readers, and new notifications are announced one at a time.
 
 ### Engine 3.2.0
 
 - Bounded work for hostile PDFs (stream size, nested appearance forms) and a configurable MCP task timeout (`PDF_ENGINE_TASK_TIMEOUT_MS`).
 - The starter template and single-line layout match PDF Creator. The engine invoice reference is produced by the PDF Creator app.
+- `fillColor: "same"` fills a rectangle or ellipse with its outline color, as in PDF Editor.
+- CI also checks that the PDF Creator CLI reproduces the engine invoice reference byte for byte.
 
 ### For contributors
 

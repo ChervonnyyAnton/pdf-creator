@@ -13,7 +13,7 @@ const coordinate = z.number().check(z.minimum(0), z.maximum(1));
 const point = z.tuple([coordinate, coordinate]);
 const page = z._default(z.int().check(z.positive()), 1);
 const mark = { page, from: point, to: point, color: z.optional(color) };
-const closedShape = { ...mark, fillColor: z.optional(color) };
+const closedShape = { ...mark, fillColor: z.optional(z.union([color, z.literal('same')])) };
 
 const operation = z.discriminatedUnion('type', [
     z.strictObject({ type: z.literal('text'), page, at: point, text: z.string().check(z.refine(value => value.trim().length > 0)),
@@ -190,10 +190,12 @@ function markEdit(op, viewport, areas, settings) {
         if (obscured(viewport, areas, [Math.min(...xs) - halfStroke, Math.min(...ys) - halfStroke,
             Math.max(...xs) + halfStroke, Math.max(...ys) + halfStroke])) throw new Error(covered);
     }
+    const outline = op.color ?? colorValue(settings[tool].defaultColor, '#000000');
     return {
         type: tool, shape, page: op.page - 1, unit: viewport.unit,
-        color: op.color ?? colorValue(settings[tool].defaultColor, '#000000'),
-        fillColor: op.fillColor,
+        color: outline,
+        // "same" fills with the outline color, as in PDF Editor.
+        fillColor: op.fillColor === 'same' ? outline : op.fillColor,
         opacity: typeof settings.highlight.opacity === 'number' ? clamp(settings.highlight.opacity) : 0.4,
         start: pdfPoint(viewport, start.x, start.y), end: pdfPoint(viewport, end.x, end.y),
     };

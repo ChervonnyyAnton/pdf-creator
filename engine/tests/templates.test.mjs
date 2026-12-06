@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { parseConfigInput } from '../src/config-input.mjs';
 import {
-    calcTotals, createTemplateCatalog, defaultDocumentValues, documentValues, exportTemplate, invoiceDownloadName,
+    calcTotals, createTemplateCatalog, creatorPageIds, defaultDocumentValues, documentValues, exportTemplate, invoiceDownloadName,
     parseTemplate, parseValues, prepareDocument, starterTemplate, templateSchema, validateTemplate
 } from '../src/templates.mjs';
 
@@ -111,6 +111,16 @@ test('download names remain valid across filesystems and preserve complete Unico
     const multibyte = filenameFor('😀'.repeat(100));
     assert.equal(multibyte, '😀'.repeat(62) + '.pdf');
     assert.ok(new TextEncoder().encode(multibyte).length <= 255);
+});
+
+test('field IDs that PDF Creator reserves are rejected, and the list matches its page', async () => {
+    const page = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
+    assert.deepEqual([...creatorPageIds].sort(), [...new Set([...page.matchAll(/ id="([^"$]+)"/g)].map(match => match[1]))].sort());
+    for (const id of ['custom-x', 'item-1', 'card-a', 'opt-b', 'previewFrame']) {
+        const template = structuredClone(record);
+        template.sections[0].fields[0].id = id;
+        assert.throws(() => validateTemplate(template), /IDs must be unique/, id);
+    }
 });
 
 test('select values and starting rows reject ambiguous or invalid template data', () => {

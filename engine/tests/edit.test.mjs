@@ -127,7 +127,7 @@ test('all annotation operations preserve source data and deterministic PDF outpu
     assert.equal(output.getPage(1).getRotation().angle, 180);
 });
 
-test('only closed shapes accept a six-digit fill color', async () => {
+test('only closed shapes accept a six-digit fill color or the outline color', async () => {
     const document = await sourcePdf();
     document.addPage([300, 240]);
     const input = await document.save();
@@ -136,6 +136,9 @@ test('only closed shapes accept a six-digit fill color', async () => {
         await assert.rejects(overlay(input, [{ type, ...mark, fillColor: 'red' }]), /fillColor/);
     }
     await assert.rejects(overlay(input, [{ type: 'arrow', ...mark, fillColor: '#ff0000' }]), /fillColor/);
+    // "same" fills with the outline color, exactly like naming that color.
+    assert.deepEqual((await overlay(input, [{ type: 'rectangle', ...mark, color: '#336699', fillColor: 'same' }])).bytes,
+        (await overlay(input, [{ type: 'rectangle', ...mark, color: '#336699', fillColor: '#336699' }])).bytes);
 });
 
 test('configuration uses the published schema and honors disabled controls and selective styles', async () => {

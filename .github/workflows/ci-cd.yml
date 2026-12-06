@@ -39,6 +39,9 @@ jobs:
       - run: npm run perf
         timeout-minutes: 2
       - run: npm run verify:evidence
+      # The CLI must produce the same bytes as PDF Engine for the shared invoice reference.
+      - run: npm run test:local
+        timeout-minutes: 5
       - uses: actions/upload-artifact@v7
         with:
           name: build-evidence
