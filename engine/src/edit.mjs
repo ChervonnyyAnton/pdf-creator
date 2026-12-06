@@ -140,7 +140,9 @@ function linesCovered(lines, font, size, viewport, areas, anchor) {
     });
 }
 
-async function textEdit(op, viewport, areas, settings, candidate, measuringFonts) {
+async function textEdit(op, viewport, areas, defaults, candidate, measuringFonts) {
+    // Each operation starts from the configured defaults, so an earlier or undone operation never restyles it.
+    const settings = { ...defaults };
     if (op.font !== undefined) {
         if (!settings.fonts.includes(op.font)) throw new Error(`Font ${op.font} is unavailable in this configuration.`);
         settings.face = op.font;

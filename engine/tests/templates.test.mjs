@@ -186,3 +186,11 @@ test('JSON import detects duplicate keys including escaped and nested keys', () 
         rows: [{ serial: '1' }, { serial: '1' }]
     });
 });
+
+test('catalog templates stay within the stored size limit', async () => {
+    const { validateCatalogTemplate } = await import('../src/catalog-template.mjs');
+    const large = structuredClone(starterTemplate);
+    large.name = 'x'.repeat(200 * 1024);
+    assert.throws(() => validateCatalogTemplate(large), /192 KiB/);
+    assert.doesNotThrow(() => validateCatalogTemplate(structuredClone(starterTemplate)));
+});

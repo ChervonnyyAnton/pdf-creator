@@ -176,3 +176,12 @@ test('invalid template bytes and form input fail before the output file is creat
     await fail({ customFields: { details: [values.customFields.details[0], {}] } }, /Custom field limit reached/);
     await assert.rejects(access(outputPath), { code: 'ENOENT' });
 });
+
+test('an output path is checked before the browser starts', async t => {
+    const directory = await mkdtemp(join(tmpdir(), 'pdf-creator-output-'));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const existing = join(directory, 'taken.pdf');
+    await writeFile(existing, 'x');
+    await assert.rejects(createDocument({ outputPath: join(directory, 'invoice.txt') }), /\.pdf extension/);
+    await assert.rejects(createDocument({ outputPath: existing }), /Output already exists/);
+});

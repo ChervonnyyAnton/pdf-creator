@@ -66,6 +66,8 @@ Generation gives the same PDF bytes for the same engine version and effective do
 
 Run `pdf-engine mcp` to connect a stdio-capable client. The tools expose generation, validation, inspection, editing, schemas and examples. [Example MCP configuration and tool inputs](agent/README.md)
 
+The CLI and MCP server run each PDF task in a worker that stops after 120 seconds and 2 GiB of heap. Set `PDF_ENGINE_TASK_TIMEOUT_MS` for a different time limit. Text inputs (templates, values, plans and settings) are limited to 8 MiB, and PDFs to 50 MiB.
+
 ## Verify a checkout
 
 ```sh

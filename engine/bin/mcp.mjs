@@ -13,7 +13,11 @@ async function readInput(filename, pdf = false) {
     try {
         const info = await handle.stat();
         if (!info.isFile()) throw new Error('Expected a regular file: ' + filename);
-        if (!pdf) return await handle.readFile('utf8');
+        if (!pdf) {
+            // Templates, values, plans and settings are small; refuse oversized files before parsing them.
+            if (info.size > 8 * 1024 ** 2) throw new Error('Text input files must not exceed 8 MiB.');
+            return await handle.readFile('utf8');
+        }
         validatePdfSize(info.size);
         const bytes = Buffer.allocUnsafe(info.size);
         let offset = 0;
@@ -91,20 +95,30 @@ if (!isMainThread && workerData?.pdfEngineTask) {
     }
 }
 
+// Tool calls run one at a time, so a hostile input must not hold the queue or the host's memory.
+const workerTimeout = Number(process.env.PDF_ENGINE_TASK_TIMEOUT_MS) || 120_000;
+
 async function runWorker(action, args, signal) {
     signal?.throwIfAborted();
-    const worker = new Worker(new URL(import.meta.url), { workerData: { pdfEngineTask: { action, args } }, stdout: true });
+    const worker = new Worker(new URL(import.meta.url), {
+        workerData: { pdfEngineTask: { action, args } }, stdout: true, resourceLimits: { maxOldGenerationSizeMb: 2048 },
+    });
     // Library diagnostics must never be written to the MCP protocol stream.
     worker.stdout.pipe(process.stderr, { end: false });
     const abort = () => { void worker.terminate(); };
     signal?.addEventListener('abort', abort, { once: true });
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; abort(); }, workerTimeout);
     try {
         return await new Promise((resolve, reject) => {
             worker.once('message', message => message.error !== undefined ? reject(new Error(message.error)) : resolve(message.result));
             worker.once('error', reject);
-            worker.once('exit', code => reject(new Error(signal?.aborted ? 'Operation cancelled.' : 'PDF worker exited before completing (' + code + ').')));
+            worker.once('exit', code => reject(new Error(signal?.aborted ? 'Operation cancelled.'
+                : timedOut ? `The operation exceeded ${workerTimeout / 1000} seconds and was stopped.`
+                    : 'PDF worker exited before completing (' + code + ').')));
         });
     } finally {
+        clearTimeout(timer);
         signal?.removeEventListener('abort', abort);
     }
 }
