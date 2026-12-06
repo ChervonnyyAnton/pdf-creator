@@ -67,7 +67,7 @@ jobs:
           } > release-notes.md
           gh release create "v$version" "$archive" pdf-engine.html SHA256SUMS \
             --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" \
-            --title "PDF Engine $version" --notes-file release-notes.md
+            --title "PDF Engine $version" --notes-file release-notes.md --latest=false
           mkdir downloaded
           for file in "$archive" pdf-engine.html SHA256SUMS; do
             curl --fail --silent --show-error --location --retry 4 --retry-all-errors \

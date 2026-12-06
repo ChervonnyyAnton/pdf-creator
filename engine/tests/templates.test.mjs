@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import { parseConfigInput } from '../src/config-input.mjs';
 import {
     calcTotals, createTemplateCatalog, defaultDocumentValues, documentValues, exportTemplate, invoiceDownloadName,
@@ -193,4 +194,11 @@ test('catalog templates stay within the stored size limit', async () => {
     large.name = 'x'.repeat(200 * 1024);
     assert.throws(() => validateCatalogTemplate(large), /192 KiB/);
     assert.doesNotThrow(() => validateCatalogTemplate(structuredClone(starterTemplate)));
+});
+
+test('the starter template is the PDF Creator example in this repository', async () => {
+    const example = JSON.parse(await readFile(new URL('../../config.json', import.meta.url), 'utf8'));
+    const { schemaVersion, ...starter } = starterTemplate;
+    assert.equal(schemaVersion, templateSchema.properties.schemaVersion.const);
+    assert.deepEqual(starter, example);
 });

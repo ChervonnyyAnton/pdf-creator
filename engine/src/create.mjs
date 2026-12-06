@@ -29,7 +29,9 @@ function invoiceTable(template, items, totals, columns, labels) {
         });
         return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template)];
     });
-    return { headers, rows };
+    // Numbers line up on the right, as in the draft.
+    const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].includes(column.id) ? [index + 1] : []), headers.length - 1];
+    return { headers, rows, right };
 }
 
 function resolveDocumentLayout(template, data, toggles) {
@@ -106,6 +108,7 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
             styles: { font: 'DejaVu', fontSize: 8, cellPadding: Math.min(1.7, available / 15),
                 overflow: 'linebreak', cellWidth: wide ? Math.min(23, available) : 'auto' },
             headStyles: { fillColor: '#22663f', fontStyle: 'bold' },
+            columnStyles: Object.fromEntries((grid.right ?? []).map(index => [index, { halign: 'right' }])),
             showHead: 'everyPage',
             rowPageBreak: 'avoid'
         };

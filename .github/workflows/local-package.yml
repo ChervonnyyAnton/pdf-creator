@@ -36,11 +36,18 @@ jobs:
       - run: npm run test:package
         env:
           PDF_CREATOR_PACKAGE_DESTINATION: ${{ runner.temp }}/package-release
+      - name: Add the single-file offline creator
+        if: runner.os == 'Linux' && inputs.publish && github.ref == 'refs/heads/main'
+        run: |
+          npm run build
+          cp .pages/pdf-creator/pdf-creator.html "$RUNNER_TEMP/package-release/"
       - uses: actions/upload-artifact@v7
         if: runner.os == 'Linux' && inputs.publish && github.ref == 'refs/heads/main'
         with:
           name: release-package
-          path: ${{ runner.temp }}/package-release/*.tgz
+          path: |
+            ${{ runner.temp }}/package-release/*.tgz
+            ${{ runner.temp }}/package-release/pdf-creator.html
           if-no-files-found: error
           retention-days: 7
 
@@ -69,7 +76,9 @@ jobs:
           archive="${files[0]}"
           [[ "$archive" =~ ^pdf-creator-local-([0-9]+\.[0-9]+\.[0-9]+)\.tgz$ ]]
           version="${BASH_REMATCH[1]}"
-          tag="v$version"
+          # The engine releases use v*; the creator package has its own tag series.
+          tag="creator-v$version"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "$tag already exists" >&2; exit 1; fi
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$archive"
           {
             echo 'Install with Node.js 22 or later.'
@@ -81,11 +90,16 @@ jobs:
             echo
             echo 'For a standard stdio MCP client, run `pdf-creator mcp`.'
             echo
+            echo 'For offline use without installing anything, download `pdf-creator.html` and open it in a browser.'
+            echo
             echo "[Local CLI and MCP guide](https://github.com/$GITHUB_REPOSITORY/blob/$tag/local/README.md)"
           } > release-notes.md
-          gh release create "$tag" "$archive" --repo "$GITHUB_REPOSITORY" \
-            --target "$GITHUB_SHA" --title "PDF Creator CLI & MCP $version" \
+          gh release create "$tag" "$archive" pdf-creator.html --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "PDF Creator $version" \
             --notes-file release-notes.md --latest
           curl --retry 4 --retry-all-errors --fail --silent --show-error --location \
             "$url" --output downloaded.tgz
           cmp "$archive" downloaded.tgz
+          curl --retry 4 --retry-all-errors --fail --silent --show-error --location \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/pdf-creator.html" --output downloaded.html
+          cmp pdf-creator.html downloaded.html

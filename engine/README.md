@@ -10,7 +10,7 @@ PDF Engine creates documents from YAML or JSON templates and edits existing PDFs
 
 ## Browser workspace
 
-Run `pdf-engine gui` after installing the npm package, or open the release file `pdf-engine.html` directly in your browser. The file includes the application, fonts and PDF viewer. It works offline and can be copied to another device. Use `pdf-engine gui --path` to locate the packaged HTML on a headless machine. [Releases](../../releases)
+Run `pdf-engine gui` after installing the npm package, or open the release file `pdf-engine.html` directly in your browser. The file includes the application, fonts and PDF viewer. It works offline and can be copied to another device. Use `pdf-engine gui --path` to locate the packaged HTML on a headless machine. [Releases](https://github.com/ChervonnyyAnton/pdf-creator/releases)
 
 To build the workspace from a checkout, use Node.js 22 or later.
 
@@ -35,7 +35,7 @@ pdf-engine --version
 pdf-engine gui
 ```
 
-The same `local-pdf-engine-<version>.tgz` will be installable from a release download when published. Use its local path with `npm install --global`. After installation, the CLI runs offline with Node.js. [Releases](../../releases)
+Each PDF Engine release (tag `v<version>`) also provides `local-pdf-engine-<version>.tgz`. Install it with `npm install --global` and the release download URL or a local path. After installation, the CLI runs offline with Node.js. [Releases](https://github.com/ChervonnyyAnton/pdf-creator/releases)
 
 ```sh
 pdf-engine generate --output invoice.pdf

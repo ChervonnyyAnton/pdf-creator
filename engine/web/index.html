@@ -98,7 +98,7 @@
           </section>
           <section class="card" aria-labelledby="output-title">
             <div class="card-heading"><h2 id="output-title">Output options</h2></div>
-            <label for="disclaimer">Page disclaimer</label><select id="disclaimer"><option value="default">Use editor default</option><option value="on">Show disclaimer</option><option value="off">Remove disclaimer</option></select>
+            <label for="disclaimer">Page disclaimer</label><select id="disclaimer"><option value="default">Follow editor settings (on by default)</option><option value="on">Show disclaimer</option><option value="off">Remove disclaimer</option></select>
             <div id="signature-warning" class="warning" hidden>
               <p>This PDF contains digital signatures. Saving changes may remove the signatures.</p>
               <label class="check"><input id="signature-consent" type="checkbox"><span>Allow signature removal for this document</span></label>
@@ -121,7 +121,7 @@
         <div id="viewer" class="viewer" aria-busy="false">
           <div class="empty" id="preview-empty"><div class="sheet" aria-hidden="true"></div><p id="empty-copy">Select Update preview to see your document.</p></div>
           <div class="canvas-wrap" id="canvas-wrap" hidden>
-            <canvas id="page-canvas" aria-label="PDF page preview">A rendered preview of the PDF page.</canvas>
+            <canvas id="page-canvas" role="img" aria-label="PDF page preview">A rendered preview of the PDF page.</canvas>
             <span id="placement-box" aria-hidden="true" hidden></span>
           </div>
         </div>

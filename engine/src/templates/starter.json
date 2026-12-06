@@ -217,7 +217,6 @@
       {
         "columns": [
           null,
-          null,
           {
             "sections": [
               {
@@ -251,7 +250,6 @@
               }
             ]
           },
-          null,
           null
         ],
         "singleLine": true
@@ -276,7 +274,6 @@
               }
             ]
           },
-          null,
           null
         ],
         "singleLine": true
@@ -287,7 +284,6 @@
       {
         "columns": [
           null,
-          null,
           {
             "totals": true,
             "align": "right"
@@ -296,20 +292,14 @@
         "singleLine": true
       },
       {
-        "columns": [
+        "sections": [
           {
-            "sections": [
-              {
-                "text": "Zusätzliche Informationen",
-                "style": "label"
-              },
-              "{{note}}"
-            ],
-            "when": "note"
+            "text": "Zusätzliche Informationen",
+            "style": "label"
           },
-          null,
-          null
-        ]
+          "{{note}}"
+        ],
+        "when": "note"
       }
     ],
     "footer": [

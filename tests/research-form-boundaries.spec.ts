@@ -516,6 +516,7 @@ test('optional controls and draft formatting recover from stale or missing input
   await rejectExport(page, 'Check row 1');
   expect(await page.evaluate('esc(undefined)')).toBe('');
   expect(await page.evaluate("interpolate('Reference {{missing}}', {})")).toBe('Reference ');
+  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Reset form' }).click();
   expect((await assertExport(page)).file).toBe('MUSTER-001.pdf');
 });

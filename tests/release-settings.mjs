@@ -14,7 +14,7 @@ export const criticalTitle = creator
   : 'exports Unicode text and the enabled disclaimer, and lets users undo the text';
 export const sampleName = creator ? 'sample-invoice.pdf' : 'sample-edited.pdf';
 export const releaseFiles = creator ? [
-  'index.html', 'config.yaml', 'config.json', 'config-schema.json', 'llms.txt', 'assets/LICENSE-YAML',
+  'index.html', 'pdf-creator.html', 'config.yaml', 'config.json', 'config-schema.json', 'llms.txt', 'assets/LICENSE-YAML',
   ...readdirSync('node_modules/yaml/browser/dist', { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile())
     .map(entry => 'assets/yaml/dist/' + relative('node_modules/yaml/browser/dist', join(entry.parentPath, entry.name)).split(sep).join('/')),

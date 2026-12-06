@@ -724,7 +724,8 @@ $('place').addEventListener('click', () => {
   if (!draft) return;
   armed = true;
   $('place').setAttribute('aria-pressed', 'true');
-  const instruction = draft.type === 'text' ? 'Click or tap the page to place your text.' : 'Drag across the page to place your mark.';
+  const instruction = (draft.type === 'text' ? 'Click or tap the page to place your text.' : 'Drag across the page to place your mark.') +
+    ' To use the keyboard, open Enter position by percentage.';
   status(placementHelp, `${instruction} Press Escape or select Place on page again to cancel.`);
   status(previewStatus, instruction);
   previewStatus.dataset.placement = 'true';

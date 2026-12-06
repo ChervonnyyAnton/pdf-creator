@@ -15,6 +15,7 @@ This repository holds three products that share templates and rendering rules.
 | Path | What it is |
 |---|---|
 | `index.html` | **PDF Creator**, the browser app published at `/pdf-creator/`. Code, styles and the built-in starter template (`DEFAULT_DOCUMENT`) are in this one file. |
+| `build.mjs` | Builds the static site in `.pages/pdf-creator/` and the offline single file `pdf-creator.html`, which embeds every library and font. |
 | `config.json`, `config.yaml`, `config-schema.json` | The starter invoice in JSON and YAML and the template JSON Schema. |
 | `local/` | The `pdf-creator` CLI and MCP package. It drives `index.html` in headless Chromium, so its PDFs match the browser. |
 | `engine/` | **PDF Engine**: one library (`engine/src/`) for template-based creation and PDF editing, used by its web UI (`engine/web/`, published at `/pdf-creator/engine/`), CLI (`engine/bin/pdf-engine.mjs`) and MCP server (`engine/bin/mcp.mjs`). `engine/api/` and `engine/supabase/` hold the optional hosted template catalog. |
@@ -78,8 +79,8 @@ The [test evidence guide](docs/test-evidence.md) describes the full release veri
 
 Maintainers bump the version, merge to `main`, then run the release workflows:
 
-- **Local package** with **publish** enabled releases the `pdf-creator` CLI and MCP (`package.json` version).
-- **Publish unified PDF Engine** releases the engine package and the standalone `pdf-engine.html` (`engine/package.json` version).
+- **Local package** with **publish** enabled releases the `pdf-creator` CLI and MCP (`package.json` version) and `pdf-creator.html` under the tag `creator-v<version>`.
+- **Publish unified PDF Engine** releases the engine package and the standalone `pdf-engine.html` (`engine/package.json` version) under the tag `v<version>`.
 
 ## Notes for AI agents
 

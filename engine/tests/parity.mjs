@@ -9,10 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { editPdf, generatePdf, inspectPdf, parseTemplate, parseValues } from '../src/index.mjs';
 import { starterTemplate } from '../src/templates.mjs';
 
-// 2.1.0 had no singleLine flag; the starter without it must still render exactly as 2.1.0 did.
-const withoutSingleLine = value => JSON.parse(JSON.stringify(value, (key, item) => key === 'singleLine' ? undefined : item));
 
-const fixture = name => fileURLToPath(new URL(`./fixtures/v2.1.0/${name}`, import.meta.url));
+const fixture = (name, version = 'v2.1.0') => fileURLToPath(new URL(`./fixtures/${version}/${name}`, import.meta.url));
 const read = name => readFile(fixture(name));
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -79,8 +77,8 @@ for (const [name, pdf, count, filename] of [
     ['the Austrian invoice', 'invoice', 1, 'LOCAL-CLI-001.pdf'],
     ['a custom multipage dispatch sheet', 'dispatch', 2, 'Dispatch-West.pdf']
 ]) {
-    test(`generate ${name} with 2.1.0 text, geometry, links and pixels`, async t => {
-        const template = pdf === 'dispatch' ? parseTemplate((await read('dispatch.yaml')).toString(), 'yaml') : withoutSingleLine(starterTemplate);
+    test(`generate ${name} with reference text, geometry, links and pixels`, async t => {
+        const template = pdf === 'dispatch' ? parseTemplate((await read('dispatch.yaml')).toString(), 'yaml') : starterTemplate;
         const values = parseValues((await read(`${pdf}-values.yaml`)).toString(), 'yaml');
         t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 4) });
         const output = await generatePdf({ template, values });
@@ -89,7 +87,8 @@ for (const [name, pdf, count, filename] of [
         const fromJson = parseValues(JSON.stringify(values), 'json');
         const repeated = await generatePdf({ template, values: fromJson });
         assert.equal(sha256(repeated.bytes), sha256(output.bytes), 'fixed input produces identical bytes from JSON and YAML');
-        comparePages(fixture(`${pdf}.pdf`), await temporaryPdf(t, output.bytes), count);
+        // The 3.0 starter invoice changed its layout; its reference comes from the 3.0 browser app through the local CLI.
+        comparePages(fixture(`${pdf}.pdf`, pdf === 'invoice' ? 'v3.0.0' : 'v2.1.0'), await temporaryPdf(t, output.bytes), count);
     });
 }
 

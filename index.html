@@ -585,7 +585,7 @@
                 </div>
             </section>
             <div class="preview-iframe-wrapper" id="previewWrapper">
-                <iframe id="previewFrame" srcdoc="<!doctype html><html lang=en><title>PDF preview</title><body id=preview-content></body></html>" title="PDF preview" sandbox="allow-same-origin" aria-label="PDF preview"></iframe>
+                <iframe id="previewFrame" srcdoc="<!doctype html><html lang=en><title>Draft preview</title><body id=preview-content></body></html>" title="Draft preview" sandbox="allow-same-origin" aria-label="Draft preview"></iframe>
             </div>
         </main>
     </div>
@@ -598,13 +598,13 @@
     </footer>
 
     <!-- Toast container -->
-    <div id="toast-container" aria-live="polite" aria-atomic="true" role="status"></div>
+    <div id="toast-container" aria-live="polite" role="status"></div>
 
 <script>
 /* ═══════════════════════════════════════════════════════════
    Embedded Configuration (from config.json)
    ═══════════════════════════════════════════════════════════ */
-const DEFAULT_DOCUMENT = {"name":"Austrian invoice","filename":"{{invNumber}}","page":{"size":"a4"},"toggles":{"disclaimer":{"label":"Show disclaimer","checked":true},"copyright":{"label":"Show author credit","checked":true}},"sections":[{"id":"sender","label":"Sender","fields":[{"id":"fromName","label":"Company / name","type":"text","required":true,"default":"Musterfirma GmbH"},{"id":"fromAddress","label":"Address","type":"textarea","required":true,"default":"Musterstraße 1, 1010 Wien"},{"id":"fromTax","label":"VAT ID","type":"text"},{"id":"fromBank","label":"Bank details","type":"textarea","default":"IBAN: AT00 0000 0000 0000 0000"},{"id":"fromRegistration","label":"Company registration","type":"textarea","default":"FN 000000 A (Muster)"}]},{"id":"recipient","label":"Recipient","fields":[{"id":"toName","label":"Name / company","type":"text","required":true,"default":"Musterkunde GmbH"},{"id":"toAddress","label":"Address","type":"textarea","required":true,"default":"Testgasse 2, 8010 Graz"},{"id":"toTax","label":"VAT ID","type":"text"}]},{"id":"details","label":"Invoice details","fields":[{"id":"invNumber","label":"Invoice number","type":"text","required":true,"default":"MUSTER-001"},{"id":"invDate","label":"Invoice date","type":"date","required":true,"default":"today"},{"id":"dueDate","label":"Due date","type":"date"},{"id":"reference","label":"Reference","type":"text"},{"id":"note","label":"Additional information","type":"textarea"}]}],"table":{"label":"Services","invoice":true,"labels":{"position":"Pos.","lineTotal":"Gesamt","subtotal":"Zwischensumme","tax":"USt","total":"Gesamtbetrag"},"columns":[{"id":"desc","label":"Service","heading":"Leistung","type":"text","required":true},{"id":"qty","label":"Quantity","heading":"Menge","type":"number","default":1,"required":true},{"id":"unit","label":"Unit","heading":"ME","type":"select","required":true,"options":[{"value":"Stk","label":"Pieces"},{"value":"h","label":"Hours"}]},{"id":"price","label":"Net unit price","heading":"Einzelpreis","type":"number","required":true},{"id":"vat","label":"VAT %","heading":"USt","type":"select","default":"20","options":[{"value":"20","label":"20%"},{"value":"13","label":"13%"},{"value":"10","label":"10%"},{"value":"0","label":"0%"}]}],"rows":[{"desc":"Beispiel-Leistung","qty":1,"unit":"Stk","price":100,"vat":"20"}]},"layout":{"header":[{"text":"TEST — Keine Zahlung veranlassen","when":"disclaimer","style":"notice","align":"center"},{"text":"Rechnung","style":"heading"}],"body":[{"columns":[null,null,{"sections":[{"text":"Absender","style":"label"},"{{fromName}}","{{fromAddress}}",{"text":"UID: {{fromTax}}","when":"fromTax"}]}],"singleLine":true},{"columns":[{"sections":[{"text":"Empfänger","style":"label"},"{{toName}}","{{toAddress}}",{"text":"UID: {{toTax}}","when":"toTax"}]},null,null],"singleLine":true},{"columns":[{"sections":[{"text":"Rechnungsdaten","style":"label"},"Rechnungsnummer: {{invNumber}}","Datum: {{invDate}}",{"text":"Fällig am: {{dueDate}}","when":"dueDate"},{"text":"Referenz: {{reference}}","when":"reference"}]},null,null],"singleLine":true},{"table":true},{"columns":[null,null,{"totals":true,"align":"right"}],"singleLine":true},{"columns":[{"sections":[{"text":"Zusätzliche Informationen","style":"label"},"{{note}}"],"when":"note"},null,null]}],"footer":[{"columns":[{"when":"copyright","sections":[{"text":"© Anton Chervonnyy · PDF Creator","style":"small"},{"text":"GitHub","link":"https://github.com/ChervonnyyAnton/pdf-creator","style":"small"}]},{"sections":[{"text":"Bankverbindung: {{fromBank}}","when":"fromBank","style":"small"},{"text":"Firmenbuchdaten: {{fromRegistration}}","when":"fromRegistration","style":"small"}]}]}]}};
+const DEFAULT_DOCUMENT = {"name":"Austrian invoice","filename":"{{invNumber}}","page":{"size":"a4"},"toggles":{"disclaimer":{"label":"Show disclaimer","checked":true},"copyright":{"label":"Show author credit","checked":true}},"sections":[{"id":"sender","label":"Sender","fields":[{"id":"fromName","label":"Company / name","type":"text","required":true,"default":"Musterfirma GmbH"},{"id":"fromAddress","label":"Address","type":"textarea","required":true,"default":"Musterstraße 1, 1010 Wien"},{"id":"fromTax","label":"VAT ID","type":"text"},{"id":"fromBank","label":"Bank details","type":"textarea","default":"IBAN: AT00 0000 0000 0000 0000"},{"id":"fromRegistration","label":"Company registration","type":"textarea","default":"FN 000000 A (Muster)"}]},{"id":"recipient","label":"Recipient","fields":[{"id":"toName","label":"Name / company","type":"text","required":true,"default":"Musterkunde GmbH"},{"id":"toAddress","label":"Address","type":"textarea","required":true,"default":"Testgasse 2, 8010 Graz"},{"id":"toTax","label":"VAT ID","type":"text"}]},{"id":"details","label":"Invoice details","fields":[{"id":"invNumber","label":"Invoice number","type":"text","required":true,"default":"MUSTER-001"},{"id":"invDate","label":"Invoice date","type":"date","required":true,"default":"today"},{"id":"dueDate","label":"Due date","type":"date"},{"id":"reference","label":"Reference","type":"text"},{"id":"note","label":"Additional information","type":"textarea"}]}],"table":{"label":"Services","invoice":true,"labels":{"position":"Pos.","lineTotal":"Gesamt","subtotal":"Zwischensumme","tax":"USt","total":"Gesamtbetrag"},"columns":[{"id":"desc","label":"Service","heading":"Leistung","type":"text","required":true},{"id":"qty","label":"Quantity","heading":"Menge","type":"number","default":1,"required":true},{"id":"unit","label":"Unit","heading":"ME","type":"select","required":true,"options":[{"value":"Stk","label":"Pieces"},{"value":"h","label":"Hours"}]},{"id":"price","label":"Net unit price","heading":"Einzelpreis","type":"number","required":true},{"id":"vat","label":"VAT %","heading":"USt","type":"select","default":"20","options":[{"value":"20","label":"20%"},{"value":"13","label":"13%"},{"value":"10","label":"10%"},{"value":"0","label":"0%"}]}],"rows":[{"desc":"Beispiel-Leistung","qty":1,"unit":"Stk","price":100,"vat":"20"}]},"layout":{"header":[{"text":"TEST — Keine Zahlung veranlassen","when":"disclaimer","style":"notice","align":"center"},{"text":"Rechnung","style":"heading"}],"body":[{"columns":[null,{"sections":[{"text":"Absender","style":"label"},"{{fromName}}","{{fromAddress}}",{"text":"UID: {{fromTax}}","when":"fromTax"}]}],"singleLine":true},{"columns":[{"sections":[{"text":"Empfänger","style":"label"},"{{toName}}","{{toAddress}}",{"text":"UID: {{toTax}}","when":"toTax"}]},null],"singleLine":true},{"columns":[{"sections":[{"text":"Rechnungsdaten","style":"label"},"Rechnungsnummer: {{invNumber}}","Datum: {{invDate}}",{"text":"Fällig am: {{dueDate}}","when":"dueDate"},{"text":"Referenz: {{reference}}","when":"reference"}]},null],"singleLine":true},{"table":true},{"columns":[null,{"totals":true,"align":"right"}],"singleLine":true},{"sections":[{"text":"Zusätzliche Informationen","style":"label"},"{{note}}"],"when":"note"}],"footer":[{"columns":[{"when":"copyright","sections":[{"text":"© Anton Chervonnyy · PDF Creator","style":"small"},{"text":"GitHub","link":"https://github.com/ChervonnyyAnton/pdf-creator","style":"small"}]},{"sections":[{"text":"Bankverbindung: {{fromBank}}","when":"fromBank","style":"small"},{"text":"Firmenbuchdaten: {{fromRegistration}}","when":"fromRegistration","style":"small"}]}]}]}};
 let currentPattern = 'starter-document';
 const loadedPatterns = new Map();
 let renderedPattern;
@@ -685,7 +685,7 @@ function showToast(msg, type) {
     setTimeout(function() {
         el.classList.remove('show');
         setTimeout(function() { el.remove(); }, 300);
-    }, 3000);
+    }, type === 'error' ? 8000 : 3000);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1276,7 +1276,7 @@ function updatePreview() {
     const css = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;margin:0;padding:20mm;color:#222;font-size:10pt;line-height:1.4;}'
         + 'body{overflow-wrap:anywhere;}'
         + '.document-columns{display:grid;grid-template-columns:repeat(var(--column-count),minmax(0,1fr));gap:3mm;}'
-        + '.document-sections{display:grid;gap:2mm;min-width:0;}'
+        + '.document-sections{display:grid;grid-template-columns:minmax(0,1fr);gap:2mm;min-width:0;}'
         + '.document-text{white-space:pre-wrap;}.document-text.single-line{white-space:pre;overflow-wrap:normal;}'
         + 'body:has(>header){min-height:calc(100vh - 40mm);display:flex;flex-direction:column;gap:4mm;}'
         + 'body:has(>header) > footer{margin-top:auto;}'
@@ -1284,15 +1284,25 @@ function updatePreview() {
         + '.invoice-table{overflow-x:auto;}'
         + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
         + 'th{background:#2e8555;color:white;padding:3mm 2mm;text-align:left;}'
-        + 'th:last-child{text-align:right;}'
+        + 'th:last-child,.number{text-align:right;}'
         + 'td{padding:3mm 2px;border-bottom:1px solid #ddd;}'
         + 'td:last-child{text-align:right;font-weight:600;}'
+        + 'th,td{overflow-wrap:normal;}td:not(:nth-child(2)){white-space:nowrap;}'
         + '@media(max-width:450px){body{padding:5mm;}th,td{padding:2mm 1mm;font-size:7pt;}}';
     let style = frame.head.querySelector('style');
     if (!style) style = frame.head.appendChild(frame.createElement('style'));
     if (style.textContent !== css) style.textContent = css;
     content.innerHTML = html;
+    // Match the PDF: a single-line block shrinks to its column instead of overflowing.
+    for (const line of content.querySelectorAll('.single-line')) {
+        const overflow = line.scrollWidth / line.clientWidth;
+        if (overflow > 1) line.style.fontSize = parseFloat(line.style.fontSize) / overflow + 'pt';
+    }
     logDebug('PREVIEW', 'Draft preview updated');
+}
+
+function numeric(table, index) {
+    return table.right?.includes(index) ? ' class="number"' : '';
 }
 
 function invoiceTable(template, items, totals, columns, labels) {
@@ -1306,7 +1316,9 @@ function invoiceTable(template, items, totals, columns, labels) {
         });
         return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template)];
     });
-    return { headers, rows };
+    // Numbers line up on the right, as in the draft.
+    const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].includes(column.id) ? [index + 1] : []), headers.length - 1];
+    return { headers, rows, right };
 }
 
 function decimalRateKey(value) {
@@ -1405,6 +1417,8 @@ async function buildPDF() {
         if ((field.required && !value) || (value && (input && !input.validity.valid ||
             field.validation && !new RegExp(field.validation).test(value)))) {
             showToast('Check field: ' + field.label, 'error');
+            input?.setAttribute('aria-invalid', 'true');
+            input?.focus();
             return;
         }
     }
@@ -1423,6 +1437,7 @@ async function buildPDF() {
             table.columns.some(col => col.validation && item[col.id] && !new RegExp(col.validation).test(item[col.id])));
         if (invalid !== -1) {
             showToast('Check row ' + (invalid + 1) + '.', 'error');
+            (inputs[invalid].querySelector(':invalid') || inputs[invalid].querySelector('input')).focus();
             return;
         }
         const invalidRow = table.invoice ? calcTotals(data.items).invalidRow : -1;
@@ -1455,8 +1470,8 @@ async function buildPDF() {
         for (const char of text) {
             // jsPDF encodes embedded TrueType text one UTF-16 unit at a time.
             if (char !== '\n' && (char.length !== 1 || !font.characterToGlyph(char.charCodeAt(0)))) {
-                throw new Error('The PDF font does not support “' + char + '“ (U+' +
-                    char.codePointAt(0).toString(16).toUpperCase() + ') Please edit the text.');
+                throw new Error('The PDF font does not support “' + char + '” (U+' +
+                    char.codePointAt(0).toString(16).toUpperCase() + '). Please edit the text.');
             }
         }
         return text;
@@ -1706,8 +1721,8 @@ function renderDocumentDraft(layout) {
             '">' + node.columns.map(render).join('') + '</div>';
         if (node.sections) return '<div class="document-sections">' + node.sections.map(render).join('') + '</div>';
         if (node.table) return '<div class="invoice-table" role="region" aria-label="Document table" tabindex="0"><table><thead><tr>' +
-            node.table.headers.map(label => '<th>' + esc(label) + '</th>').join('') + '</tr></thead><tbody>' +
-            node.table.rows.map(row => '<tr>' + row.map(value => '<td>' + esc(value) + '</td>').join('') + '</tr>').join('') +
+            node.table.headers.map((label, index) => '<th' + numeric(node.table, index) + '>' + esc(label) + '</th>').join('') + '</tr></thead><tbody>' +
+            node.table.rows.map(row => '<tr>' + row.map((value, index) => '<td' + numeric(node.table, index) + '>' + esc(value) + '</td>').join('') + '</tr>').join('') +
             '</tbody></table></div>';
         const style = layoutStyles[node.style ?? 'normal'];
         return '<div class="document-text' + (node.singleLine ? ' single-line' : '') + '" style="font-size:' + style.size + 'pt;font-weight:' + (style.bold ? 700 : 400) +
@@ -1743,6 +1758,7 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
             styles: { font: 'DejaVu', fontSize: 8, cellPadding: Math.min(1.7, available / 15),
                 overflow: 'linebreak', cellWidth: wide ? Math.min(23, available) : 'auto' },
             headStyles: { fillColor: '#22663f', fontStyle: 'bold' },
+            columnStyles: Object.fromEntries((grid.right ?? []).map(index => [index, { halign: 'right' }])),
             showHead: 'everyPage',
             rowPageBreak: 'avoid'
         };
@@ -1982,6 +1998,7 @@ async function generatePDF() {
    Reset Form
    ═══════════════════════════════════════════════════════════ */
 function resetForm() {
+    if (!window.confirm('Reset the form to the template defaults? Your entries will be lost.')) return;
     drafts.delete(currentPattern);
     renderedPattern = undefined;
     onPatternChange();
@@ -2020,6 +2037,7 @@ function toggleDebug() {
     document.getElementById('patternSelect').addEventListener('change', safe(onPatternChange, 'onPatternChange'));
     document.getElementById('configFile').addEventListener('change', importConfig);
     document.getElementById('previewFrame').addEventListener('load', updatePreview);
+    document.addEventListener('input', event => event.target.removeAttribute('aria-invalid'));
     registerConfiguration(parseConfig(JSON.stringify(DEFAULT_DOCUMENT)), currentPattern);
 
     // Check URL debug param

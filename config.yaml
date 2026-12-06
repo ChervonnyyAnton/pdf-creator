@@ -63,7 +63,6 @@ layout:
   body:
     - columns:
         - null
-        - null
         - sections:
             - { text: Absender, style: label }
             - '{{fromName}}'
@@ -77,7 +76,6 @@ layout:
             - '{{toAddress}}'
             - { text: 'UID: {{toTax}}', when: toTax }
         - null
-        - null
       singleLine: true
     - columns:
         - sections:
@@ -87,21 +85,16 @@ layout:
             - { text: 'Fällig am: {{dueDate}}', when: dueDate }
             - { text: 'Referenz: {{reference}}', when: reference }
         - null
-        - null
       singleLine: true
     - { table: true }
     - columns:
         - null
-        - null
         - { totals: true, align: right }
       singleLine: true
-    - columns:
-        - sections:
-            - { text: Zusätzliche Informationen, style: label }
-            - '{{note}}'
-          when: note
-        - null
-        - null
+    - sections:
+        - { text: Zusätzliche Informationen, style: label }
+        - '{{note}}'
+      when: note
   footer:
     - columns:
         - when: copyright
