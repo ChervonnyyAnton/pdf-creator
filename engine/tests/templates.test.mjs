@@ -212,3 +212,20 @@ test('the starter template is the PDF Creator example in this repository', async
     assert.equal(schemaVersion, templateSchema.properties.schemaVersion.const);
     assert.deepEqual(starter, example);
 });
+
+test('deliveryNote values normalize and reject invalid keys, dates and long numbers', () => {
+    const prepared = prepareDocument(starterTemplate, {
+        deliveryNote: { number: ' LS-500 ', date: '2026-12-10', address: 'Wien\r\n1010', remark: 'Fragile' }
+    });
+    assert.deepEqual(prepared.deliveryNote, {
+        number: 'LS-500',
+        date: '2026-12-10',
+        address: 'Wien\n1010',
+        remark: 'Fragile'
+    });
+    assert.throws(() => parseValues('deliveryNote: []'), /Invalid values at deliveryNote/);
+    assert.throws(() => parseValues('deliveryNote: { extra: "x" }'), /Invalid values at deliveryNote\.extra/);
+    assert.throws(() => parseValues('deliveryNote: { number: false }'), /Invalid values at deliveryNote\.number/);
+    assert.throws(() => prepareDocument(starterTemplate, { deliveryNote: { number: 'x'.repeat(101) } }), /at most 100 characters/);
+    assert.throws(() => prepareDocument(starterTemplate, { deliveryNote: { date: '2026-02-30' } }), /Check field: Delivery date/);
+});

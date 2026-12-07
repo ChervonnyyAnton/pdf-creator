@@ -71,6 +71,7 @@ function templateEntry() {
       toggles: Object.assign(Object.create(null), defaults.toggles),
       rows: defaults.rows ?? [],
       customFields: Object.assign(Object.create(null), defaults.customFields),
+      deliveryNote: { enabled: false, number: '', date: '', address: '', remark: '' },
     };
     drafts.set(selected, values);
   }
@@ -276,6 +277,18 @@ function renderForm() {
     return node('label', { className: 'check' }, [input, node('span', { textContent: option.label })]);
   });
   if (toggles.length) settings.push(card('Document options', toggles));
+  const delivery = values.deliveryNote ??= { enabled: false, number: '', date: '', address: '', remark: '' };
+  const deliveryCheck = node('input', { type: 'checkbox', id: 'delivery-note-enabled', checked: Boolean(delivery.enabled) });
+  deliveryCheck.addEventListener('change', () => { delivery.enabled = deliveryCheck.checked; invalidate(create); });
+  settings.push(card('Delivery note (Lieferschein)', [
+    node('label', { className: 'check field-wide' }, [deliveryCheck, node('span', { textContent: 'Add Lieferschein page' })]),
+    node('div', { className: 'fields' }, [
+      fieldControl({ label: 'Delivery note number', type: 'text', placeholder: 'Auto: LS-number' }, 'delivery-note-number', delivery.number, value => { delivery.number = value; }),
+      fieldControl({ label: 'Delivery date', type: 'date' }, 'delivery-note-date', delivery.date, value => { delivery.date = value; }),
+      fieldControl({ label: 'Delivery address (if different)', type: 'textarea', placeholder: 'Leave blank to use recipient address' }, 'delivery-note-address', delivery.address, value => { delivery.address = value; }),
+      fieldControl({ label: 'Delivery remarks', type: 'textarea', placeholder: 'e.g. Teillieferung' }, 'delivery-note-remark', delivery.remark, value => { delivery.remark = value; }),
+    ]),
+  ]));
   createForm.replaceChildren(...settings);
 }
 
@@ -465,8 +478,11 @@ async function perform({ downloadFile = false, operations, silent = false, scrol
     if (!output && currentMode === 'create') {
       validateVisibleInputs();
       const { template, values } = templateEntry();
-      const { fields, toggles, customFields, rows } = values;
-      output = await generatePdf({ template, values: { fields, toggles, customFields, ...(template.table ? { rows } : {}) } });
+      const { fields, toggles, customFields, rows, deliveryNote } = values;
+      const deliveryValues = deliveryNote?.enabled ? {
+        deliveryNote: { number: deliveryNote.number, date: deliveryNote.date, address: deliveryNote.address, remark: deliveryNote.remark }
+      } : {};
+      output = await generatePdf({ template, values: { fields, toggles, customFields, ...(template.table ? { rows } : {}), ...deliveryValues } });
     } else if (!output) {
       const result = await editPdf({ input: source.bytes, operations: operationList,
         config: edit.config, disclaimer: $('disclaimer').value, allowRemoveSignatures: $('signature-consent').checked });

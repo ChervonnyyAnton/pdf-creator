@@ -2,6 +2,18 @@
 
 PDF Creator releases use tags `creator-v<version>`. PDF Engine releases use tags `v<version>` and are described in [engine/README.md](engine/README.md).
 
+## PDF Creator 3.3.0
+
+### New
+
+- **Delivery note (Lieferschein) second page.** Optional toggle (“Add a delivery note (Lieferschein)”) appends a separate Austrian-style *Lieferschein* page listing positions and quantities while omitting prices, VAT, totals, and bank details, plus optional delivery-note number, delivery date, order reference, and handover note, and a recipient signature/stamp line. Supported identically (byte for byte) in the browser app, offline single file, CLI, MCP (`values.deliveryNote`), and PDF Engine.
+- **Wider, resizable sidebar.** The desktop sidebar defaults to `460px` and can be resized between `300px` and `min(720px, 65vw)` via drag, keyboard (`ArrowLeft`/`ArrowRight`, `Shift`, `Home`/`End`), or double-click reset without storing preferences in `localStorage`.
+
+### Engine 3.3.0
+
+- Adds Austrian *Lieferschein* (`values.deliveryNote`) support in the Node.js library, offline/hosted web GUI (`pdf-engine.html`), CLI, and MCP (`pdf_generate` / `pdf_validate`), matching PDF Creator byte for byte.
+- Reserves the new delivery-note control IDs and `#sidebarResizer` ID so template validation stays aligned with PDF Creator.
+
 ## PDF Creator 3.2.0
 
 ### New

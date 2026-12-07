@@ -27,6 +27,12 @@ Choose the **Style**. *Clearly fake* draws a MUSTER banner and a TEST mark. *Clo
 
 Turn on “Add an invalid test signature”, enter a signer and, optionally, a signing time such as `2026-12-07T10:15:00Z`; empty means now. In a values file, use `testSignature: { signer: "Max Mustermann", signedAt: "2026-12-07T10:15:00Z", style: "realistic" }`; `style` defaults to `sample`. The browser app, the single file, the CLI and MCP produce the same bytes for the same signing time. PDF Engine does not add test signatures.
 
+## Delivery note (Lieferschein)
+
+PDF Creator can append an Austrian-style delivery note (*Lieferschein*) as a second page without prices, VAT, totals, or bank details, showing positions, quantities, and a recipient signature/stamp line.
+
+Turn on **Add a delivery note (Lieferschein)** and fill in any optional fields (**Delivery note no.**, **Delivery date**, **Order reference**, **Handover note**). In YAML/JSON values files and MCP, use `deliveryNote` with `number`, `date`, `orderRef`, and `note` (for example, `deliveryNote: { number: "LS-2026-001", date: "2026-03-17", orderRef: "Bestellung 4711" }`). The browser app, the offline single file, the CLI, MCP, and PDF Engine produce the same PDF bytes.
+
 ## Offline single file
 
 `pdf-creator.html` is the whole app in one file, with jsPDF, AutoTable, the YAML parser, PDF.js and the fonts embedded. Download it from the [latest PDF Creator release](https://github.com/ChervonnyyAnton/pdf-creator/releases) or from [GitHub Pages](https://chervonnyyanton.github.io/pdf-creator/pdf-creator.html), then open it from disk in any current browser. It makes no network requests. The combined creator and editor is also available as a single file, `pdf-engine.html`, from the PDF Engine releases.

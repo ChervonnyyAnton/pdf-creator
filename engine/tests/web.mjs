@@ -88,6 +88,21 @@ for (const [type, details] of [
             assert.equal(exported.name.normalize('NFC').replaceAll(' ', '_'), render.filename.normalize('NFC').replaceAll(' ', '_'));
             assert.deepEqual(exported.bytes, Buffer.from(render.bytes));
 
+            await page.getByLabel('Add Lieferschein page', { exact: true }).check();
+            await page.getByLabel('Delivery note number', { exact: true }).fill('LS-WEB-1');
+            await page.getByLabel('Delivery date', { exact: true }).fill('2026-12-12');
+            await page.getByLabel('Delivery address (if different)', { exact: true }).fill('Salzburg Lager');
+            await page.getByLabel('Delivery remarks', { exact: true }).fill('Frei Haus');
+            const withDelivery = await download(page);
+            const expectedDelivery = generatePdf({
+                template: parseTemplate(rawTemplate.toString(), 'json'),
+                values: {
+                    ...values,
+                    deliveryNote: { number: 'LS-WEB-1', date: '2026-12-12', address: 'Salzburg Lager', remark: 'Frei Haus' }
+                }
+            });
+            assert.deepEqual(withDelivery.bytes, Buffer.from(expectedDelivery.bytes));
+
             for (const [locale, name] of [['fr-CH', 'Swiss formatting'], ['az', 'Azerbaijani formatting']]) {
                 const template = { ...localizedInvoice, locale, name };
                 await page.locator('#template-file').setInputFiles({

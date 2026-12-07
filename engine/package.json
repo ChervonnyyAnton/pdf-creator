@@ -1,6 +1,6 @@
 {
   "name": "local-pdf-engine",
-  "version": "3.2.2",
+  "version": "3.3.0",
   "description": "A local, config-driven engine for generating and editing PDFs",
   "type": "module",
   "engines": {

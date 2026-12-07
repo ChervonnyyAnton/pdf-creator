@@ -223,3 +223,35 @@ test('the CLI produces the same bytes as PDF Engine for the starter invoice', { 
     // engine/tests/parity.mjs checks that the engine reproduces this reference byte for byte.
     assert.deepEqual(await readFile(outputPath), await readFile(new URL('v3.0.0/invoice.pdf', fixtures)));
 });
+
+test('a delivery note from the values file matches the browser form and PDF Engine byte for byte', { timeout: 60_000 }, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-delivery-'));
+    t.after(() => rm(dir, { force: true, recursive: true }));
+    const outputPath = join(dir, 'delivery.pdf');
+    const deliveryNote = {
+        number: 'LS-2026-77',
+        date: '2026-12-10',
+        address: 'Baustelle West, 5020 Salzburg',
+        remark: 'Bitte vor Anlieferung anrufen'
+    };
+    await createDocument({ values: { deliveryNote }, outputPath });
+    const browser = await withLocalPage(async page => {
+        await page.locator('#patternSelect option').first().waitFor({ state: 'attached' });
+        await page.getByLabel('Add Lieferschein page').check();
+        await page.getByLabel('Delivery note number').fill(deliveryNote.number);
+        await page.getByLabel('Delivery date').fill(deliveryNote.date);
+        await page.getByLabel('Delivery address (if different)').fill(deliveryNote.address);
+        await page.getByLabel('Delivery remarks').fill(deliveryNote.remark);
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+        ]);
+        return readFile(await download.path());
+    });
+    assert.deepEqual(await readFile(outputPath), browser);
+    const { generatePdf } = await import('../engine/src/index.mjs');
+    const engine = generatePdf({ values: { deliveryNote } });
+    assert.deepEqual(Buffer.from(engine.bytes), browser);
+    await assert.rejects(createDocument({ values: { deliveryNote: { date: 'invalid' } }, outputPath: join(dir, 'bad.pdf') }),
+        /Invalid value for delivery note date/);
+});

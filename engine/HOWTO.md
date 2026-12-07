@@ -104,4 +104,6 @@ pdf-engine schema editor > editor-settings.schema.json
 
 Use **Load settings** in the browser or pass `--config` in the CLI for versioned editor settings. The example command emits `schemaVersion: 1`. The `undo` operation reverses the most recent staged change, including rotation. Use `--disclaimer on`, `off` or `default` to select the overlay behavior. If an edit would invalidate digital signatures, obtain the owner's consent before passing `--allow-remove-signatures`. The output is always a separate file.
 
+For creation values (`--values` or MCP `values`), you can optionally include `deliveryNote: { number, date, address, remark }` to append an Austrian **Lieferschein** page without prices, VAT, or payment details after the generated document.
+
 [Agent workflows and tool schemas](agent/README.md)
