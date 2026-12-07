@@ -80,6 +80,7 @@ async function fillForm(page, values) {
             document.getElementById('signatureCheckbox').checked = true;
             document.getElementById('signatureSigner').value = testSignature.signer;
             document.getElementById('signatureTime').value = testSignature.signedAt ?? '';
+            document.getElementById('signatureStyle').value = testSignature.style;
         }
     }, values);
 }
