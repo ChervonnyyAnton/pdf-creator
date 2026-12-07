@@ -2,6 +2,19 @@
 
 PDF Creator releases use tags `creator-v<version>`. PDF Engine releases use tags `v<version>` and are described in [engine/README.md](engine/README.md).
 
+## PDF Creator 3.4.0
+
+### New
+
+- **Negative unit prices for credit notes (*Gutschrift*).** Net unit prices (`price`) accept negative values while quantities (`qty`) stay positive, with symmetric half-cent rounding, `-0` normalization, and validation of fractional cents and safe limits.
+- **Manual invoice totals override.** Optional “Calculate totals automatically” checkbox exposes editable `Subtotal`, `VAT`, and `Grand total` fields pre-filled with the calculated amounts (clearing a field falls back to automatic calculation), plus `values.totals` in CLI and MCP.
+- **Invoice currency selection and currency-free mode.** Added a **Currency** selector (`#invoiceCurrency` / `#field-invoice-currency`) listing two-decimal ISO currencies (with common currencies first) and a **No currency** option to omit currency symbols, alongside `table.currency: ""` / `null` in templates and `values.currency` in CLI and MCP.
+
+### Engine 3.4.0
+
+- Adds credit note negative unit prices, manual invoice totals (`values.totals`), and currency / no-currency (`values.currency` and `table.currency: ""` / `null`) support in the Node.js library, CLI, MCP, and `pdf-engine.html`, matching PDF Creator byte for byte.
+- Reserves `#invoiceCurrency` alongside the manual total control IDs in `creatorPageIds`.
+
 ## PDF Creator 3.3.0
 
 ### New

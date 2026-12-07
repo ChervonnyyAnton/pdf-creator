@@ -103,6 +103,24 @@ test('generate the Austrian invoice with Lieferschein with reference text, geome
     comparePages(fixture('delivery-note.pdf', 'v3.3.0'), await temporaryPdf(t, output.bytes), 2);
 });
 
+test('generate the Austrian credit note with negative prices and manual totals matching reference text, geometry, links and pixels', async t => {
+    const values = parseValues((await readFile(fixture('values.yaml', 'credit-note'))).toString(), 'yaml');
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 4) });
+    const output = await generatePdf({ template: starterTemplate, values });
+    t.mock.timers.setTime(Date.UTC(2027, 0, 7));
+    assert.equal(sha256(output.bytes), sha256(await readFile(fixture('credit-note.pdf', 'credit-note'))));
+    comparePages(fixture('credit-note.pdf', 'credit-note'), await temporaryPdf(t, output.bytes), 1);
+});
+
+test('generate the Austrian credit note without currency matching reference text, geometry, links and pixels', async t => {
+    const values = parseValues((await readFile(fixture('no-currency-values.yaml', 'credit-note'))).toString(), 'yaml');
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 11, 4) });
+    const output = await generatePdf({ template: starterTemplate, values });
+    t.mock.timers.setTime(Date.UTC(2027, 0, 7));
+    assert.equal(sha256(output.bytes), sha256(await readFile(fixture('no-currency.pdf', 'credit-note'))));
+    comparePages(fixture('no-currency.pdf', 'credit-note'), await temporaryPdf(t, output.bytes), 1);
+});
+
 test('seven edit operations match the 2.1.0 composite on the same source PDF', async t => {
     const input = await read('invoice.pdf');
     const operations = JSON.parse(await read('editor-plan.json'));

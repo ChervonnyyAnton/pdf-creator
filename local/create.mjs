@@ -13,7 +13,7 @@ async function waitForFailure(page) {
 // Use the application's own form controls and events. This leaves template
 // parsing, validation, conditional layout, and PDF serialization to the app.
 async function fillForm(page, values) {
-    await page.evaluate(({ fields = {}, toggles = {}, rows, customFields = {}, testSignature, deliveryNote }) => {
+    await page.evaluate(({ fields = {}, toggles = {}, rows, customFields = {}, testSignature, deliveryNote, totals, currency }) => {
         function setValue(control, value, label) {
             const text = value ?? '';
             control.value = text;
@@ -91,6 +91,32 @@ async function fillForm(page, values) {
             setValue(document.getElementById('deliveryNoteDate'), deliveryNote.date, 'delivery note date');
             setValue(document.getElementById('deliveryNoteAddress'), deliveryNote.address, 'delivery note address');
             setValue(document.getElementById('deliveryNoteRemark'), deliveryNote.remark, 'delivery note remark');
+        }
+
+        if (totals !== undefined) {
+            if (!activeTemplate().lineItems.invoice) throw new Error('Manual totals require an invoice table.');
+            const checkbox = document.getElementById('autoTotalsCheckbox');
+            checkbox.checked = false;
+            checkbox.dispatchEvent(new Event('change', { bubbles: true }));
+            for (const [key, id, label] of [
+                ['subtotal', 'manualSubtotal', 'manual subtotal'],
+                ['tax', 'manualTax', 'manual tax'],
+                ['total', 'manualTotal', 'manual total']
+            ]) {
+                const control = document.getElementById(id);
+                setValue(control, Object.hasOwn(totals, key) ? totals[key] : '', label);
+            }
+        }
+
+        if (currency !== undefined) {
+            if (!activeTemplate().lineItems.invoice) throw new Error('Currency requires an invoice table.');
+            const select = document.getElementById('invoiceCurrency');
+            const code = currency ?? '';
+            if (!Array.from(select.options, option => option.value).includes(code)) {
+                throw new Error('Use an ISO currency with two decimal places.');
+            }
+            select.value = code;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
         }
     }, values);
 }

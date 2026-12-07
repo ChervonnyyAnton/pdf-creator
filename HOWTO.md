@@ -42,9 +42,9 @@ layout:
 | `singleLine` | `true` keeps every written line of the block and its child blocks on one line. Text that is wider than its column shrinks to fit instead of wrapping. The starter invoice enables it for the sender, recipient, invoice details and totals. |
 | `table` | Editable columns and optional starting rows. Place the table with `{ table: true }`. |
 | `table.columns[].heading` | Optional heading in the PDF. The form keeps the column's `label`. |
-| `table.invoice` | Set to `true` for amounts, VAT and totals. Use columns `desc`, `qty`, `unit`, `price` and `vat`, and place totals with `{ totals: true }`. Import rejects amounts that cannot retain their original decimal precision. |
+| `table.invoice` | Set to `true` for amounts, VAT and totals. Use columns `desc`, `qty`, `unit`, `price` and `vat`, and place totals with `{ totals: true }`. Unit prices can be negative for credit notes (*Gutschrift*), while quantities stay positive; uncheck **Calculate totals automatically** in the form to override `Subtotal`, `VAT`, or `Grand total`. Import rejects amounts that cannot retain their original decimal precision. |
 | `locale` | Optional locale for dates and amounts, such as `en-US`. Defaults to `de-AT`. |
-| `table.currency` | Optional ISO currency with two decimal places, such as `USD`. Defaults to `EUR`. Enter `0` explicitly for untaxed invoice rows. A VAT selector without a row rate or configured default starts blank and requires a choice. |
+| `table.currency` | Optional ISO currency with two decimal places, such as `USD`, or `""` / `null` to omit currency symbols (`No currency`). Defaults to `EUR` and can also be switched in the form (`Currency`). Enter `0` explicitly for untaxed invoice rows. A VAT selector without a row rate or configured default starts blank and requires a choice. |
 | `table.labels` | Optional invoice captions. Use `position` and `lineTotal` for the generated columns, and `subtotal`, `tax` and `total` for the summary. |
 | `customFields` | Set `enabled: true` to allow extra name-value pairs. Place them with `{ customFields: true }`. |
 | `page`, `margin` | Paper size, orientation and margins in millimeters. |

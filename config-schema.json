@@ -58,7 +58,7 @@
       "properties": {
         "label": { "type": "string" },
         "invoice": { "type": "boolean", "default": false },
-        "currency": { "type": "string", "pattern": "^[A-Z]{3}$", "description": "Optional ISO currency with two decimal places. Defaults to EUR." },
+        "currency": { "type": ["string", "null"], "pattern": "^([A-Z]{3})?$", "description": "Optional ISO currency with two decimal places, or empty string / null for no currency. Defaults to EUR." },
         "labels": {
           "type": "object",
           "description": "Optional invoice captions: position, lineTotal, subtotal, tax, total.",

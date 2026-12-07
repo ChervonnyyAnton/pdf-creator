@@ -2,7 +2,9 @@ import { createTemplateCatalog, defaultDocumentValues, editPdf, exportTemplate, 
 import { openPdfPreview } from './pdf-viewer.mjs';
 import { normalizedConfig } from '../src/edit-config.mjs';
 import { validatePdfSize } from '../src/pdf-input.mjs';
-import { parseConfigInput } from '../src/config-input.mjs';
+import { exactDecimalNumber, parseConfigInput } from '../src/config-input.mjs';
+import { calcTotals } from '../src/templates.mjs';
+import { supportedCurrencies } from '../src/templates-locale.mjs';
 
 const $ = id => document.getElementById(id);
 const select = $('template-select');
@@ -271,6 +273,48 @@ function renderForm() {
         `row-${index}-${columnIndex}`, row[column.id], value => { row[column.id] = value; })),
     }));
   }
+  if (template.table?.invoice) {
+    if (values.currency === undefined) {
+      values.currency = template.table.currency === null ? '' : (template.table.currency ?? 'EUR');
+    }
+    const currencyControl = fieldControl({
+      label: 'Currency',
+      type: 'select',
+      options: [{ value: '', label: 'No currency' }, ...supportedCurrencies().map(code => ({ value: code, label: code }))]
+    }, 'invoice-currency', values.currency, value => { values.currency = value; });
+    const totals = values.totals ??= { auto: true, subtotal: '', tax: '', total: '' };
+    const autoCheck = node('input', { type: 'checkbox', id: 'totals-auto', checked: totals.auto !== false });
+    const fieldsBox = node('div', { id: 'manual-totals-fields', className: 'fields', hidden: autoCheck.checked }, [
+      fieldControl({ label: 'Subtotal', type: 'number', step: '0.01', placeholder: 'Auto' }, 'manual-subtotal', totals.subtotal, value => { totals.subtotal = value; }),
+      fieldControl({ label: 'VAT', type: 'number', step: '0.01', placeholder: 'Auto' }, 'manual-tax', totals.tax, value => { totals.tax = value; }),
+      fieldControl({ label: 'Grand total', type: 'number', step: '0.01', placeholder: 'Auto' }, 'manual-total', totals.total, value => { totals.total = value; }),
+    ]);
+    autoCheck.addEventListener('change', () => {
+      totals.auto = autoCheck.checked;
+      fieldsBox.hidden = totals.auto;
+      if (!totals.auto) {
+        const computed = calcTotals(values.rows.map(row => ({
+          ...row,
+          qty: row.qty === '' ? null : exactDecimalNumber(String(row.qty)),
+          price: row.price === '' ? null : exactDecimalNumber(String(row.price)),
+          quantityDecimal: String(row.qty ?? ''),
+          priceDecimal: String(row.price ?? ''),
+        })));
+        const taxSum = computed.taxes.reduce((sum, [, amount]) => sum + amount, 0);
+        const defaults = computed.invalidRow < 0 ? [computed.subtotal.toFixed(2), taxSum.toFixed(2), computed.total.toFixed(2)] : ['', '', ''];
+        for (const [index, [key, fieldId]] of [['subtotal', 'field-manual-subtotal'], ['tax', 'field-manual-tax'], ['total', 'field-manual-total']].entries()) {
+          totals[key] = defaults[index];
+          fieldsBox.querySelector(`#${fieldId}`).value = defaults[index];
+        }
+      }
+      invalidate(create);
+    });
+    settings.push(card('Invoice totals', [
+      currencyControl,
+      node('label', { className: 'check field-wide' }, [autoCheck, node('span', { textContent: 'Calculate totals automatically' })]),
+      fieldsBox,
+    ]));
+  }
   const toggles = Object.entries(template.toggles ?? {}).map(([id, option]) => {
     const input = node('input', { type: 'checkbox', checked: Boolean(values.toggles[id]) });
     input.addEventListener('change', () => { values.toggles[id] = input.checked; invalidate(create); });
@@ -478,11 +522,19 @@ async function perform({ downloadFile = false, operations, silent = false, scrol
     if (!output && currentMode === 'create') {
       validateVisibleInputs();
       const { template, values } = templateEntry();
-      const { fields, toggles, customFields, rows, deliveryNote } = values;
+      const { fields, toggles, customFields, rows, deliveryNote, totals, currency } = values;
       const deliveryValues = deliveryNote?.enabled ? {
         deliveryNote: { number: deliveryNote.number, date: deliveryNote.date, address: deliveryNote.address, remark: deliveryNote.remark }
       } : {};
-      output = await generatePdf({ template, values: { fields, toggles, customFields, ...(template.table ? { rows } : {}), ...deliveryValues } });
+      const manualTotals = template.table?.invoice && totals && !totals.auto ? {
+        totals: {
+          subtotal: String(totals.subtotal ?? '').trim() || null,
+          tax: String(totals.tax ?? '').trim() || null,
+          total: String(totals.total ?? '').trim() || null,
+        }
+      } : {};
+      const selectedCurrency = template.table?.invoice && currency !== undefined ? { currency } : {};
+      output = await generatePdf({ template, values: { fields, toggles, customFields, ...(template.table ? { rows } : {}), ...deliveryValues, ...manualTotals, ...selectedCurrency } });
     } else if (!output) {
       const result = await editPdf({ input: source.bytes, operations: operationList,
         config: edit.config, disclaimer: $('disclaimer').value, allowRemoveSignatures: $('signature-consent').checked });

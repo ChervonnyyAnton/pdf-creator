@@ -1,0 +1,15 @@
+fields:
+  invNumber: "GS-NC-01"
+  invDate: "2026-12-10"
+currency: ""
+rows:
+  - desc: "Gutschrift ohne Währung"
+    qty: "2"
+    unit: "Stk"
+    price: "-50.00"
+    vat: "20"
+  - desc: "Zuschlag"
+    qty: "1"
+    unit: "Stk"
+    price: "10.00"
+    vat: "20"

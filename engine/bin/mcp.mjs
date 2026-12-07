@@ -172,7 +172,7 @@ export async function serveMcp(version) {
     const target = z.enum(['template', 'editor']).default('template');
     const documentInputs = {
         templatePath: path.optional(), template: object.optional().describe('Inline document template instead of templatePath.'),
-        valuesPath: path.optional(), values: object.optional().describe('Inline fields, toggles, rows, customFields, or deliveryNote instead of valuesPath; use strings for exact amounts and identifiers.')
+        valuesPath: path.optional(), values: object.optional().describe('Inline fields, toggles, rows, customFields, deliveryNote, totals, or currency instead of valuesPath; use strings for exact amounts and identifiers.')
     };
     const server = new McpServer({ name: 'pdf-engine', version },
         { instructions: 'Generate, validate, inspect and edit PDFs locally. Use a fresh output filename. Enable signature removal only with the document owner’s explicit consent.' });

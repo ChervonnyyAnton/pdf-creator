@@ -18,16 +18,16 @@ const layoutStyles = {
     normal: { size: 10, bold: false, color: '#202020' }
 };
 
-function invoiceTable(template, items, totals, columns, labels) {
+function invoiceTable(template, items, totals, columns, labels, currency) {
     const headers = [labels.position ?? 'No.', ...columns.map(column => column.heading ?? column.label), labels.lineTotal ?? 'Total'];
     const rows = items.map((item, index) => {
         const line = totals.lines[index];
         const cells = columns.map(column => {
-            if (column.id === 'price') return fmtMoney(item.price, template);
+            if (column.id === 'price') return fmtMoney(item.price, template, currency);
             if (column.id === 'vat') return Number.isFinite(line.rate) ? line.rate + '%' : '—';
             return item[column.id] ?? '';
         });
-        return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template)];
+        return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template, currency)];
     });
     // Numbers line up on the right, as in the draft.
     const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].includes(column.id) ? [index + 1] : []), headers.length - 1];
@@ -54,18 +54,24 @@ function resolveDocumentLayout(template, data, toggles) {
             return sections.length ? { sections } : null;
         }
         if (node.table) {
-            const grid = totals ? invoiceTable(template, items, totals, columns, labels) : {
+            const grid = totals ? invoiceTable(template, items, totals, columns, labels, data.currency) : {
                 headers: columns.map(column => column.heading ?? column.label),
                 rows: items.map(item => columns.map(column => column.options?.find(option =>
                     String(option.value) === item[column.id])?.label ?? item[column.id]))
             };
             return { table: grid };
         }
-        if (node.totals) return { invoiceTotals: true, sections: [
-            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align, singleLine },
-            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align, singleLine })),
-            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align, singleLine }
-        ] };
+        if (node.totals) {
+            const manual = data.totals;
+            const taxLines = manual?.tax !== undefined
+                ? [{ text: (labels.tax ?? 'VAT') + ': ' + fmtMoney(manual.tax, template, data.currency), align: node.align, singleLine }]
+                : totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template, data.currency), align: node.align, singleLine }));
+            return { invoiceTotals: true, sections: [
+                { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(manual?.subtotal ?? totals.subtotal, template, data.currency), align: node.align, singleLine },
+                ...taxLines,
+                { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(manual?.total ?? totals.total, template, data.currency), style: 'label', align: node.align, singleLine }
+            ] };
+        }
         if (node.customFields) return data.customFields.length ? { sections: data.customFields.map(field => ({
             text: field.name + ': ' + field.value, style: 'small', singleLine
         })) } : null;

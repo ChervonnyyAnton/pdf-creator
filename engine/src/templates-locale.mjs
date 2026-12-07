@@ -24,6 +24,18 @@ export function supportsLocale(locale) {
     return Boolean(findLocale(locale));
 }
 
+export const COMMON_CURRENCIES = ['EUR', 'USD', 'CHF', 'GBP', 'PLN', 'CZK', 'SEK', 'NOK', 'DKK', 'CAD', 'AUD', 'UAH'];
+
+export function supportedCurrency(currency) {
+    return currencyIds.has(currency);
+}
+
+export function supportedCurrencies() {
+    const common = COMMON_CURRENCIES.filter(currency => currencyIds.has(currency));
+    const rest = currencies.filter(currency => !COMMON_CURRENCIES.includes(currency));
+    return [...common, ...rest];
+}
+
 export function supportsCurrency(currency) {
     return currencyIds.has(currency);
 }
@@ -62,7 +74,7 @@ function groupDigits(digits, separator, primary, secondary, minimum) {
 export function formatCurrency(amount, locale = 'de-AT', currency = 'EUR') {
     const number = Number(amount) || 0;
     if (!Number.isFinite(number)) throw new Error('The currency amount must be finite.');
-    const currencyId = currencyIds.get(currency);
+    const currencyId = currency === '' ? currencyIds.get('EUR') : currencyIds.get(currency);
     if (currencyId === undefined) throw new Error('Use an ISO currency with two decimal places.');
     const [digitId, , defaultPattern, overrides, symbols] = supportedLocale(locale);
     const [decimal, separator, primary, secondary, minimum, before, after, negativeBefore, negativeAfter] =
@@ -70,6 +82,7 @@ export function formatCurrency(amount, locale = 'de-AT', currency = 'EUR') {
     const cents = roundedCents(number);
     const whole = groupDigits(cents.slice(0, -2), separator, primary, secondary, minimum);
     const figure = localDigits(whole + decimal + cents.slice(-2), digitSymbols[digitId]);
+    if (currency === '') return (number < 0 ? '-' : '') + figure;
     const symbol = symbols[currencyId] ?? currency;
     const prefix = number < 0 ? negativeBefore : before;
     const suffix = number < 0 ? negativeAfter : after;

@@ -160,6 +160,29 @@ test('standard MCP client discovers and calls tools, cancels work and receives s
     });
     assert.equal(withDelivery.structuredContent.output, delivery);
     assert.equal((await call('pdf_inspect', { input: delivery })).structuredContent.pages, 2);
+    const credit = file('mcp-credit.pdf');
+    const withCredit = await call('pdf_generate', {
+        output: credit,
+        values: {
+            fields: { invNumber: 'GS-MCP-1', invDate: '2026-12-10' },
+            rows: [{ desc: 'Gutschrift', qty: '2', unit: 'Stk', price: '-50.00', vat: '20' }],
+            totals: { subtotal: '-95.00', tax: '-19.00', total: '-114.00' }
+        }
+    });
+    assert.equal(withCredit.structuredContent.output, credit);
+    assert.equal((await call('pdf_inspect', { input: credit })).structuredContent.pages, 1);
+    const badTotals = await call('pdf_validate', { values: { totals: { subtotal: '12.345' } } });
+    assert.equal(badTotals.isError, true);
+    assert.match(badTotals.content[0].text, /Invalid manual total/);
+    const noCurrency = file('mcp-no-currency.pdf');
+    const withNoCurrency = await call('pdf_generate', {
+        output: noCurrency,
+        values: { fields: { invNumber: 'GS-NC-MCP', invDate: '2026-12-10' }, currency: '' }
+    });
+    assert.equal(withNoCurrency.structuredContent.output, noCurrency);
+    const badCurrency = await call('pdf_validate', { values: { currency: 'JPY' } });
+    assert.equal(badCurrency.isError, true);
+    assert.match(badCurrency.content[0].text, /two decimal places/);
 });
 
 test('file inputs reject special files promptly and preserve regular-file aliases', {
