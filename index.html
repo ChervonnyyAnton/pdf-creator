@@ -568,6 +568,13 @@
                     <input type="text" id="signatureSigner" value="Max Mustermann" maxlength="100">
                 </div>
                 <div class="form-group">
+                    <label for="signatureStyle">Style</label>
+                    <select id="signatureStyle">
+                        <option value="sample">Clearly fake: MUSTER banner and TEST mark</option>
+                        <option value="realistic">Close to real, for classifier tests</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label for="signatureTime">Signing time (UTC)</label>
                     <input type="text" id="signatureTime" placeholder="Now, or 2026-12-07T10:15:00Z" spellcheck="false">
                 </div>
@@ -1514,11 +1521,18 @@ const testSignatureRows = [
     ['Hinweis', 'Keine echte und keine qualifizierte elektronische Signatur, ohne Rechtswirkung. ' +
         'Not a real or qualified electronic signature; it has no legal effect.']
 ];
+// The close-to-real style keeps the neutral PDF-AS layout and wording, without any banner, logo or trust claim.
+// The test certificate and the notice still say that the signature is a test without legal effect.
+const realisticSignatureRows = [
+    ['Methode', 'ETSI.CAdES.detached, RSA-SHA256'],
+    ['Prüfinformation', 'Informationen zur Prüfung der elektronischen Signatur finden Sie unter: https://www.signaturpruefung.gv.at'],
+    ['Hinweis', 'Testsignatur ohne Rechtswirkung.']
+];
 const signaturePlaceholder = 8192;
 const { PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString, StandardFonts, breakTextIntoLines, rgb } = window.PDFLib;
 const unsetRange = PDFName.of('**********');
 
-function testSignatureSettings(signer, signedAt) {
+function testSignatureSettings(signer, signedAt, style) {
     signer = signer.replace(/\s+/g, ' ').trim();
     if (!signer || signer.length > 100) throw new Error('Enter a signer name of 1 to 100 characters.');
     const time = signedAt.trim() || new Date().toISOString().slice(0, 19) + 'Z';
@@ -1526,11 +1540,13 @@ function testSignatureSettings(signer, signedAt) {
     if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(time) || isNaN(date) || date.toISOString().slice(0, 19) + 'Z' !== time) {
         throw new Error('Enter the signing time in UTC, for example 2026-12-07T10:15:00Z.');
     }
-    return { signer, signedAt: time, date };
+    return { signer, signedAt: time, date, style };
 }
 
 function drawTestSignature(document, signature, labelFont, valueFont) {
-    const size = 8, leading = 10, pad = 4, red = rgb(0.75, 0.05, 0.05), black = rgb(0, 0, 0), white = rgb(1, 1, 1);
+    const size = 8, leading = 10, pad = 4, black = rgb(0, 0, 0), white = rgb(1, 1, 1);
+    const realistic = signature.style === 'realistic';
+    const red = realistic ? rgb(0.3, 0.3, 0.3) : rgb(0.75, 0.05, 0.05);
     // A signature page, like PDF-AS's "new page" position: the block never covers the document.
     const last = document.getPage(document.getPageCount() - 1);
     const page = document.addPage([last.getWidth(), last.getHeight()]);
@@ -1546,35 +1562,36 @@ function drawTestSignature(document, signature, labelFont, valueFont) {
         }
         return parts;
     });
-    const heading = wrap('MUSTER – UNGÜLTIGE TESTSIGNATUR · SAMPLE – INVALID TEST SIGNATURE', labelFont, width, 9);
+    const heading = realistic ? [] : wrap('MUSTER – UNGÜLTIGE TESTSIGNATUR · SAMPLE – INVALID TEST SIGNATURE', labelFont, width, 9);
     const rows = [
         ['Unterzeichner', signature.signer],
         ['Datum/Zeit-UTC', signature.signedAt],
         ['Aussteller-Zertifikat', testSigner.issuer],
         ['Serien-Nr.', testSigner.serial],
-        ...testSignatureRows
+        ...realistic ? realisticSignatureRows : testSignatureRows
     ].map(([label, value]) => {
         const labels = wrap(label, labelFont, labelWidth);
         const values = wrap(value, valueFont, width - markWidth - labelWidth);
         return { labels, values, height: Math.max(labels.length, values.length) * leading + 2 * pad };
     });
-    const headingHeight = heading.length * 11 + 2 * pad;
+    const headingHeight = heading.length && heading.length * 11 + 2 * pad;
     const height = headingHeight + rows.reduce((sum, row) => sum + row.height, 0);
     const top = page.getHeight() - 36;
     const left = (page.getWidth() - width) / 2;
     page.drawRectangle({ x: left, y: top - height, width, height, color: white, borderColor: black, borderWidth: 0.5 });
-    page.drawRectangle({ x: left, y: top - headingHeight, width, height: headingHeight, color: red });
+    if (headingHeight) page.drawRectangle({ x: left, y: top - headingHeight, width, height: headingHeight, color: red });
     for (const [index, line] of heading.entries()) {
         page.drawText(line, { x: left + pad, y: top - pad - 8 - index * 11, size: 9, font: labelFont, color: white });
     }
-    // Our own test mark in place of the official signature logo.
+    // Our own mark in place of the official signature logo.
     const markTop = top - headingHeight;
     const markHeight = height - headingHeight;
     page.drawRectangle({ x: left + pad, y: markTop - markHeight + pad, width: markWidth - 2 * pad, height: markHeight - 2 * pad,
         borderColor: red, borderWidth: 1.5 });
-    for (const [index, [text, textSize]] of [['TEST', 14], ['MUSTER', 7], ['UNGÜLTIG', 7]].entries()) {
+    const marks = realistic ? [['SIGNATUR', 7, -2.5]] : [['TEST', 14, 8], ['MUSTER', 7, -6], ['UNGÜLTIG', 7, -16]];
+    for (const [text, textSize, offset] of marks) {
         const textWidth = labelFont.widthOfTextAtSize(text, textSize);
-        page.drawText(text, { x: left + (markWidth - textWidth) / 2, y: markTop - markHeight / 2 + 8 - index * 10 - (index && 4),
+        page.drawText(text, { x: left + (markWidth - textWidth) / 2, y: markTop - markHeight / 2 + offset,
             size: textSize, font: labelFont, color: red });
     }
     let rowTop = markTop;
@@ -1596,7 +1613,8 @@ function drawTestSignature(document, signature, labelFont, valueFont) {
         Contents: PDFHexString.of('0'.repeat(signaturePlaceholder)),
         M: PDFString.fromDate(signature.date),
         Name: PDFHexString.fromText(signature.signer),
-        Reason: PDFHexString.fromText('UNGÜLTIGE TESTSIGNATUR, nur für Testdaten und Tests. INVALID TEST SIGNATURE, for test data and testing only.')
+        Reason: PDFHexString.fromText(realistic ? 'Testsignatur ohne Rechtswirkung. Test signature without legal effect.'
+            : 'UNGÜLTIGE TESTSIGNATUR, nur für Testdaten und Tests. INVALID TEST SIGNATURE, for test data and testing only.')
     }));
     const form = document.catalog.getOrCreateAcroForm();
     const field = context.register(context.obj({
@@ -1715,7 +1733,8 @@ async function buildPDF() {
     const name = template.source.name;
     const title = interpolate(template.source.filename ?? name, documentValues(template, data)).trim() || name;
     const signature = document.getElementById('signatureCheckbox').checked && testSignatureSettings(
-        document.getElementById('signatureSigner').value, document.getElementById('signatureTime').value);
+        document.getElementById('signatureSigner').value, document.getElementById('signatureTime').value,
+        document.getElementById('signatureStyle').value);
     const [regular, bold] = await loadPDFFonts();
     const doc = new window.jspdf.jsPDF({
         orientation: template.page?.orientation || 'portrait',
@@ -2313,7 +2332,7 @@ function toggleDebug() {
         document.getElementById(id).addEventListener('click', safe(() => action(), action.name));
     }
     document.getElementById('patternSelect').addEventListener('change', safe(onPatternChange, 'onPatternChange'));
-    for (const id of ['signatureCheckbox', 'signatureSigner', 'signatureTime']) document.getElementById(id).addEventListener('change', closePDFPreview);
+    for (const id of ['signatureCheckbox', 'signatureSigner', 'signatureTime', 'signatureStyle']) document.getElementById(id).addEventListener('change', closePDFPreview);
     document.getElementById('configFile').addEventListener('change', importConfig);
     document.getElementById('previewFrame').addEventListener('load', updatePreview);
     document.addEventListener('input', event => event.target.removeAttribute('aria-invalid'));

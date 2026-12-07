@@ -16,7 +16,9 @@ export const valuesSchema = z.strictObject({
     // A fake, invalid signature for test data only; see the README.
     testSignature: z.strictObject({
         signer: z.string().min(1).max(100),
-        signedAt: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/).optional()
+        signedAt: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/).optional(),
+        // sample: MUSTER banner and TEST mark. realistic: the neutral layout, for testing document classifiers.
+        style: z.enum(['sample', 'realistic']).default('sample')
     }).optional()
 });
 

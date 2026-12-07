@@ -2,6 +2,12 @@
 
 PDF Creator releases use tags `creator-v<version>`. PDF Engine releases use tags `v<version>` and are described in [engine/README.md](engine/README.md).
 
+## PDF Creator 3.2.0
+
+### New
+
+- **Test signature style.** “Style” chooses *Clearly fake* (MUSTER banner and TEST mark, the default) or *Close to real*: the neutral PDF-AS layout without banner, logo or trust claim, for testing how document management systems and LLM classifiers handle signature blocks. Both use the same invalid test certificate and state that the signature has no legal effect. Values files and MCP accept `testSignature.style` (`sample` or `realistic`).
+
 ## PDF Creator 3.1.0
 
 ### New

@@ -35,6 +35,24 @@ test('appends a PDF-AS-style signature page that verifies but is marked invalid 
   expect(execFileSync('pdfsig', [await download(page)], { encoding: 'utf8' })).toContain('Signing Time: Dec 06 2026 12:00:00');
 });
 
+test('draws the close-to-real style without the MUSTER banner, still marked as a test without legal effect', async ({ page }) => {
+  await page.goto('./');
+  await page.getByLabel('Style', { exact: true }).selectOption('realistic');
+  await sign(page, 'Max Mustermann', '2026-12-07T10:15:00Z');
+  const path = await download(page);
+  const report = execFileSync('pdfsig', [path], { encoding: 'utf8' });
+  for (const expected of ['Signer Certificate Common Name: MUSTER Testsignatur – UNGÜLTIG', 'Signature is Valid',
+    'Certificate issuer is unknown']) expect(report).toContain(expected);
+  const pages = Number(/Pages:\s+(\d+)/.exec(execFileSync('pdfinfo', [path], { encoding: 'utf8' }))![1]);
+  const text = execFileSync('pdftotext', ['-f', String(pages), '-l', String(pages), path, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ');
+  for (const expected of ['SIGNATUR', 'Unterzeichner', 'Max Mustermann', 'Methode', 'ETSI.CAdES.detached, RSA-SHA256', 'Hinweis',
+    'Testsignatur ohne Rechtswirkung.', 'MUSTER Testsignatur – UNGÜLTIG']) expect(text).toContain(expected);
+  // The URL wraps at its slashes.
+  expect(text.replace(/ /g, '')).toContain('https://www.signaturpruefung.gv.at');
+  for (const banner of ['MUSTER – UNGÜLTIGE TESTSIGNATUR', 'SAMPLE – INVALID', 'TEST ']) expect(text).not.toContain(banner);
+  expect((await readFile(path)).toString('latin1')).toMatch(/\/Reason <FEFF0054006500730074007300690067006E0061007400750072/i);
+});
+
 test('wraps a long Unicode signer and refuses invalid signers and signing times', async ({ page }) => {
   await page.goto('./');
   await sign(page, 'Антон Червонный ' + 'W'.repeat(80), '2026-12-07T10:15:00Z');

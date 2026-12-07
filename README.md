@@ -23,7 +23,9 @@ For test data, PDF Creator can append a signature page with a **fake signature**
 
 **The signature is invalid and has no legal effect.** It is made with a test key that is published in this repository, so anyone can produce it. Its certificate is self-signed and named `MUSTER Testsignatur – UNGÜLTIG`, so validators report it as untrusted. The block says so in German and English and uses a TEST mark instead of any official logo. It is not an electronic signature under eIDAS. Use it only to test software and workflows with test data. For a real signature, use [A-Trust PDF Sign](https://www.a-trust.at/pdfsign) or the [signature services of oesterreich.gv.at](https://www.oesterreich.gv.at/de/landingpages/pdf_signatur_services), and verify signatures at [signaturpruefung.gv.at](https://www.signaturpruefung.gv.at).
 
-Turn on “Add an invalid test signature”, enter a signer and, optionally, a signing time such as `2026-12-07T10:15:00Z`; empty means now. In a values file, use `testSignature: { signer: "Max Mustermann", signedAt: "2026-12-07T10:15:00Z" }`. The browser app, the single file, the CLI and MCP produce the same bytes for the same signing time. PDF Engine does not add test signatures.
+Choose the **Style**. *Clearly fake* draws a MUSTER banner and a TEST mark. *Close to real* draws the neutral PDF-AS layout, without a banner, logo or trust claim, to test how document management systems and LLM classifiers handle signature blocks. Both styles use the same invalid test certificate and say that the signature has no legal effect (“Testsignatur ohne Rechtswirkung”). Never use either style to deceive anyone.
+
+Turn on “Add an invalid test signature”, enter a signer and, optionally, a signing time such as `2026-12-07T10:15:00Z`; empty means now. In a values file, use `testSignature: { signer: "Max Mustermann", signedAt: "2026-12-07T10:15:00Z", style: "realistic" }`; `style` defaults to `sample`. The browser app, the single file, the CLI and MCP produce the same bytes for the same signing time. PDF Engine does not add test signatures.
 
 ## Offline single file
 

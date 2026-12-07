@@ -159,13 +159,14 @@ test('a test signature from the values file matches the browser form byte for by
     const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-signature-'));
     t.after(() => rm(dir, { force: true, recursive: true }));
     const outputPath = join(dir, 'local.pdf');
-    const testSignature = { signer: 'Max Mustermann', signedAt: '2026-12-07T10:15:00Z' };
+    const testSignature = { signer: 'Max Mustermann', signedAt: '2026-12-07T10:15:00Z', style: 'realistic' };
     await createDocument({ values: { testSignature }, outputPath });
     const browser = await withLocalPage(async page => {
         await page.locator('#patternSelect option').first().waitFor({ state: 'attached' });
         await page.getByLabel('Add an invalid test signature').check();
         await page.getByLabel('Signer', { exact: true }).fill(testSignature.signer);
         await page.getByLabel('Signing time (UTC)').fill(testSignature.signedAt);
+        await page.getByLabel('Style', { exact: true }).selectOption('realistic');
         const [download] = await Promise.all([
             page.waitForEvent('download'),
             page.getByRole('button', { name: 'Download PDF', exact: true }).click()
@@ -178,6 +179,8 @@ test('a test signature from the values file matches the browser form byte for by
     assert.match(report, /Certificate issuer is unknown/);
     await assert.rejects(createDocument({ values: { testSignature: { signer: 'Max', signedAt: 'tomorrow' } }, outputPath: join(dir, 'bad.pdf') }),
         /Invalid values at testSignature\.signedAt/);
+    await assert.rejects(createDocument({ values: { testSignature: { signer: 'Max', style: 'real' } }, outputPath: join(dir, 'bad.pdf') }),
+        /Invalid values at testSignature\.style/);
 });
 
 test('invalid template bytes and form input fail before the output file is created', { timeout: 60_000 }, async t => {
