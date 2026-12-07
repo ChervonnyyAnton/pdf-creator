@@ -2,6 +2,17 @@
 
 PDF Creator releases use tags `creator-v<version>`. PDF Engine releases use tags `v<version>` and are described in [engine/README.md](engine/README.md).
 
+## PDF Creator 3.1.0
+
+### New
+
+- **Test signature (fake, invalid).** “Add an invalid test signature” appends a signature page for test data. The visible block follows the Austrian PDF-AS signature block used by A-Trust PDF Sign and ID Austria (formerly Handy-Signatur). The PDF carries a PAdES `ETSI.CAdES.detached` signature made with a published test key and a self-signed `MUSTER Testsignatur – UNGÜLTIG` certificate, so validators report it as untrusted. The block states in German and English that the signature is fake, invalid and only for test data and testing. Values files and MCP accept `testSignature`. With the same signing time the browser app, the single file, the CLI and MCP produce the same bytes. PDF Engine does not add test signatures.
+- The app now also loads pdf-lib and fontkit, the same versions as PDF Editor, to sign the PDF.
+
+### Engine 3.2.1
+
+- Reserves the IDs of the new test signature controls, so the engine and PDF Creator keep accepting and rejecting the same templates. The engine does not add test signatures.
+
 ## PDF Creator 3.0.0
 
 ### New

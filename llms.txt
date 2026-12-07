@@ -14,6 +14,7 @@
 2. Upload the file using the native file input named "Load template (YAML or JSON)". Wait for "Template loaded:". If the status says "Could not load template", read the reason, correct the file and upload it again.
 3. Choose the template by displayed name in "Select PDF template". Duplicate names are numbered. Field labels come from the template. "Show optional fields" unfolds extra fields. "Add row" adds a row. Row groups are named "Row 1", "Row 2" and so on.
 4. Activate "Open PDF preview". The live status reports "Page X / Y". Use "Previous PDF page" and "Next PDF page" to navigate. "Zoom PDF" controls the independent page scroll area.
-5. Activate "Download PDF" and collect the browser's download. The exact preview uses those PDF bytes. Editing a field returns the right panel to the live draft until the exact preview is opened again.
+5. Optionally turn on "Add an invalid test signature" and fill "Signer" and "Signing time (UTC)". It appends a FAKE PDF-AS-style signature page made with a published test key, for test data only. Never present it as a real signature.
+6. Activate "Download PDF" and collect the browser's download. The exact preview uses those PDF bytes. Editing a field returns the right panel to the live draft until the exact preview is opened again.
 
 There is no upload endpoint or account. A browser file chooser and browser download are enough to complete the workflow. Do not reload before export unless you intend to clear the session.

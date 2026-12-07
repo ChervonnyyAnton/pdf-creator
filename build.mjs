@@ -15,6 +15,9 @@ const assets = [
   ['LICENSE-AutoTable', 'jspdf-autotable/LICENSE.txt'],
   ['LICENSE-jsPDF', 'jspdf/LICENSE'],
   ['DejaVuSans-Bold.ttf', 'dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf'],
+  ['pdf-lib.min.js', 'pdf-lib/dist/pdf-lib.min.js'],
+  ['LICENSE-pdf-lib', 'pdf-lib/LICENSE.md'],
+  ['fontkit.umd.min.js', '@pdf-lib/fontkit/dist/fontkit.umd.min.js'],
 ];
 
 await rm(output, { recursive: true, force: true });
@@ -25,6 +28,8 @@ for (const file of ['index.html', '.nojekyll', 'config.yaml', 'config.json', 'co
 for (const [name, source] of assets) {
   await cp(path.join('node_modules', source), path.join(output, 'assets', name), { recursive: true });
 }
+// The fontkit package ships its MIT license only in its documentation.
+await cp('LICENSE-fontkit', path.join(output, 'assets', 'LICENSE-fontkit'));
 
 // Single-file build: the same page with every script and asset embedded, for use offline from disk.
 {
@@ -56,7 +61,7 @@ for (const [name, source] of assets) {
     };
   })();`;
   const notices = [];
-  for (const file of ['LICENSE-AutoTable', 'LICENSE-DejaVu', 'LICENSE-jsPDF', 'LICENSE-PDF.js', 'LICENSE-YAML']) {
+  for (const file of ['LICENSE-AutoTable', 'LICENSE-DejaVu', 'LICENSE-fontkit', 'LICENSE-jsPDF', 'LICENSE-PDF.js', 'LICENSE-pdf-lib', 'LICENSE-YAML']) {
     notices.push(file.slice('LICENSE-'.length) + '\n' + (await read('assets/' + file)).toString());
   }
   const escape = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -65,7 +70,7 @@ for (const [name, source] of assets) {
     if (html.split(from).length !== 2) throw new Error('index.html: expected one ' + from);
     html = html.replace(from, () => to);
   };
-  for (const script of ['jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js']) {
+  for (const script of ['jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js', 'pdf-lib.min.js', 'fontkit.umd.min.js']) {
     replaceOnce(`<script src="./assets/${script}"></script>`, '<script>' + inline((await read('assets/' + script)).toString()) + '</script>');
   }
   replaceOnce('<link rel="help" href="./llms.txt">', '<script>' + inline(shim) + '</script>\n<script type="importmap">' + inline(JSON.stringify({ imports })) + '</script>');

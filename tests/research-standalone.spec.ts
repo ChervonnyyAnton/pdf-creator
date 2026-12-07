@@ -29,7 +29,7 @@ test('the single-file creator imports YAML, previews and downloads a PDF from di
   expect(errors).toEqual([]);
 });
 
-test('the single file and the served creator download identical bytes for the same input', async ({ browser }) => {
+test('the single file and the served creator download identical bytes for the same input and test signature', async ({ browser }) => {
   const exportFrom = async (url: string) => {
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
     const page = await context.newPage();
@@ -42,6 +42,8 @@ test('the single file and the served creator download identical bytes for the sa
     await row.getByLabel('Service', { exact: true }).fill('Beratung');
     await row.getByLabel('Quantity', { exact: true }).fill('12.5');
     await row.getByLabel('Net unit price', { exact: true }).fill('1234.56');
+    await page.getByLabel('Add an invalid test signature').check();
+    await page.getByLabel('Signing time (UTC)').fill('2026-12-07T10:15:00Z');
     const pending = page.waitForEvent('download');
     await page.locator('#generatePDFButton').click();
     const download = await pending;

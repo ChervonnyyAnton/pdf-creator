@@ -13,7 +13,7 @@ async function waitForFailure(page) {
 // Use the application's own form controls and events. This leaves template
 // parsing, validation, conditional layout, and PDF serialization to the app.
 async function fillForm(page, values) {
-    await page.evaluate(({ fields = {}, toggles = {}, rows, customFields = {} }) => {
+    await page.evaluate(({ fields = {}, toggles = {}, rows, customFields = {}, testSignature }) => {
         function setValue(control, value, label) {
             const text = value ?? '';
             control.value = text;
@@ -74,6 +74,12 @@ async function fillForm(page, values) {
                 setValue(name, entry.name, 'custom field name');
                 setValue(value, entry.value, 'custom field value');
             }
+        }
+
+        if (testSignature) {
+            document.getElementById('signatureCheckbox').checked = true;
+            document.getElementById('signatureSigner').value = testSignature.signer;
+            document.getElementById('signatureTime').value = testSignature.signedAt ?? '';
         }
     }, values);
 }

@@ -7,7 +7,7 @@ export const appSource = appName === 'pdf-editor' ? 'editor.mjs' : 'index.html';
 const scripts = /(<script\b([^>]*)>)([\s\S]*?)(<\/script\s*>)/gi;
 const vendorScripts = appName === 'pdf-editor'
   ? ['./assets/pdf-lib.min.js', './assets/fontkit.umd.min.js']
-  : ['./assets/jspdf.umd.min.js', './assets/jspdf.plugin.autotable.min.js'];
+  : ['./assets/jspdf.umd.min.js', './assets/jspdf.plugin.autotable.min.js', './assets/pdf-lib.min.js', './assets/fontkit.umd.min.js'];
 
 function applicationScripts(html) {
   const markup = html.replace(scripts, '');
