@@ -19,6 +19,12 @@ export const valuesSchema = z.strictObject({
         signedAt: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/).optional(),
         // sample: MUSTER banner and TEST mark. realistic: the neutral layout, for testing document classifiers.
         style: z.enum(['sample', 'realistic']).default('sample')
+    }).optional(),
+    deliveryNote: z.strictObject({
+        number: textValue.optional(),
+        date: textValue.optional(),
+        address: textValue.optional(),
+        remark: textValue.optional()
     }).optional()
 });
 

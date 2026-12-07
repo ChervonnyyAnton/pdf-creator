@@ -1,6 +1,6 @@
 {
   "name": "pdf-creator-local",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Local PDF generation from YAML and JSON templates through a command line or MCP.",
   "scripts": {
     "lint": "node lint.js",

@@ -153,6 +153,13 @@ test('standard MCP client discovers and calls tools, cancels work and receives s
     const ambiguous = await call('pdf_validate', { values: {}, valuesPath: file('values.yaml') });
     assert.equal(ambiguous.isError, true);
     assert.match(ambiguous.content[0].text, /either values or valuesPath/);
+    const delivery = file('mcp-delivery.pdf');
+    const withDelivery = await call('pdf_generate', {
+        output: delivery,
+        values: { deliveryNote: { number: 'LS-MCP-1', date: '2026-12-11', remark: 'Abstellgenehmigung' } }
+    });
+    assert.equal(withDelivery.structuredContent.output, delivery);
+    assert.equal((await call('pdf_inspect', { input: delivery })).structuredContent.pages, 2);
 });
 
 test('file inputs reject special files promptly and preserve regular-file aliases', {

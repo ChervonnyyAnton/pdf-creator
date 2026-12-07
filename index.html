@@ -30,6 +30,7 @@
             --success: #2e8555;
             --radius: 8px;
             --shadow: 0 2px 8px rgba(0,0,0,0.08);
+            --sidebar-width: 460px;
         }
 
         *, *::before, *::after { box-sizing: border-box; }
@@ -101,13 +102,19 @@
             display: flex;
             min-height: calc(100vh - 60px);
         }
+        .app-layout.resizing {
+            user-select: none;
+            cursor: col-resize;
+        }
+        .app-layout.resizing iframe { pointer-events: none; }
 
         /* ── Sidebar (Form) ─────────────────────────────── */
         .sidebar {
-            width: 340px;
+            width: var(--sidebar-width);
             min-width: 300px;
+            max-width: min(720px, 65vw);
+            flex-shrink: 0;
             background: var(--bg-card);
-            border-right: 1px solid var(--border);
             padding: 0.75rem;
             overflow-y: auto;
             display: flex;
@@ -115,6 +122,37 @@
             gap: 0.5rem;
             max-height: calc(100vh - 60px);
             overflow-wrap: anywhere;
+        }
+
+        /* ── Sidebar resizer ─────────────────────────────── */
+        .sidebar-resizer {
+            width: 10px;
+            flex-shrink: 0;
+            cursor: col-resize;
+            background: var(--bg);
+            border-left: 1px solid var(--border);
+            border-right: 1px solid var(--border);
+            position: relative;
+            touch-action: none;
+            transition: background 0.15s;
+        }
+        .sidebar-resizer::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 2px;
+            height: 32px;
+            background: var(--border);
+            border-radius: 2px;
+            transform: translate(-50%, -50%);
+            transition: background 0.15s;
+        }
+        .sidebar-resizer:hover, .sidebar-resizer:focus-visible, .app-layout.resizing .sidebar-resizer {
+            background: rgba(46,133,85,0.14);
+        }
+        .sidebar-resizer:hover::after, .sidebar-resizer:focus-visible::after, .app-layout.resizing .sidebar-resizer::after {
+            background: var(--primary);
         }
 
         /* ── Main (Preview) ─────────────────────────────── */
@@ -455,11 +493,12 @@
             .sidebar {
                 width: 100%;
                 min-width: 0;
-                max-height: none;
+                max-width: none;
                 border-right: none;
                 border-bottom: 1px solid var(--border);
                 overflow-y: auto;
             }
+            .sidebar-resizer { display: none; }
             .main-preview { padding: 0.75rem; min-height: auto; }
             .preview-iframe-wrapper { width: 100%; }
         }
@@ -489,7 +528,7 @@
 
         /* ── Print ──────────────────────────────────────── */
         @media print {
-            .sidebar, .app-header, .app-footer, .btn-row, .debug-panel, #toast-container, #pdfPreviewToggle {
+            .sidebar, .sidebar-resizer, .app-header, .app-footer, .btn-row, .debug-panel, #toast-container, #pdfPreviewToggle {
                 display: none !important;
             }
             .main-preview {
@@ -555,6 +594,31 @@
                 </button>
             </div>
 
+            <!-- Delivery note (Lieferschein) -->
+            <div class="card">
+                <h2 class="card-title">📦 Delivery note (Lieferschein)</h2>
+                <label class="signature-checkbox">
+                    <input type="checkbox" id="deliveryNoteCheckbox">
+                    <span>Add Lieferschein page</span>
+                </label>
+                <div class="form-group" style="margin-top:0.35rem;">
+                    <label for="deliveryNoteNumber">Delivery note number</label>
+                    <input type="text" id="deliveryNoteNumber" placeholder="Auto: LS-number" maxlength="100">
+                </div>
+                <div class="form-group">
+                    <label for="deliveryNoteDate">Delivery date</label>
+                    <input type="date" id="deliveryNoteDate">
+                </div>
+                <div class="form-group">
+                    <label for="deliveryNoteAddress">Delivery address (if different)</label>
+                    <textarea id="deliveryNoteAddress" placeholder="Leave blank to use recipient address"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="deliveryNoteRemark">Delivery remarks</label>
+                    <textarea id="deliveryNoteRemark" placeholder="e.g. Teillieferung"></textarea>
+                </div>
+            </div>
+
             <!-- Test signature -->
             <div class="card">
                 <h2 class="card-title">✍️ Test signature</h2>
@@ -600,6 +664,8 @@
             <!-- Debug output -->
             <div class="debug-panel" id="debugPanel"></div>
         </div>
+
+        <div class="sidebar-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" aria-controls="sidebar" aria-valuemin="300" aria-valuemax="720" aria-valuenow="460" tabindex="0"></div>
 
         <!-- ═══ Preview ═══ -->
         <main class="main-preview" id="main-preview" tabindex="-1">
@@ -1321,8 +1387,11 @@ function updatePreview() {
         preview.style.aspectRatio = paper.width + ' / ' + paper.height;
     }
 
-    const documentLayout = resolveDocumentLayout(template, collectFormData(template));
-    const html = renderDocumentDraft(documentLayout);
+    const data = collectFormData(template);
+    const documentLayout = resolveDocumentLayout(template, data);
+    const deliveryNote = readDeliveryNote();
+    const deliveryNoteLayout = deliveryNote ? resolveDeliveryNoteLayout(template, data, deliveryNote) : null;
+    const html = renderDocumentDraft(documentLayout, deliveryNoteLayout);
     document.getElementById('cardLineItems').style.display = usesDocumentItems(documentLayout) ? 'block' : 'none';
 
     // Keep the iframe document stable while typing or scrolling through a long preview.
@@ -1333,6 +1402,8 @@ function updatePreview() {
         + '.document-text{white-space:pre-wrap;}.document-text.single-line{white-space:pre;overflow-wrap:normal;}'
         + 'body:has(>header){min-height:calc(100vh - 40mm);display:flex;flex-direction:column;gap:4mm;}'
         + 'body:has(>header) > footer{margin-top:auto;}'
+        + '.delivery-note-page{margin-top:10mm;padding-top:10mm;border-top:2px dashed #c8d8c8;display:flex;flex-direction:column;gap:4mm;}'
+        + '.delivery-note-page > footer{margin-top:8mm;}'
         + '@media(max-width:450px){body:has(>header){min-height:calc(100vh - 10mm);}}'
         + '.invoice-table{overflow-x:auto;}'
         + 'table{width:100%;border-collapse:collapse;font-size:8pt;}'
@@ -1681,6 +1752,110 @@ async function addTestSignature(bytes, signature, regular) {
     return signTestSignature(await document.save({ useObjectStreams: false }));
 }
 
+function readDeliveryNote() {
+    if (!document.getElementById('deliveryNoteCheckbox').checked) return null;
+    return {
+        number: document.getElementById('deliveryNoteNumber').value.trim(),
+        date: document.getElementById('deliveryNoteDate').value.trim(),
+        address: document.getElementById('deliveryNoteAddress').value.trim(),
+        remark: document.getElementById('deliveryNoteRemark').value.trim()
+    };
+}
+
+function resolveDeliveryNoteLayout(template, data, deliveryNote) {
+    const values = documentValues(template, data);
+    const toggles = readDocumentToggles();
+    const rawDate = deliveryNote.date || (/^\d{4}-\d{2}-\d{2}$/.test(data.fields.invDate ?? '') ? data.fields.invDate : getTodayISO());
+    const dateText = fmtDate(rawDate, template.source.locale);
+    const numberText = deliveryNote.number || (values.invNumber ? 'LS-' + values.invNumber : 'LS-001');
+    const headerSections = [
+        ...(toggles.get('disclaimer') ? [{ text: 'TEST — Muster-Lieferschein', style: 'notice', align: 'center', singleLine: false }] : []),
+        { text: 'Lieferschein', style: 'heading', singleLine: false }
+    ];
+    const bodySections = [];
+    const senderSections = [
+        values.fromName && { text: values.fromName, singleLine: true },
+        values.fromAddress && { text: values.fromAddress, singleLine: true },
+        values.fromTax && { text: 'UID: ' + values.fromTax, singleLine: true }
+    ].filter(Boolean);
+    if (senderSections.length) {
+        bodySections.push({ columns: [null, { sections: [{ text: 'Absender', style: 'label', singleLine: true }, ...senderSections] }] });
+    }
+    const recipientSections = [
+        values.toName && { text: values.toName, singleLine: true },
+        values.toAddress && { text: values.toAddress, singleLine: true }
+    ].filter(Boolean);
+    if (deliveryNote.address) {
+        bodySections.push({
+            columns: [
+                recipientSections.length ? { sections: [{ text: 'Empfänger', style: 'label', singleLine: true }, ...recipientSections] } : null,
+                { sections: [{ text: 'Lieferanschrift', style: 'label', singleLine: true }, { text: deliveryNote.address, singleLine: true }] }
+            ]
+        });
+    } else if (recipientSections.length) {
+        bodySections.push({
+            columns: [{ sections: [{ text: 'Lieferanschrift', style: 'label', singleLine: true }, ...recipientSections] }]
+        });
+    }
+    const detailSections = [
+        { text: 'Lieferscheindaten', style: 'label', singleLine: true },
+        { text: 'Lieferscheinnummer: ' + numberText, singleLine: true },
+        { text: 'Lieferdatum: ' + dateText, singleLine: true },
+        values.invNumber && { text: 'Rechnungsnummer: ' + values.invNumber, singleLine: true },
+        values.invDate && { text: 'Rechnungsdatum: ' + values.invDate, singleLine: true },
+        values.reference && { text: 'Referenz: ' + values.reference, singleLine: true }
+    ].filter(Boolean);
+    bodySections.push({ columns: [{ sections: detailSections }] });
+    if (template.lineItems.enabled && data.items.length) {
+        const labels = template.lineItems.labels ?? {};
+        const columns = template.lineItems.invoice
+            ? template.lineItems.columns.filter(column => !['price', 'vat'].includes(column.id))
+            : template.lineItems.columns;
+        const headers = [labels.position ?? 'Pos.', ...columns.map(column => column.heading ?? column.label)];
+        const rows = data.items.map((item, index) => [
+            index + 1,
+            ...columns.map(column => template.lineItems.invoice
+                ? item[column.id]
+                : column.options?.find(option => String(option.value) === item[column.id])?.label ?? item[column.id])
+        ]);
+        const right = [0, ...columns.flatMap((column, index) => column.id === 'qty' ? [index + 1] : [])];
+        bodySections.push({ table: { headers, rows, right } });
+    }
+    if (deliveryNote.remark) {
+        bodySections.push({
+            sections: [
+                { text: 'Lieferhinweis', style: 'label', singleLine: false },
+                { text: deliveryNote.remark, singleLine: false }
+            ]
+        });
+    }
+    bodySections.push({
+        sections: [
+            { text: 'Empfangsbestätigung', style: 'label', singleLine: false },
+            { text: 'Ware vollständig und unbeschädigt erhalten.', style: 'small', singleLine: false },
+            {
+                columns: [
+                    { text: 'Datum: ________________________', style: 'small', singleLine: true },
+                    { text: 'Unterschrift Empfänger / Stempel: ________________________', style: 'small', singleLine: true }
+                ]
+            }
+        ]
+    });
+    const footerColumns = [
+        toggles.get('copyright') ? {
+            sections: [
+                { text: '© Anton Chervonnyy · PDF Creator', style: 'small', singleLine: false },
+                { text: 'GitHub', link: 'https://github.com/ChervonnyyAnton/pdf-creator', style: 'small', singleLine: false }
+            ]
+        } : null,
+        values.fromRegistration ? {
+            sections: [{ text: 'Firmenbuchdaten: ' + values.fromRegistration, style: 'small', singleLine: false }]
+        } : null
+    ];
+    const footer = footerColumns.some(Boolean) ? { sections: [{ columns: footerColumns }] } : null;
+    return { header: { sections: headerSections }, body: { sections: bodySections }, footer };
+}
+
 async function buildPDF() {
     logDebug('PDF', 'Started building PDF');
     if (!window.jspdf?.jsPDF) {
@@ -1732,6 +1907,13 @@ async function buildPDF() {
     }
     const name = template.source.name;
     const title = interpolate(template.source.filename ?? name, documentValues(template, data)).trim() || name;
+    const deliveryNote = readDeliveryNote();
+    if (deliveryNote && deliveryNote.number.length > 100) {
+        showToast('Check field: Delivery note number', 'error');
+        focusInvalid(document.getElementById('deliveryNoteNumber'));
+        return;
+    }
+    const deliveryNoteLayout = deliveryNote ? resolveDeliveryNoteLayout(template, data, deliveryNote) : null;
     const signature = document.getElementById('signatureCheckbox').checked && testSignatureSettings(
         document.getElementById('signatureSigner').value, document.getElementById('signatureTime').value,
         document.getElementById('signatureStyle').value);
@@ -1769,13 +1951,14 @@ async function buildPDF() {
     }
     // Same input, same bytes: the file ID comes from the content and the creation date is fixed,
     // exactly as in PDF Engine, so the browser, the single file, the CLI and MCP all agree.
-    const identity = JSON.stringify({ width, height, margin, layout: documentLayout }, (_, value) => {
+    const identity = JSON.stringify({ width, height, margin, layout: documentLayout, ...(deliveryNoteLayout ? { deliveryNote: deliveryNoteLayout } : {}) }, (_, value) => {
         if (!value || Array.isArray(value) || typeof value !== 'object') return value;
         return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
     });
     doc.setFileId(sha256(new TextEncoder().encode(identity)).slice(0, 32));
     doc.setCreationDate("D:20000101000000+00'00'");
     drawDocumentLayout(doc, documentLayout, pdfText, margin, width, height);
+    if (deliveryNoteLayout) drawDocumentLayout(doc, deliveryNoteLayout, pdfText, margin, width, height, doc.getNumberOfPages() + 1);
     const filename = downloadName(title);
     doc.setProperties({ title: filename.slice(0, -4) });
     const bytes = doc.output('arraybuffer');
@@ -2007,7 +2190,7 @@ function usesDocumentItems(layout) {
     return Object.values(layout).some(contains);
 }
 
-function renderDocumentDraft(layout) {
+function renderDocumentDraft(layout, deliveryNoteLayout) {
     function render(node) {
         if (!node) return '<div></div>';
         if (node.columns) return '<div class="document-columns" style="--column-count:' + node.columns.length +
@@ -2021,11 +2204,12 @@ function renderDocumentDraft(layout) {
         return '<div class="document-text' + (node.singleLine ? ' single-line' : '') + '" style="font-size:' + style.size + 'pt;font-weight:' + (style.bold ? 700 : 400) +
             ';color:' + style.color + ';text-align:' + (node.align ?? 'left') + '">' + esc(node.text) + '</div>';
     }
-    return '<header>' + render(layout.header) + '</header><main>' + render(layout.body) +
-        '</main><footer>' + render(layout.footer) + '</footer>';
+    const pageHtml = item => '<header>' + render(item.header) + '</header><main>' + render(item.body) +
+        '</main><footer>' + render(item.footer) + '</footer>';
+    return pageHtml(layout) + (deliveryNoteLayout ? '<section class="delivery-note-page" aria-label="Lieferschein">' + pageHtml(deliveryNoteLayout) + '</section>' : '');
 }
 
-function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
+function drawDocumentLayout(doc, layout, pdfText, margin, width, height, startPage = 1) {
     const pageBottom = height - margin.bottom;
     let bottom = pageBottom;
     const usable = width - margin.left - margin.right;
@@ -2161,7 +2345,7 @@ function drawDocumentLayout(doc, layout, pdfText, margin, width, height) {
     const footerHeight = measure(layout.footer, margin.left, usable);
     const fixedFooter = footerHeight > 0 && footerHeight <= (pageBottom - margin.top) / 3;
     if (fixedFooter) bottom -= footerHeight + 4;
-    let cursor = draw(layout.header, margin.left, usable, { page: 1, y: margin.top });
+    let cursor = draw(layout.header, margin.left, usable, { page: startPage, y: margin.top });
     if (layout.header) cursor = { ...cursor, y: cursor.y + 4 };
     cursor = draw(layout.body, margin.left, usable, cursor);
     if (!layout.footer) return;
@@ -2333,6 +2517,48 @@ function toggleDebug() {
     }
     document.getElementById('patternSelect').addEventListener('change', safe(onPatternChange, 'onPatternChange'));
     for (const id of ['signatureCheckbox', 'signatureSigner', 'signatureTime', 'signatureStyle']) document.getElementById(id).addEventListener('change', closePDFPreview);
+    for (const id of ['deliveryNoteCheckbox', 'deliveryNoteNumber', 'deliveryNoteDate', 'deliveryNoteAddress', 'deliveryNoteRemark']) {
+        document.getElementById(id).addEventListener(id === 'deliveryNoteCheckbox' || id === 'deliveryNoteDate' ? 'change' : 'input', schedulePreview);
+    }
+    const sidebar = document.getElementById('sidebar');
+    const sidebarResizer = document.getElementById('sidebarResizer');
+    const appLayout = sidebar.parentElement;
+    const SIDEBAR_MIN = 300;
+    const SIDEBAR_MAX = 720;
+    const SIDEBAR_DEFAULT = 460;
+    function setSidebarWidth(width) {
+        const max = Math.min(SIDEBAR_MAX, Math.floor(window.innerWidth * 0.65));
+        const next = Math.round(Math.max(SIDEBAR_MIN, Math.min(max, width)));
+        document.documentElement.style.setProperty('--sidebar-width', next + 'px');
+        sidebarResizer.setAttribute('aria-valuenow', String(next));
+        sidebarResizer.setAttribute('aria-valuemax', String(max));
+    }
+    let resizingSidebar = false;
+    function stopSidebarResize() {
+        resizingSidebar = false;
+        appLayout.classList.remove('resizing');
+    }
+    sidebarResizer.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        resizingSidebar = true;
+        sidebarResizer.setPointerCapture(event.pointerId);
+        appLayout.classList.add('resizing');
+    });
+    sidebarResizer.addEventListener('pointermove', event => {
+        if (!resizingSidebar) return;
+        setSidebarWidth(event.clientX - sidebar.getBoundingClientRect().left);
+    });
+    sidebarResizer.addEventListener('pointerup', stopSidebarResize);
+    sidebarResizer.addEventListener('pointercancel', stopSidebarResize);
+    sidebarResizer.addEventListener('keydown', event => {
+        const step = event.shiftKey ? 50 : 20;
+        const current = sidebar.getBoundingClientRect().width;
+        const widths = { ArrowLeft: current - step, ArrowRight: current + step, Home: SIDEBAR_MIN, End: SIDEBAR_MAX };
+        if (!(event.key in widths)) return;
+        event.preventDefault();
+        setSidebarWidth(widths[event.key]);
+    });
+    sidebarResizer.addEventListener('dblclick', () => setSidebarWidth(SIDEBAR_DEFAULT));
     document.getElementById('configFile').addEventListener('change', importConfig);
     document.getElementById('previewFrame').addEventListener('load', updatePreview);
     document.addEventListener('input', event => event.target.removeAttribute('aria-invalid'));

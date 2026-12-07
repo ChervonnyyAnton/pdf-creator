@@ -11,10 +11,11 @@ const emailAddress = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[
 const placeholders = /\{\{\s*([\w-]+)\s*\}\}/g;
 // Element IDs on the PDF Creator page: a field with one of them could not be shown there.
 export const creatorPageIds = new Set(['addLineItemButton', 'cardLineItems', 'configFile', 'configHelp', 'debugPanel',
-    'debugToggle', 'documentToggles', 'exportPreviewCanvas', 'formContainer', 'generatePDFButton', 'lineItemsContainer',
+    'debugToggle', 'deliveryNoteAddress', 'deliveryNoteCheckbox', 'deliveryNoteDate', 'deliveryNoteNumber', 'deliveryNoteRemark',
+    'documentToggles', 'exportPreviewCanvas', 'formContainer', 'generatePDFButton', 'lineItemsContainer',
     'lineItemsHeader', 'lineItemsTitle', 'main-preview', 'patternSelect', 'pdfPreview', 'pdfPreviewNext', 'pdfPreviewPrev',
     'pdfPreviewStatus', 'pdfPreviewToggle', 'pdfPreviewZoom', 'previewFrame', 'previewWrapper', 'resetFormButton',
-    'showPreviewButton', 'sidebar', 'signatureCheckbox', 'signatureSigner', 'signatureStyle', 'signatureTime', 'signatureWarning', 'toast-container']);
+    'showPreviewButton', 'sidebar', 'sidebarResizer', 'signatureCheckbox', 'signatureSigner', 'signatureStyle', 'signatureTime', 'signatureWarning', 'toast-container']);
 export const templateVersion = 1;
 
 function validateForm(template) {
@@ -347,7 +348,8 @@ export function exportTemplate(template, format = 'json') {
     return serializationFormat(format, 'json') === 'json' ? JSON.stringify(source, null, 2) + '\n' : stringify(source);
 }
 
-const valueKeys = new Set(['fields', 'toggles', 'rows', 'customFields']);
+const valueKeys = new Set(['fields', 'toggles', 'rows', 'customFields', 'deliveryNote']);
+const deliveryNoteKeys = new Set(['number', 'date', 'address', 'remark']);
 const isTextValue = value => value === null || typeof value === 'string';
 const isBoolean = value => typeof value === 'boolean';
 
@@ -360,7 +362,7 @@ function validateEntries(value, path, predicate) {
 
 function normalizeValues(values) {
     if (!isRecord(values) || Object.keys(values).some(key => !valueKeys.has(key))) {
-        throw new Error('Invalid values. Use fields, toggles, rows, or customFields.');
+        throw new Error('Invalid values. Use fields, toggles, rows, customFields, or deliveryNote.');
     }
     if (values.fields !== undefined) validateEntries(values.fields, 'fields', isTextValue);
     if (values.toggles !== undefined) validateEntries(values.toggles, 'toggles', isBoolean);
@@ -371,6 +373,12 @@ function normalizeValues(values) {
     if (values.customFields !== undefined) validateEntries(values.customFields, 'customFields', entries =>
         Array.isArray(entries) && entries.every(entry => isRecord(entry) && Object.entries(entry).every(([key, text]) =>
             (key === 'name' || key === 'value') && isTextValue(text))));
+    if (values.deliveryNote !== undefined) {
+        if (!isRecord(values.deliveryNote)) throw new Error('Invalid values at deliveryNote.');
+        for (const [key, entry] of Object.entries(values.deliveryNote)) {
+            if (!deliveryNoteKeys.has(key) || !isTextValue(entry)) throw new Error('Invalid values at deliveryNote.' + key + '.');
+        }
+    }
     return values;
 }
 
@@ -497,12 +505,23 @@ function collectCustomFields(source, sections, groups) {
 }
 
 export function prepareDocument(rawTemplate = starterTemplate, input = {}, { date = new Date() } = {}) {
-    const { fields = {}, toggles = {}, rows, customFields = {} } = normalizeValues(input);
+    const { fields = {}, toggles = {}, rows, customFields = {}, deliveryNote } = normalizeValues(input);
     const template = compileDocument(validateTemplate(rawTemplate));
     const today = getTodayISO(date);
     const defaults = getDocumentDefaults(template, today);
     forKnownKeys(fields, defaults.fields, 'field');
     forKnownKeys(toggles, defaults.toggles, 'toggle');
+
+    let normalizedDeliveryNote;
+    if (deliveryNote !== undefined) {
+        const number = (deliveryNote.number ?? '').replace(/[\r\n]/g, '').trim();
+        const noteDate = (deliveryNote.date ?? '').replace(/[\r\n]/g, '').trim();
+        const address = (deliveryNote.address ?? '').replace(/\r\n?/g, '\n').trim();
+        const remark = (deliveryNote.remark ?? '').replace(/\r\n?/g, '\n').trim();
+        if (number.length > 100) throw new Error('Delivery note number must be at most 100 characters.');
+        if (noteDate && !checkFieldValue({ type: 'date' }, noteDate)) throw new Error('Check field: Delivery date');
+        normalizedDeliveryNote = { number, date: noteDate, address, remark };
+    }
 
     const data = { fields: Object.create(null), items: [], customFields: collectCustomFields(template.source, template.sections, customFields) };
     for (const section of template.sections) {
@@ -541,7 +560,7 @@ export function prepareDocument(rawTemplate = starterTemplate, input = {}, { dat
         const invalidRow = requireRows && table.invoice ? calcTotals(data.items).invalidRow : -1;
         if (invalidRow >= 0) throw new Error('Invalid amount in row ' + (invalidRow + 1) + ' or amount exceeds the supported range.');
     }
-    return { template, data, toggles: selectedToggles };
+    return { template, data, toggles: selectedToggles, ...(normalizedDeliveryNote ? { deliveryNote: normalizedDeliveryNote } : {}), today };
 }
 
 export function createTemplateCatalog() {

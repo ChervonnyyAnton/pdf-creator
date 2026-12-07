@@ -53,6 +53,6 @@ Field types include `text`, `textarea`, `number`, `date`, `select`, `email` and 
 
 You can nest sections and columns. The header starts on the first page. Short footers sit at the bottom of the last page. Long footers flow onto subsequent pages. Tables can span pages and repeat their column headings.
 
-Switch templates at any time using **Select PDF template**. **Reset form** resets the selected form. Reload the tab to return to the starter invoice.
+Switch templates at any time using **Select PDF template**. **Reset form** resets the selected form. Reload the tab to return to the starter invoice. Use **Delivery note (Lieferschein)** -> **Add Lieferschein page** to append a delivery note page without prices, VAT, or bank details after the main document.
 
 The [browser-agent example](agent/README.md) demonstrates template import, form entry, PDF preview and download.
