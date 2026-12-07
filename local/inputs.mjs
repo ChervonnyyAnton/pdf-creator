@@ -12,7 +12,12 @@ export const valuesSchema = z.strictObject({
     fields: fields.optional(),
     toggles: z.record(id, z.boolean()).optional(),
     rows: z.array(fields).optional(),
-    customFields: z.record(id, z.array(customField)).optional()
+    customFields: z.record(id, z.array(customField)).optional(),
+    // A fake, invalid signature for test data only; see the README.
+    testSignature: z.strictObject({
+        signer: z.string().min(1).max(100),
+        signedAt: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/).optional()
+    }).optional()
 });
 
 export function checkDocumentExtension(filename) {

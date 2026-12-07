@@ -14,7 +14,7 @@ export const creatorPageIds = new Set(['addLineItemButton', 'cardLineItems', 'co
     'debugToggle', 'documentToggles', 'exportPreviewCanvas', 'formContainer', 'generatePDFButton', 'lineItemsContainer',
     'lineItemsHeader', 'lineItemsTitle', 'main-preview', 'patternSelect', 'pdfPreview', 'pdfPreviewNext', 'pdfPreviewPrev',
     'pdfPreviewStatus', 'pdfPreviewToggle', 'pdfPreviewZoom', 'previewFrame', 'previewWrapper', 'resetFormButton',
-    'showPreviewButton', 'sidebar', 'toast-container']);
+    'showPreviewButton', 'sidebar', 'signatureCheckbox', 'signatureSigner', 'signatureTime', 'signatureWarning', 'toast-container']);
 export const templateVersion = 1;
 
 function validateForm(template) {

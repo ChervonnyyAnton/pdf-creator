@@ -7,18 +7,18 @@ PDF Creator accepts the same YAML and JSON templates in the terminal, through MC
 Use Node.js 22 or later on a [platform supported by Playwright Chromium](https://playwright.dev/docs/intro#system-requirements). The initial Linux verification used Chromium on x64. Installing the npm package and browser requires network access. Rendering and validation then work offline.
 
 ```sh
-npm install -g https://github.com/ChervonnyyAnton/pdf-creator/releases/download/creator-v3.0.0/pdf-creator-local-3.0.0.tgz
+npm install -g https://github.com/ChervonnyyAnton/pdf-creator/releases/download/creator-v3.1.0/pdf-creator-local-3.1.0.tgz
 pdf-creator install-browser
 ```
 
-[Release download](https://github.com/ChervonnyyAnton/pdf-creator/releases/tag/creator-v3.0.0)
+[Release download](https://github.com/ChervonnyyAnton/pdf-creator/releases/tag/creator-v3.1.0)
 
 If you are working from a source checkout, build the release archive and install it from the repository root.
 
 ```sh
 npm ci --omit=optional
 npm pack
-npm install -g ./pdf-creator-local-3.0.0.tgz
+npm install -g ./pdf-creator-local-3.1.0.tgz
 pdf-creator install-browser
 ```
 
@@ -63,6 +63,7 @@ rows:
 - Quote numbers and identifiers to retain leading zeroes and exact decimal digits. The values file rejects numeric tokens that cannot be represented precisely. Inline MCP values require strings or `null`.
 - Supplying `rows` replaces starting table rows. Omit it to keep those rows. Use `rows: []` to remove them when permitted by the template.
 - In a template that accepts custom fields for a section called `details`, add them with `customFields: {details: [{name: "Project code", value: "A-10"}]}`.
+- `testSignature: {signer: "Max Mustermann", signedAt: "2026-12-07T10:15:00Z"}` appends a **fake, invalid** signature page: a block in the layout of the Austrian PDF-AS signature block and a PAdES signature made with a published test key. It is for test data only and has no legal effect; see [Test signature](../README.md#test-signature-fake-invalid). Without `signedAt` the signature uses the current time. The same values give the same bytes as the browser.
 
 ## Connect an MCP client
 

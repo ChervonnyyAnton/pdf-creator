@@ -21,7 +21,8 @@ export const releaseFiles = creator ? [
   'assets/DejaVuSans.ttf', 'assets/DejaVuSans-Bold.ttf',
   'assets/jspdf.umd.min.js', 'assets/jspdf.plugin.autotable.min.js',
   'assets/pdf.min.mjs', 'assets/pdf.worker.min.mjs', 'assets/LICENSE-PDF.js',
-  'assets/LICENSE-AutoTable', 'assets/LICENSE-DejaVu', 'assets/LICENSE-jsPDF',
+  'assets/pdf-lib.min.js', 'assets/fontkit.umd.min.js',
+  'assets/LICENSE-AutoTable', 'assets/LICENSE-DejaVu', 'assets/LICENSE-fontkit', 'assets/LICENSE-jsPDF', 'assets/LICENSE-pdf-lib',
 ] : [
   'index.html', 'editor.mjs', 'assets/DejaVuSans.ttf', 'assets/pdf-lib.min.js',
   'assets/fontkit.umd.min.js', 'assets/pdf.min.mjs', 'assets/pdf.worker.min.mjs',

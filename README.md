@@ -15,7 +15,15 @@ Browser agents can follow the same workflow using the UI labels in the browser i
 
 ## Same result everywhere
 
-PDF Creator can be used in five ways: the web app on GitHub Pages, the offline single file, the local CLI, the MCP server for AI agents, and PDF Engine (local GUI, CLI, MCP and `pdf-engine.html`). Only the way you work with it differs. For the same template and values, every one of them produces the same PDF, byte for byte, and the tests check this on every change. One caveat: the browser app formats amounts and dates with the browser's own locale data, so a browser other than Chromium (which the CLI and MCP use) can word a rare locale differently.
+PDF Creator can be used in five ways: the web app on GitHub Pages, the offline single file, the local CLI, the MCP server for AI agents, and PDF Engine (local GUI, CLI, MCP and `pdf-engine.html`; it has no [test signature](#test-signature-fake-invalid)). Only the way you work with it differs. For the same template and values, every one of them produces the same PDF, byte for byte, and the tests check this on every change. One caveat: the browser app formats amounts and dates with the browser's own locale data, so a browser other than Chromium (which the CLI and MCP use) can word a rare locale differently.
+
+## Test signature (fake, invalid)
+
+For test data, PDF Creator can append a signature page with a **fake signature**. It looks like the Austrian PDF-AS signature block produced by [A-Trust PDF Sign](https://www.a-trust.at/pdfsign) with ID Austria (formerly Handy-Signatur): signer, UTC signing time, issuer, serial number, verification note and notice. The PDF also carries a real PAdES signature structure (`ETSI.CAdES.detached`), so signature panels and tools such as `pdfsig` can read it.
+
+**The signature is invalid and has no legal effect.** It is made with a test key that is published in this repository, so anyone can produce it. Its certificate is self-signed and named `MUSTER Testsignatur – UNGÜLTIG`, so validators report it as untrusted. The block says so in German and English and uses a TEST mark instead of any official logo. It is not an electronic signature under eIDAS. Use it only to test software and workflows with test data. For a real signature, use [A-Trust PDF Sign](https://www.a-trust.at/pdfsign) or the [signature services of oesterreich.gv.at](https://www.oesterreich.gv.at/de/landingpages/pdf_signatur_services), and verify signatures at [signaturpruefung.gv.at](https://www.signaturpruefung.gv.at).
+
+Turn on “Add an invalid test signature”, enter a signer and, optionally, a signing time such as `2026-12-07T10:15:00Z`; empty means now. In a values file, use `testSignature: { signer: "Max Mustermann", signedAt: "2026-12-07T10:15:00Z" }`. The browser app, the single file, the CLI and MCP produce the same bytes for the same signing time. PDF Engine does not add test signatures.
 
 ## Offline single file
 
