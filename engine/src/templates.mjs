@@ -10,10 +10,11 @@ const htmlNumber = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const emailAddress = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
 const placeholders = /\{\{\s*([\w-]+)\s*\}\}/g;
 // Element IDs on the PDF Creator page: a field with one of them could not be shown there.
-export const creatorPageIds = new Set(['addLineItemButton', 'cardLineItems', 'configFile', 'configHelp', 'debugPanel',
+export const creatorPageIds = new Set(['addLineItemButton', 'autoTotalsCheckbox', 'cardLineItems', 'configFile', 'configHelp', 'debugPanel',
     'debugToggle', 'deliveryNoteAddress', 'deliveryNoteCheckbox', 'deliveryNoteDate', 'deliveryNoteNumber', 'deliveryNoteRemark',
-    'documentToggles', 'exportPreviewCanvas', 'formContainer', 'generatePDFButton', 'lineItemsContainer',
-    'lineItemsHeader', 'lineItemsTitle', 'main-preview', 'patternSelect', 'pdfPreview', 'pdfPreviewNext', 'pdfPreviewPrev',
+    'documentToggles', 'exportPreviewCanvas', 'formContainer', 'generatePDFButton', 'invoiceCurrency', 'invoiceTotalsControl', 'lineItemsContainer',
+    'lineItemsHeader', 'lineItemsTitle', 'main-preview', 'manualSubtotal', 'manualTax', 'manualTotal', 'manualTotalsFields',
+    'patternSelect', 'pdfPreview', 'pdfPreviewNext', 'pdfPreviewPrev',
     'pdfPreviewStatus', 'pdfPreviewToggle', 'pdfPreviewZoom', 'previewFrame', 'previewWrapper', 'resetFormButton',
     'showPreviewButton', 'sidebar', 'sidebarResizer', 'signatureCheckbox', 'signatureSigner', 'signatureStyle', 'signatureTime', 'signatureWarning', 'toast-container']);
 export const templateVersion = 1;
@@ -88,7 +89,7 @@ function validateForm(template) {
         throw new Error('Field and section IDs must be unique.');
     }
     const table = template.lineItems;
-    if (table.currency !== undefined && !supportsCurrency(table.currency)) {
+    if (table.currency !== undefined && table.currency !== null && table.currency !== '' && !supportsCurrency(table.currency)) {
         throw new Error('Use an ISO currency with two decimal places.');
     }
     if (table.enabled && (!Array.isArray(table.columns) || !table.columns.length || !table.columns.every(validField) ||
@@ -149,7 +150,13 @@ function compileDocument(source) {
         sections,
         page: source.page,
         margin: source.margin,
-        lineItems: table ? { ...table, enabled: true, invoice: table.invoice === true, defaultItems: table.rows } : {}
+        lineItems: table ? {
+            ...table,
+            enabled: true,
+            invoice: table.invoice === true,
+            currency: table.currency === null ? '' : table.currency,
+            defaultItems: table.rows
+        } : {}
     };
 }
 
@@ -225,10 +232,12 @@ function roundDecimalProduct(left, right, places) {
     const exponent = Number(leftExponent) + Number(rightExponent) + places;
     // Very small input can underflow to zero before field validation. Avoid expanding a huge power for it.
     if (leftDigits === '0' || rightDigits === '0' || exponent < -(leftDigits.length + rightDigits.length)) return 0;
+    const negative = String(left).trim().startsWith('-') !== String(right).trim().startsWith('-');
     const coefficient = BigInt(leftDigits) * BigInt(rightDigits);
     const numerator = coefficient * 10n ** BigInt(Math.max(0, exponent));
     const denominator = 10n ** BigInt(Math.max(0, -exponent));
-    return Number((2n * numerator + denominator) / (2n * denominator));
+    const rounded = Number((2n * numerator + denominator) / (2n * denominator));
+    return negative && rounded ? -rounded : rounded;
 }
 
 function hasCentPrecision(price) {
@@ -243,13 +252,13 @@ export function calcTotals(items) {
     let invalidRow = -1;
     const lines = items.map((item, index) => {
         const rate = item.vat?.trim() ? exactDecimalNumber(item.vat) : NaN;
-        const grossScale = item.qty * item.price * 10000;
+        const grossScale = Math.abs(item.qty * item.price) * 10000;
         const price = item.priceDecimal;
-        if (item.qty >= 0 && item.price >= 0 && hasCentPrecision(price) && grossScale <= Number.MAX_SAFE_INTEGER && rate >= 0) {
+        if (item.qty >= 0 && Number.isFinite(item.price) && hasCentPrecision(price) && grossScale <= Number.MAX_SAFE_INTEGER && rate >= 0) {
             // Quantities may have more decimal places than currency, for example 0.001 kg.
             const net = roundDecimalProduct(item.quantityDecimal, price, 2);
-            const tax = net * rate <= Number.MAX_SAFE_INTEGER ? roundDecimalProduct(net, rate, -2) : Infinity;
-            if (netCents + taxCents + net + tax < 2 ** 46 * 100) {
+            const tax = Math.abs(net) * rate <= Number.MAX_SAFE_INTEGER ? roundDecimalProduct(net, rate, -2) : Infinity;
+            if (Math.abs(netCents + taxCents + net + tax) < 2 ** 46 * 100) {
                 taxes.set(rate, (taxes.get(rate) || 0) + tax);
                 netCents += net;
                 taxCents += tax;
@@ -267,8 +276,8 @@ export function calcTotals(items) {
     };
 }
 
-export function fmtMoney(n, { source, lineItems }) {
-    return formatCurrency(n, source.locale, lineItems.currency);
+export function fmtMoney(n, { source, lineItems }, currency = lineItems.currency ?? 'EUR') {
+    return formatCurrency(n, source.locale, currency);
 }
 
 export function fmtDate(dateStr, locale) {
@@ -348,8 +357,9 @@ export function exportTemplate(template, format = 'json') {
     return serializationFormat(format, 'json') === 'json' ? JSON.stringify(source, null, 2) + '\n' : stringify(source);
 }
 
-const valueKeys = new Set(['fields', 'toggles', 'rows', 'customFields', 'deliveryNote']);
+const valueKeys = new Set(['fields', 'toggles', 'rows', 'customFields', 'deliveryNote', 'totals', 'currency']);
 const deliveryNoteKeys = new Set(['number', 'date', 'address', 'remark']);
+const totalsKeys = new Set(['subtotal', 'tax', 'total']);
 const isTextValue = value => value === null || typeof value === 'string';
 const isBoolean = value => typeof value === 'boolean';
 
@@ -362,8 +372,9 @@ function validateEntries(value, path, predicate) {
 
 function normalizeValues(values) {
     if (!isRecord(values) || Object.keys(values).some(key => !valueKeys.has(key))) {
-        throw new Error('Invalid values. Use fields, toggles, rows, customFields, or deliveryNote.');
+        throw new Error('Invalid values. Use fields, toggles, rows, customFields, deliveryNote, totals, or currency.');
     }
+    if (values.currency !== undefined && !isTextValue(values.currency)) throw new Error('Invalid values at currency.');
     if (values.fields !== undefined) validateEntries(values.fields, 'fields', isTextValue);
     if (values.toggles !== undefined) validateEntries(values.toggles, 'toggles', isBoolean);
     if (values.rows !== undefined) {
@@ -377,6 +388,12 @@ function normalizeValues(values) {
         if (!isRecord(values.deliveryNote)) throw new Error('Invalid values at deliveryNote.');
         for (const [key, entry] of Object.entries(values.deliveryNote)) {
             if (!deliveryNoteKeys.has(key) || !isTextValue(entry)) throw new Error('Invalid values at deliveryNote.' + key + '.');
+        }
+    }
+    if (values.totals !== undefined) {
+        if (!isRecord(values.totals)) throw new Error('Invalid values at totals.');
+        for (const [key, entry] of Object.entries(values.totals)) {
+            if (!totalsKeys.has(key) || !isTextValue(entry)) throw new Error('Invalid values at totals.' + key + '.');
         }
     }
     return values;
@@ -416,7 +433,7 @@ function inputText(field, value) {
     return (field.type === 'textarea' ? text.replace(/\r\n?/g, '\n') : text.replace(/[\r\n]/g, '')).trim();
 }
 
-function checkFieldValue(field, value, { invoiceMoney = false } = {}) {
+function checkFieldValue(field, value, { invoiceMoney = false, allowNegative = false } = {}) {
     if (!value) return !field.required;
     if (field.validation && !new RegExp(field.validation).test(value)) return false;
     switch (field.type) {
@@ -432,7 +449,7 @@ function checkFieldValue(field, value, { invoiceMoney = false } = {}) {
         case 'number': {
             if (!htmlNumber.test(value)) return false;
             const number = Number(value);
-            const min = field.min ?? (invoiceMoney ? 0 : undefined);
+            const min = field.min ?? (invoiceMoney && !allowNegative ? 0 : undefined);
             const max = field.max;
             if (!Number.isFinite(number) || min !== undefined && number < Number(min) ||
                 max !== undefined && number > Number(max)) return false;
@@ -466,7 +483,7 @@ function invoiceItem(row) {
 
 export function rowHasInvalidMoney(item) {
     return !Number.isFinite(item.qty) || item.qty <= 0 || !Number.isFinite(item.price) ||
-        item.price < 0 || !item.vat || calcTotals([item]).invalidRow >= 0;
+        !item.vat || calcTotals([item]).invalidRow >= 0;
 }
 
 export function invoiceDownloadName(template, data) {
@@ -505,7 +522,7 @@ function collectCustomFields(source, sections, groups) {
 }
 
 export function prepareDocument(rawTemplate = starterTemplate, input = {}, { date = new Date() } = {}) {
-    const { fields = {}, toggles = {}, rows, customFields = {}, deliveryNote } = normalizeValues(input);
+    const { fields = {}, toggles = {}, rows, customFields = {}, deliveryNote, totals, currency } = normalizeValues(input);
     const template = compileDocument(validateTemplate(rawTemplate));
     const today = getTodayISO(date);
     const defaults = getDocumentDefaults(template, today);
@@ -535,6 +552,12 @@ export function prepareDocument(rawTemplate = starterTemplate, input = {}, { dat
 
     const selectedToggles = new Map(Object.entries({ ...defaults.toggles, ...toggles }));
     const table = template.lineItems;
+    if (currency !== undefined && !table.invoice) throw new Error('Currency requires an invoice table.');
+    const resolvedCurrency = currency === undefined ? (table.currency ?? 'EUR') : (currency ?? '');
+    if (table.invoice && resolvedCurrency !== '' && !supportsCurrency(resolvedCurrency)) {
+        throw new Error('Use an ISO currency with two decimal places.');
+    }
+    if (table.invoice) data.currency = resolvedCurrency;
     if (rows !== undefined && !table.enabled) throw new Error('The template has no table for rows.');
     const requireRows = activeTableBlock(template.source.layout, data.fields, selectedToggles);
     const rawRows = rows ?? table.defaultItems ?? [];
@@ -548,17 +571,33 @@ export function prepareDocument(rawTemplate = starterTemplate, input = {}, { dat
                 rows !== undefined && Object.hasOwn(row, column.id) ? row[column.id] : initial[column.id]
             )]));
             if (requireRows && table.columns.some(column => !checkFieldValue(column, values[column.id], {
-                invoiceMoney: table.invoice && ['qty', 'price'].includes(column.id)
+                invoiceMoney: table.invoice && ['qty', 'price'].includes(column.id),
+                allowNegative: table.invoice && column.id === 'price'
             }))) throw new Error('Check row ' + (index + 1) + '.');
             const item = table.invoice ? invoiceItem(values) : values;
             if (requireRows && table.invoice && (!item.desc || !Number.isFinite(item.qty) || item.qty <= 0 ||
-                !Number.isFinite(item.price) || item.price < 0 || !item.vat || !Number.isFinite(Number(item.vat)))) {
+                !Number.isFinite(item.price) || !item.vat || !Number.isFinite(Number(item.vat)))) {
                 throw new Error('Check row ' + (index + 1) + '.');
             }
             data.items.push(item);
         }
         const invalidRow = requireRows && table.invoice ? calcTotals(data.items).invalidRow : -1;
         if (invalidRow >= 0) throw new Error('Invalid amount in row ' + (invalidRow + 1) + ' or amount exceeds the supported range.');
+    }
+    if (totals !== undefined) {
+        if (!table.invoice) throw new Error('Manual totals require an invoice table.');
+        const normalizedTotals = Object.create(null);
+        for (const key of totalsKeys) {
+            if (!Object.hasOwn(totals, key)) continue;
+            const text = (totals[key] ?? '').trim();
+            if (!text) continue;
+            const value = exactDecimalNumber(text);
+            if (!Number.isFinite(value) || !hasCentPrecision(text) || Math.abs(value) >= 2 ** 46) {
+                throw new Error('Invalid manual total.');
+            }
+            normalizedTotals[key] = value || 0;
+        }
+        data.totals = normalizedTotals;
     }
     return { template, data, toggles: selectedToggles, ...(normalizedDeliveryNote ? { deliveryNote: normalizedDeliveryNote } : {}), today };
 }

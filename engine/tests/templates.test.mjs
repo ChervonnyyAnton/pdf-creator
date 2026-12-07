@@ -229,3 +229,51 @@ test('deliveryNote values normalize and reject invalid keys, dates and long numb
     assert.throws(() => prepareDocument(starterTemplate, { deliveryNote: { number: 'x'.repeat(101) } }), /at most 100 characters/);
     assert.throws(() => prepareDocument(starterTemplate, { deliveryNote: { date: '2026-02-30' } }), /Check field: Delivery date/);
 });
+
+test('invoices allow negative unit prices for credit notes and validate manual totals overrides', () => {
+    const halfCent = prepareDocument(starterTemplate, {
+        rows: [{ desc: 'Gutschrift', qty: '1.5', unit: 'Stk', price: '-0.01', vat: '20' }]
+    });
+    assert.equal(calcTotals(halfCent.data.items).subtotal, -0.02);
+    assert.equal(calcTotals(halfCent.data.items).total, -0.02);
+
+    const zeroed = prepareDocument(starterTemplate, {
+        rows: [
+            { desc: 'Positiv', qty: '1', unit: 'Stk', price: '10.00', vat: '0' },
+            { desc: 'Storno', qty: '1', unit: 'Stk', price: '-10.00', vat: '0' }
+        ]
+    });
+    const zeroTotals = calcTotals(zeroed.data.items);
+    assert.equal(Object.is(zeroTotals.subtotal, -0), false);
+    assert.equal(Object.is(zeroTotals.taxes[0][1], -0), false);
+    assert.equal(Object.is(zeroTotals.total, -0), false);
+
+    assert.throws(() => prepareDocument(starterTemplate, { rows: [{ desc: 'Bad qty', qty: '-1', unit: 'Stk', price: '-10.00', vat: '20' }] }), /Check row 1/);
+    assert.throws(() => prepareDocument(starterTemplate, { rows: [{ desc: 'Bad cent', qty: '1', unit: 'Stk', price: '-12.345', vat: '20' }] }), /Check row 1/);
+
+    const withTotals = prepareDocument(starterTemplate, {
+        rows: [{ desc: 'Gutschrift', qty: '2', unit: 'Stk', price: '-50.00', vat: '20' }],
+        totals: { subtotal: '-95.00', tax: '-19.00', total: '-114.00' }
+    });
+    assert.deepEqual({ ...withTotals.data.totals }, { subtotal: -95, tax: -19, total: -114 });
+
+    const partialTotals = prepareDocument(starterTemplate, { totals: { total: '119.00' } });
+    assert.deepEqual({ ...partialTotals.data.totals }, { total: 119 });
+
+    assert.throws(() => parseValues('totals: []'), /Invalid values at totals/);
+    assert.throws(() => parseValues('totals: { extra: "1.00" }'), /Invalid values at totals\.extra/);
+    assert.throws(() => parseValues('totals: { subtotal: true }'), /Invalid values at totals\.subtotal/);
+    assert.throws(() => prepareDocument(starterTemplate, { totals: { subtotal: '12.345' } }), /Invalid manual total/);
+    assert.throws(() => prepareDocument(starterTemplate, { totals: { tax: '1e16' } }), /Invalid manual total/);
+    assert.throws(() => prepareDocument(record, { fields: { serial: 'SN-1' }, totals: { total: '10.00' } }), /Manual totals require an invoice table/);
+
+    assert.equal(prepareDocument(starterTemplate).data.currency, 'EUR');
+    assert.equal(prepareDocument(starterTemplate, { currency: 'USD' }).data.currency, 'USD');
+    assert.equal(prepareDocument(starterTemplate, { currency: '' }).data.currency, '');
+    assert.equal(prepareDocument(starterTemplate, { currency: null }).data.currency, '');
+    assert.equal(prepareDocument({ ...starterTemplate, table: { ...starterTemplate.table, currency: null } }).data.currency, '');
+    assert.throws(() => parseValues('currency: true'), /Invalid values at currency/);
+    assert.throws(() => prepareDocument(starterTemplate, { currency: 1 }), /Invalid values at currency/);
+    assert.throws(() => prepareDocument(starterTemplate, { currency: 'JPY' }), /two decimal places/);
+    assert.throws(() => prepareDocument(record, { fields: { serial: 'SN-1' }, currency: 'USD' }), /Currency requires an invoice table/);
+});

@@ -277,6 +277,11 @@
             justify-content: center;
         }
         .remove-item:hover { background: var(--danger-light); }
+        .invoice-totals-control { margin-top: 0.75rem; padding-top: 0.6rem; border-top: 1px solid var(--border); }
+        .manual-totals-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.4rem; }
+        .manual-totals-fields[hidden] { display: none; }
+        .manual-totals-fields .form-group { margin-bottom: 0; }
+        .manual-totals-fields input { padding: 0.35rem 0.4rem; font-size: 0.8rem; }
 
         /* ── Buttons ────────────────────────────────────── */
         .btn {
@@ -592,6 +597,30 @@
                 <button class="btn btn-outline btn-sm btn-full" id="addLineItemButton" style="margin-top:0.5rem;">
                     + Add row
                 </button>
+                <div id="invoiceTotalsControl" class="invoice-totals-control" hidden>
+                    <div class="form-group" style="margin-bottom:0.45rem;">
+                        <label for="invoiceCurrency">Currency</label>
+                        <select id="invoiceCurrency"></select>
+                    </div>
+                    <label class="signature-checkbox">
+                        <input type="checkbox" id="autoTotalsCheckbox" checked>
+                        <span>Calculate totals automatically</span>
+                    </label>
+                    <div id="manualTotalsFields" class="manual-totals-fields" hidden>
+                        <div class="form-group">
+                            <label for="manualSubtotal">Subtotal</label>
+                            <input type="number" id="manualSubtotal" step="0.01" placeholder="Auto">
+                        </div>
+                        <div class="form-group">
+                            <label for="manualTax">VAT</label>
+                            <input type="number" id="manualTax" step="0.01" placeholder="Auto">
+                        </div>
+                        <div class="form-group">
+                            <label for="manualTotal">Grand total</label>
+                            <input type="number" id="manualTotal" step="0.01" placeholder="Auto">
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Delivery note (Lieferschein) -->
@@ -718,10 +747,22 @@ const esc = function(s) {
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 };
 
-const fmtMoney = function(n, { source, lineItems }) {
-    var num = parseFloat(n);
-    if (isNaN(num)) num = 0;
-    return num.toLocaleString(source.locale ?? 'de-AT', { style: 'currency', currency: lineItems.currency ?? 'EUR' });
+const COMMON_CURRENCIES = ['EUR', 'USD', 'CHF', 'GBP', 'PLN', 'CZK', 'SEK', 'NOK', 'DKK', 'CAD', 'AUD', 'UAH'];
+
+function isTwoDecimalCurrency(code) {
+    return typeof code === 'string' && Intl.supportedValuesOf('currency').includes(code) &&
+        new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits === 2;
+}
+
+const fmtMoney = function(n, { source }, currency) {
+    const num = Number(n) || 0;
+    const locale = source.locale ?? 'de-AT';
+    if (!currency) {
+        const parts = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' }).formatToParts(Math.abs(num));
+        return (num < 0 ? '-' : '') + parts.filter(part => ['integer', 'group', 'decimal', 'fraction'].includes(part.type))
+            .map(part => part.value).join('');
+    }
+    return num.toLocaleString(locale, { style: 'currency', currency });
 };
 
 const fmtDate = function(dateStr, locale) {
@@ -891,8 +932,7 @@ function validateForm(template, originalTable) {
         throw new Error('Field and section IDs must be unique.');
     }
     const table = template.lineItems;
-    if (table.currency !== undefined && (typeof table.currency !== 'string' || !Intl.supportedValuesOf('currency').includes(table.currency) ||
-        new Intl.NumberFormat('en', { style: 'currency', currency: table.currency }).resolvedOptions().maximumFractionDigits !== 2)) {
+    if (table.currency !== undefined && table.currency !== null && table.currency !== '' && !isTwoDecimalCurrency(table.currency)) {
         throw new Error('Use an ISO currency with two decimal places.');
     }
     if (table.enabled && (!Array.isArray(table.columns) || !table.columns.length || !table.columns.every(validField) ||
@@ -1029,6 +1069,14 @@ function generateForm(draft) {
         document.getElementById('lineItemsContainer').replaceChildren();
         lineItemsCard.style.display = 'none';
     }
+    const autoTotals = document.getElementById('autoTotalsCheckbox');
+    document.getElementById('invoiceTotalsControl').hidden = !lineItemsConfig?.invoice;
+    document.getElementById('invoiceCurrency').value = draft ? draft.currency : (lineItemsConfig.currency ?? 'EUR');
+    autoTotals.checked = draft ? draft.autoTotals : true;
+    document.getElementById('manualTotalsFields').hidden = autoTotals.checked;
+    ['manualSubtotal', 'manualTax', 'manualTotal'].forEach((id, index) => {
+        document.getElementById(id).value = draft ? draft.manualTotals[index] : '';
+    });
 
     if (draft) {
         for (const input of container.querySelectorAll('.form-group [id]')) {
@@ -1184,10 +1232,8 @@ function addLineItem(item) {
             }
             input.value = value ?? '';
         }
-        if (invoice && ['price', 'qty'].includes(column.id)) {
-            input.min = column.min ?? '0';
-            input.step = column.step ?? '0.01';
-        }
+        if (invoice && column.id === 'qty') input.min = column.min ?? '0';
+        if (invoice && ['price', 'qty'].includes(column.id)) input.step = column.step ?? '0.01';
         row.appendChild(cell);
     }
 
@@ -1300,7 +1346,39 @@ function collectFormData(template) {
         quantityDecimal: item.qty ?? '',
         priceDecimal: item.price ?? ''
     })) : inputRows;
-    return { fields, items, customFields };
+    return { fields, items, customFields, totals: readManualTotals(template), currency: document.getElementById('invoiceCurrency').value };
+}
+
+function parseManualAmount(input) {
+    if (input.validity.badInput) return null;
+    const text = input.value.trim();
+    if (!text) return undefined;
+    const value = exactDecimalNumber(text);
+    if (!Number.isFinite(value) || !hasCentPrecision(text) || Math.abs(value) >= 2 ** 46) return null;
+    return value || 0;
+}
+
+function readManualTotals(template) {
+    if (!template.lineItems.invoice || document.getElementById('autoTotalsCheckbox').checked) return null;
+    return {
+        subtotal: parseManualAmount(document.getElementById('manualSubtotal')),
+        tax: parseManualAmount(document.getElementById('manualTax')),
+        total: parseManualAmount(document.getElementById('manualTotal'))
+    };
+}
+
+function toggleAutoTotals() {
+    const auto = document.getElementById('autoTotalsCheckbox').checked;
+    document.getElementById('manualTotalsFields').hidden = auto;
+    if (!auto) {
+        const totals = calcTotals(collectFormData(activeTemplate()).items);
+        const taxSum = totals.taxes.reduce((sum, [, amount]) => sum + amount, 0);
+        const defaults = totals.invalidRow < 0 ? [totals.subtotal.toFixed(2), taxSum.toFixed(2), totals.total.toFixed(2)] : ['', '', ''];
+        ['manualSubtotal', 'manualTax', 'manualTotal'].forEach((id, index) => {
+            document.getElementById(id).value = defaults[index];
+        });
+    }
+    schedulePreview();
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -1326,7 +1404,10 @@ function rememberDraft() {
     drafts.set(renderedPattern, {
         fields, custom, openSections,
         toggles: readDocumentToggles(),
-        items: JSON.stringify(items) === itemContainer.dataset.defaults ? undefined : items
+        items: JSON.stringify(items) === itemContainer.dataset.defaults ? undefined : items,
+        autoTotals: document.getElementById('autoTotalsCheckbox').checked,
+        manualTotals: ['manualSubtotal', 'manualTax', 'manualTotal'].map(id => document.getElementById(id).value),
+        currency: document.getElementById('invoiceCurrency').value
     });
 }
 
@@ -1432,16 +1513,16 @@ function numeric(table, index) {
     return table.right?.includes(index) ? ' class="number"' : '';
 }
 
-function invoiceTable(template, items, totals, columns, labels) {
+function invoiceTable(template, items, totals, columns, labels, currency) {
     const headers = [labels.position ?? 'No.', ...columns.map(column => column.heading ?? column.label), labels.lineTotal ?? 'Total'];
     const rows = items.map((item, index) => {
         const line = totals.lines[index];
         const cells = columns.map(column => {
-            if (column.id === 'price') return fmtMoney(item.price, template);
+            if (column.id === 'price') return fmtMoney(item.price, template, currency);
             if (column.id === 'vat') return Number.isFinite(line.rate) ? line.rate + '%' : '—';
             return item[column.id] ?? '';
         });
-        return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template)];
+        return [index + 1, ...cells, line.gross === null ? '—' : fmtMoney(line.gross, template, currency)];
     });
     // Numbers line up on the right, as in the draft.
     const right = [0, ...columns.flatMap((column, index) => ['qty', 'price'].includes(column.id) ? [index + 1] : []), headers.length - 1];
@@ -1468,10 +1549,12 @@ function roundDecimalProduct(left, right, places) {
     const exponent = Number(leftExponent) + Number(rightExponent) + places;
     // Very small input can underflow to zero before field validation. Avoid expanding a huge power for it.
     if (leftDigits === '0' || rightDigits === '0' || exponent < -(leftDigits.length + rightDigits.length)) return 0;
+    const negative = String(left).trim().startsWith('-') !== String(right).trim().startsWith('-');
     const coefficient = BigInt(leftDigits) * BigInt(rightDigits);
     const numerator = coefficient * 10n ** BigInt(Math.max(0, exponent));
     const denominator = 10n ** BigInt(Math.max(0, -exponent));
-    return Number((2n * numerator + denominator) / (2n * denominator));
+    const rounded = Number((2n * numerator + denominator) / (2n * denominator));
+    return negative && rounded ? -rounded : rounded;
 }
 
 function hasCentPrecision(price) {
@@ -1486,13 +1569,13 @@ function calcTotals(items) {
     let invalidRow = -1;
     const lines = items.map((item, index) => {
         const rate = item.vat?.trim() ? exactDecimalNumber(item.vat) : NaN;
-        const grossScale = item.qty * item.price * 10000;
+        const grossScale = Math.abs(item.qty * item.price) * 10000;
         const price = item.priceDecimal;
-        if (item.qty >= 0 && item.price >= 0 && hasCentPrecision(price) && grossScale <= Number.MAX_SAFE_INTEGER && rate >= 0) {
+        if (item.qty >= 0 && Number.isFinite(item.price) && hasCentPrecision(price) && grossScale <= Number.MAX_SAFE_INTEGER && rate >= 0) {
             // Quantities may have more decimal places than currency, for example 0.001 kg.
             const net = roundDecimalProduct(item.quantityDecimal, price, 2);
-            const tax = net * rate <= Number.MAX_SAFE_INTEGER ? roundDecimalProduct(net, rate, -2) : Infinity;
-            if (netCents + taxCents + net + tax < 2 ** 46 * 100) {
+            const tax = Math.abs(net) * rate <= Number.MAX_SAFE_INTEGER ? roundDecimalProduct(net, rate, -2) : Infinity;
+            if (Math.abs(netCents + taxCents + net + tax) < 2 ** 46 * 100) {
                 taxes.set(rate, (taxes.get(rate) || 0) + tax);
                 netCents += net;
                 taxCents += tax;
@@ -1887,7 +1970,7 @@ async function buildPDF() {
         const invalid = data.items.findIndex((item, index) => inputs[index].querySelector(':invalid') ||
             (!table.invoice && table.columns.some(col => col.required && !item[col.id])) ||
             (table.invoice && (!item.desc || !Number.isFinite(item.qty) || item.qty <= 0 ||
-                !Number.isFinite(item.price) || item.price < 0 || !item.vat || !Number.isFinite(Number(item.vat)))) ||
+                !Number.isFinite(item.price) || !item.vat || !Number.isFinite(Number(item.vat)))) ||
             table.columns.some(col => col.validation && item[col.id] && !new RegExp(col.validation).test(item[col.id])));
         if (invalid !== -1) {
             showToast('Check row ' + (invalid + 1) + '.', 'error');
@@ -1898,6 +1981,14 @@ async function buildPDF() {
         if (invalidRow >= 0) {
             showToast('Invalid amount in row ' + (invalidRow + 1) + ' or amount exceeds the supported range.', 'error');
             inputs[invalidRow].querySelector('input').focus();
+            return;
+        }
+        const manualError = table.invoice && data.totals &&
+            [['subtotal', 'manualSubtotal'], ['tax', 'manualTax'], ['total', 'manualTotal']]
+                .find(([key]) => data.totals[key] === null);
+        if (manualError) {
+            showToast('Invalid manual total.', 'error');
+            focusInvalid(document.getElementById(manualError[1]));
             return;
         }
     }
@@ -1983,7 +2074,13 @@ function compileDocument(source) {
         sections,
         page: source.page,
         margin: source.margin,
-        lineItems: table ? { ...table, enabled: true, invoice: table.invoice === true, defaultItems: table.rows } : {}
+        lineItems: table ? {
+            ...table,
+            enabled: true,
+            invoice: table.invoice === true,
+            currency: table.currency === null ? '' : table.currency,
+            defaultItems: table.rows
+        } : {}
     };
 }
 
@@ -2162,18 +2259,26 @@ function resolveDocumentLayout(template, data) {
             return sections.length ? { sections } : null;
         }
         if (node.table) {
-            const grid = totals ? invoiceTable(template, items, totals, columns, labels) : {
+            const grid = totals ? invoiceTable(template, items, totals, columns, labels, data.currency) : {
                 headers: columns.map(column => column.heading ?? column.label),
                 rows: items.map(item => columns.map(column => column.options?.find(option =>
                     String(option.value) === item[column.id])?.label ?? item[column.id]))
             };
             return { table: grid };
         }
-        if (node.totals) return { invoiceTotals: true, sections: [
-            { text: (labels.subtotal ?? 'Subtotal') + ': ' + fmtMoney(totals.subtotal, template), align: node.align, singleLine },
-            ...totals.taxes.map(([rate, amount]) => ({ text: (labels.tax ?? 'VAT') + ' (' + rate + '%): ' + fmtMoney(amount, template), align: node.align, singleLine })),
-            { text: (labels.total ?? 'Grand total') + ': ' + fmtMoney(totals.total, template), style: 'label', align: node.align, singleLine }
-        ] };
+        if (node.totals) {
+            const manual = data.totals;
+            const taxLabel = labels.tax ?? 'VAT';
+            const amount = (value, fallback) => value === null ? '—' : fmtMoney(value ?? fallback, template, data.currency);
+            const taxLines = manual?.tax !== undefined
+                ? [{ text: taxLabel + ': ' + (manual.tax === null ? '—' : fmtMoney(manual.tax, template, data.currency)), align: node.align, singleLine }]
+                : totals.taxes.map(([rate, tax]) => ({ text: taxLabel + ' (' + rate + '%): ' + fmtMoney(tax, template, data.currency), align: node.align, singleLine }));
+            return { invoiceTotals: true, sections: [
+                { text: (labels.subtotal ?? 'Subtotal') + ': ' + amount(manual?.subtotal, totals.subtotal), align: node.align, singleLine },
+                ...taxLines,
+                { text: (labels.total ?? 'Grand total') + ': ' + amount(manual?.total, totals.total), style: 'label', align: node.align, singleLine }
+            ] };
+        }
         if (node.customFields) return data.customFields.length ? { sections: data.customFields.map(field => ({
             text: field.name + ': ' + field.value, style: 'small', singleLine
         })) } : null;
@@ -2517,6 +2622,20 @@ function toggleDebug() {
     }
     document.getElementById('patternSelect').addEventListener('change', safe(onPatternChange, 'onPatternChange'));
     for (const id of ['signatureCheckbox', 'signatureSigner', 'signatureTime', 'signatureStyle']) document.getElementById(id).addEventListener('change', closePDFPreview);
+    const currencySelect = document.getElementById('invoiceCurrency');
+    const availableCurrencies = Intl.supportedValuesOf('currency').filter(isTwoDecimalCurrency);
+    for (const [value, label] of [
+        ['', 'No currency'],
+        ...COMMON_CURRENCIES.filter(code => availableCurrencies.includes(code)).map(code => [code, code]),
+        ...availableCurrencies.filter(code => !COMMON_CURRENCIES.includes(code)).map(code => [code, code])
+    ]) {
+        currencySelect.add(new Option(label, value));
+    }
+    currencySelect.addEventListener('change', schedulePreview);
+    document.getElementById('autoTotalsCheckbox').addEventListener('change', safe(toggleAutoTotals, 'toggleAutoTotals'));
+    for (const id of ['manualSubtotal', 'manualTax', 'manualTotal']) {
+        document.getElementById(id).addEventListener('input', schedulePreview);
+    }
     for (const id of ['deliveryNoteCheckbox', 'deliveryNoteNumber', 'deliveryNoteDate', 'deliveryNoteAddress', 'deliveryNoteRemark']) {
         document.getElementById(id).addEventListener(id === 'deliveryNoteCheckbox' || id === 'deliveryNoteDate' ? 'change' : 'input', schedulePreview);
     }

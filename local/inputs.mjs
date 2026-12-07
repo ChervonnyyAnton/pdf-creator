@@ -25,7 +25,13 @@ export const valuesSchema = z.strictObject({
         date: textValue.optional(),
         address: textValue.optional(),
         remark: textValue.optional()
-    }).optional()
+    }).optional(),
+    totals: z.strictObject({
+        subtotal: textValue.optional(),
+        tax: textValue.optional(),
+        total: textValue.optional()
+    }).optional(),
+    currency: textValue.optional()
 });
 
 export function checkDocumentExtension(filename) {

@@ -1,0 +1,13 @@
+fields:
+  invNumber: "GS-2026-01"
+  invDate: "2026-12-10"
+rows:
+  - desc: "Gutschrift Rücksendung"
+    qty: "2"
+    unit: "Stk"
+    price: "-50.00"
+    vat: "20"
+totals:
+  subtotal: "-95.00"
+  tax: "-19.00"
+  total: "-114.00"

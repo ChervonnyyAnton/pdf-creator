@@ -256,3 +256,80 @@ test('a delivery note from the values file matches the browser form and PDF Engi
     await assert.rejects(createDocument({ values: { deliveryNote: { date: 'invalid' } }, outputPath: join(dir, 'bad.pdf') }),
         /Invalid value for delivery note date/);
 });
+
+test('a credit note with negative price and manual totals matches the browser and PDF Engine byte for byte', { timeout: 60_000 }, async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-credit-note-'));
+    t.after(() => rm(dir, { force: true, recursive: true }));
+    const fixtures = new URL('../engine/tests/fixtures/credit-note/', import.meta.url);
+    const outputPath = join(dir, 'credit-note.pdf');
+    await createDocument({ valuesPath: new URL('values.yaml', fixtures).pathname, outputPath });
+
+    const browser = await withLocalPage(async page => {
+        await page.locator('#patternSelect option').first().waitFor({ state: 'attached' });
+        await page.locator('#invNumber').fill('GS-2026-01');
+        await page.locator('#invDate').fill('2026-12-10');
+        await page.locator('[data-column="desc"]').first().fill('Gutschrift Rücksendung');
+        await page.locator('[data-column="qty"]').first().fill('2');
+        await page.locator('[data-column="price"]').first().fill('-50.00');
+        await page.locator('[data-column="vat"]').first().selectOption('20');
+        await page.locator('#autoTotalsCheckbox').uncheck();
+        await page.locator('#manualSubtotal').fill('-95.00');
+        await page.locator('#manualTax').fill('-19.00');
+        await page.locator('#manualTotal').fill('-114.00');
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+        ]);
+        return readFile(await download.path());
+    });
+    const reference = await readFile(new URL('credit-note.pdf', fixtures));
+    assert.deepEqual(await readFile(outputPath), browser);
+    assert.deepEqual(browser, reference);
+
+    const autoOnlyPath = join(dir, 'credit-auto.pdf');
+    await createDocument({
+        values: {
+            fields: { invDate: '2026-12-10' },
+            rows: [{ desc: 'Gutschrift auto', qty: '1', unit: 'Stk', price: '-30.00', vat: '20' }]
+        },
+        outputPath: autoOnlyPath
+    });
+    assert.ok((await readFile(autoOnlyPath)).length > 0);
+    await assert.rejects(createDocument({
+        values: { totals: { subtotal: '12.345' } },
+        outputPath: join(dir, 'bad-total.pdf')
+    }), /Invalid manual total|Check/);
+
+    const noCurrencyPath = join(dir, 'no-currency.pdf');
+    await createDocument({ valuesPath: new URL('no-currency-values.yaml', fixtures).pathname, outputPath: noCurrencyPath });
+    const noCurrencyBrowser = await withLocalPage(async page => {
+        await page.locator('#patternSelect option').first().waitFor({ state: 'attached' });
+        await page.locator('#invNumber').fill('GS-NC-01');
+        await page.locator('#invDate').fill('2026-12-10');
+        await page.locator('#invoiceCurrency').selectOption('');
+        await page.locator('[data-column="desc"]').first().fill('Gutschrift ohne Währung');
+        await page.locator('[data-column="qty"]').first().fill('2');
+        await page.locator('[data-column="price"]').first().fill('-50.00');
+        await page.locator('[data-column="vat"]').first().selectOption('20');
+        await page.locator('#addLineItemButton').click();
+        const row2 = page.locator('.line-item').nth(1);
+        await row2.locator('[data-column="desc"]').fill('Zuschlag');
+        await row2.locator('[data-column="qty"]').fill('1');
+        await row2.locator('[data-column="unit"]').selectOption('Stk');
+        await row2.locator('[data-column="price"]').fill('10.00');
+        await row2.locator('[data-column="vat"]').selectOption('20');
+        const [download] = await Promise.all([
+            page.waitForEvent('download'),
+            page.getByRole('button', { name: 'Download PDF', exact: true }).click()
+        ]);
+        return readFile(await download.path());
+    });
+    const noCurrencyReference = await readFile(new URL('no-currency.pdf', fixtures));
+    assert.deepEqual(await readFile(noCurrencyPath), noCurrencyBrowser);
+    assert.deepEqual(noCurrencyBrowser, noCurrencyReference);
+
+    await assert.rejects(createDocument({
+        values: { currency: 'JPY' },
+        outputPath: join(dir, 'bad-currency.pdf')
+    }), /two decimal places/);
+});

@@ -10,7 +10,7 @@
 
 ## Browser controls
 
-- Creation starts in **Create**. Use **Load template (YAML or JSON)** and **Selected template**. Match form labels to the template. The same template can be selected again during the page session. Optionally enable **Add Lieferschein page** under **Delivery note (Lieferschein)** to append an Austrian delivery note page without prices or payment details.
+- Creation starts in **Create**. Use **Load template (YAML or JSON)** and **Selected template**. Match form labels to the template. The same template can be selected again during the page session. On invoice templates, net unit prices may be negative for credit notes (Gutschrift), **Currency** under **Invoice totals** selects any two-decimal ISO currency or **No currency** to omit currency symbols, and unchecking **Calculate totals automatically** lets you override **Subtotal**, **VAT**, and **Grand total**. Optionally enable **Add Lieferschein page** under **Delivery note (Lieferschein)** to append an Austrian delivery note page without prices or payment details.
 - Editing starts in **Edit**. Use **Choose PDF**, then select **Tool** and **Place on page**, or use **Enter position by percentage**. For a rectangle or ellipse, use **Fill shape** and **Fill color** to color its interior. Use **Rotate 90°**, **Undo**, and **Page disclaimer** as needed.
 - **Update preview** renders the output PDF. Use **Previous page**, **Next page**, and **Preview zoom** to inspect it. **Download PDF** saves the current output.
 - A configured hosted workspace may include **Private templates**. **Save current template** explicitly stores that template's configuration and defaults. PDFs and entered document values stay on the device.

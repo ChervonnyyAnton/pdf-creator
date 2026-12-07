@@ -115,6 +115,43 @@ for (const [type, details] of [
                 assert.deepEqual(localized.bytes, Buffer.from(generatePdf({ template }).bytes),
                     `${locale} dates and currency must match Node on every browser`);
             }
+            const azTemplate = { ...localizedInvoice, locale: 'az', name: 'Azerbaijani formatting' };
+            await page.locator('.table-rows').getByLabel('Net unit price', { exact: true }).first().fill('-100.00');
+            await page.locator('#totals-auto').uncheck();
+            assert.equal(await page.locator('#field-manual-subtotal').inputValue(), '-100.00');
+            assert.equal(await page.locator('#field-manual-tax').inputValue(), '-20.00');
+            assert.equal(await page.locator('#field-manual-total').inputValue(), '-120.00');
+            await page.locator('#field-manual-subtotal').fill('-80.00');
+            await page.locator('#field-manual-tax').fill('-16.00');
+            await page.locator('#field-manual-total').fill('-96.00');
+            const creditNote = await download(page);
+            assert.deepEqual(creditNote.bytes, Buffer.from(generatePdf({
+                template: azTemplate,
+                values: {
+                    rows: [{ ...azTemplate.table.rows[0], qty: String(azTemplate.table.rows[0].qty), price: '-100.00' }],
+                    totals: { subtotal: '-80.00', tax: '-16.00', total: '-96.00' }
+                }
+            }).bytes));
+            await page.locator('#field-invoice-currency').selectOption('');
+            const noCurrency = await download(page);
+            assert.deepEqual(noCurrency.bytes, Buffer.from(generatePdf({
+                template: azTemplate,
+                values: {
+                    currency: '',
+                    rows: [{ ...azTemplate.table.rows[0], qty: String(azTemplate.table.rows[0].qty), price: '-100.00' }],
+                    totals: { subtotal: '-80.00', tax: '-16.00', total: '-96.00' }
+                }
+            }).bytes));
+            await page.locator('#field-invoice-currency').selectOption('USD');
+            const usdCurrency = await download(page);
+            assert.deepEqual(usdCurrency.bytes, Buffer.from(generatePdf({
+                template: azTemplate,
+                values: {
+                    currency: 'USD',
+                    rows: [{ ...azTemplate.table.rows[0], qty: String(azTemplate.table.rows[0].qty), price: '-100.00' }],
+                    totals: { subtotal: '-80.00', tax: '-16.00', total: '-96.00' }
+                }
+            }).bytes));
 
             await page.getByRole('link', { name: 'Edit', exact: true }).click();
             await page.locator('#source-file').setInputFiles(fixture);
