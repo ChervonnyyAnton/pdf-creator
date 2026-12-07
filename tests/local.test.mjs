@@ -228,15 +228,17 @@ test('a delivery note from the values file matches the browser form and PDF Engi
     const dir = await mkdtemp(join(tmpdir(), 'pdf-creator-delivery-'));
     t.after(() => rm(dir, { force: true, recursive: true }));
     const outputPath = join(dir, 'delivery.pdf');
+    const fields = { invDate: '2026-12-10' };
     const deliveryNote = {
         number: 'LS-2026-77',
         date: '2026-12-10',
         address: 'Baustelle West, 5020 Salzburg',
         remark: 'Bitte vor Anlieferung anrufen'
     };
-    await createDocument({ values: { deliveryNote }, outputPath });
+    await createDocument({ values: { fields, deliveryNote }, outputPath });
     const browser = await withLocalPage(async page => {
         await page.locator('#patternSelect option').first().waitFor({ state: 'attached' });
+        await page.locator('#invDate').fill(fields.invDate);
         await page.getByLabel('Add Lieferschein page').check();
         await page.getByLabel('Delivery note number').fill(deliveryNote.number);
         await page.getByLabel('Delivery date').fill(deliveryNote.date);
@@ -248,10 +250,9 @@ test('a delivery note from the values file matches the browser form and PDF Engi
         ]);
         return readFile(await download.path());
     });
+    const reference = await readFile(new URL('../engine/tests/fixtures/v3.3.0/delivery-note.pdf', import.meta.url));
     assert.deepEqual(await readFile(outputPath), browser);
-    const { generatePdf } = await import('../engine/src/index.mjs');
-    const engine = generatePdf({ values: { deliveryNote } });
-    assert.deepEqual(Buffer.from(engine.bytes), browser);
+    assert.deepEqual(browser, reference);
     await assert.rejects(createDocument({ values: { deliveryNote: { date: 'invalid' } }, outputPath: join(dir, 'bad.pdf') }),
         /Invalid value for delivery note date/);
 });
